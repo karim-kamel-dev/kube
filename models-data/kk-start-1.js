@@ -1127,7 +1127,22 @@ function flatCapEdges(V,F,fanAt0){
  const out=new Set();let any=false;
  cl.forEach(c=>{
   const one=c.fs[0];
-  const cap=(c.n>=2)||(F[one].v.length>4)||!!(fanAt0&&fanAt0[one]);
+  let cap=(c.n>=2)||(F[one].v.length>4)||!!(fanAt0&&fanAt0[one]);
+  // a lone flat triangle is only a cap when its three edges meet the next faces at a sharp
+  // angle: a prism end sits about 90 degrees off its walls, a sphere's pole triangle sits about
+  // 15 degrees off its neighbours, and creasing that would put a hard spike on every pole
+  if(!cap&&c.n===1&&F[one].v.length===3&&pl[one]){
+   const f=F[one];
+   cap=true;
+   for(let k=0;k<3;k++){
+    const kk=ek(f.v[k],f.v[(k+1)%3]);
+    const nb=(eF.get(kk)||[]).filter(g=>g!==one);
+    if(!nb.length){cap=false;break}
+    let near=0;
+    for(const g of nb){if(!pl[g])continue;const d=Math.abs(pl[one].n.dot(pl[g].n));if(d>near)near=d}
+    if(near>Math.cos(60*Math.PI/180)){cap=false;break}
+   }
+  }
   if(!cap)return;
   any=true;
   const inPatch=new Set(c.fs);
