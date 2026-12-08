@@ -91,6 +91,7 @@ window.shapeLoad=function(i){const G=addShape(i.shp,i.x,i.z,i.r,i.s,i.c);if(!G)r
  if(i.ax)G.userData.ax=i.ax.slice();
  G.rotation.x=i.rx||0;G.rotation.z=i.rz||0;
  if(i.pc)i.pc.forEach(r=>{const host=meshList(G)[r.h]||m;G.userData.pieces.push(addPiece(G,host,r.a,r.s,r.d))});
+ if(i.y!=null&&isFinite(+i.y))G.position.y=+i.y;
  refreshShadow(G)};
 function refreshShadow(G){G.children.filter(c=>c.userData.shadow).forEach(c=>G.remove(c));addShadow(G)}
 function snapY(G){const m=smesh(G);if(!G.rotation.x&&!G.rotation.z){m.geometry.computeBoundingBox();m.position.y=-m.geometry.boundingBox.min.y}}
