@@ -1,0 +1,48 @@
+Furniture models in md-*.js are base64 GLB files.
+
+Kenney Furniture Kit (38 pieces): CC0 1.0, https://kenney.nl/assets/furniture-kit
+
+
+
+Furniture Kit (2.0)
+
+Created/distributed by Kenney (www.kenney.nl)
+Creation date: 20-10-2018 16:21
+
+------------------------------
+
+License: (Creative Commons Zero, CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+This content is free to use in personal, educational and commercial projects.
+Support us by crediting Kenney or www.kenney.nl (this is not mandatory)
+
+------------------------------
+
+Donate:   http://support.kenney.nl
+Request:  http://request.kenney.nl
+Patreon:  http://patreon.com/kenney/
+
+Follow on Twitter for updates:
+http://twitter.com/KenneyNL
+Poly Haven (Sofa_01, ArmChair_01, WoodenTable_01, ClassicNightstand_01, Shelf_01): CC0, https://polyhaven.com/license . Textures resized to 512 px and packed as GLB.
+
+three.js (MIT) is loaded from cdn.jsdelivr.net.
+
+Wigs in md-w0..w5.js (hair meshes extracted and normalized): Quaternius Ultimate Modular Men/Women Packs, CC0 1.0, https://quaternius.com/packs/ultimatemodularcharacters.html (GLB conversions from the trebeljahr/quaternius-showcase GitHub mirror, CC0 per its LICENSES.md).
+
+Dressed characters in md-p0..p20.js (21 pre-assembled characters, 11 male + 10 female): Quaternius Ultimate Modular Men/Women Packs, CC0 1.0, https://quaternius.com/packs/ultimatemodularcharacters.html and https://quaternius.com/packs/ultimatemodularwomen.html . GLB conversions from github.com/LuanDucate/Ducz.CharacterCreator (public/models), animations stripped and wrist bones renamed for UAL compatibility; original assets CC0 per Quaternius.
+
+Kenney Car Kit 3.1 (8 cars: hatchback-sports, police, race, sedan, sedan-sports, suv, taxi, truck): CC0 1.0, https://kenney.nl/assets/car-kit
+
+Depth Anything V2 Small (depth estimation model, ONNX quantized): Apache-2.0, https://github.com/DepthAnything/Depth-Anything-V2 . Runs fully on-device; the model file is downloaded once and cached.
+onnxruntime-web 1.20.1: MIT, https://github.com/microsoft/onnxruntime
+MediaPipe Tasks Vision 0.10.14 (face landmarker): Apache-2.0, https://github.com/google-ai-edge/mediapipe
+
+Credit notice for published videos:
+- Rocketbox (MIT): keep the MIT notice with the copyright line from Microsoft-Rocketbox.
+All other assets are CC0 (no attribution required, crediting is polite).
+
+Poly Haven CC0 models (authors from api.polyhaven.com): mid_century_lounge_chair (Kuutti Siitonen), round_wooden_table_01 and wooden_bookshelf_worn (Ulan Cabanilla), vintage_oil_lamp (Monsta3D), wine_bottles_01 (Rico Cilliers, Jurita Burger), antique_ceramic_vase_01 (James Ray Cock), mantel_clock_01 (Rico Cilliers, Yann Kervran). https://polyhaven.com/a/<id>
+Poly Haven CC0 textures in md-t0-*.js / md-n0-*.js (internal name = Poly Haven id): woodworn = wood_floor_worn, yplaster = yellow_plaster, greytiles = large_grey_tiles, tiles06 = floor_tiles_06, wplaster = white_plaster_02, parquet = herringbone_parquet, wood = wood_floor, brick = brown_brick_02, inttiles = interior_tiles, wtiles = long_white_tiles. https://polyhaven.com/a/<id>
+Rocketbox male-adult-04: MIT, Copyright (c) 2020 Microsoft. Full text in credits.html.

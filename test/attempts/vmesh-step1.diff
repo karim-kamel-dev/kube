@@ -1,0 +1,238 @@
+diff --git a/models-data/md-edit.js b/models-data/md-edit.js
+index 8d6d3ae..9ddb830 100644
+--- a/models-data/md-edit.js
++++ b/models-data/md-edit.js
+@@ -1817,6 +1817,45 @@ function bevelSel(){
+    } else out=core.V[vi].p.clone();
+    c0map.set(vi,out);return out;
+   };
++  // ---- the corner grid (spec 1.9.1): every point made once, addressed by index -------------
++  // A *cell* is the point a (beveled edge, face) pair owns at a vertex. A column runs from one cell
++  // to the next along the profile. Both are created once and handed out as the same object, so the
++  // strip, the face and the corner patch read the same cells instead of agreeing on a float.
++  const cellId=new Map(),cellPt=[];
++  const cid=(ei,fi,vi)=>{const k=ei+'|'+fi+'|'+vi;let i=cellId.get(k);
++   if(i===undefined){i=cellPt.length;cellId.set(k,i);cellPt.push(cell(ei,fi,vi))}return i};
++  const PROF=window.BEVEL_PROF===undefined?0.5:+window.BEVEL_PROF;
++  const Rm=D*(1+(PROF-0.5)*0.8);               // radius the profile asks for at its middle
++  const grid=new Map();                        // vi -> {cols:Map(ei->{col,f1,f2,ei}), order:[]}
++  const colCache=new Map();                    // one column per (vertex, cell pair)
++  const colOf=(vi,ei,f1,f2)=>{
++   const ia=cid(ei,f1,vi),ib=cid(ei,f2,vi);
++   const lo=Math.min(ia,ib),hi=Math.max(ia,ib);
++   const key=vi+'|'+lo+'_'+hi;
++   let arr=colCache.get(key);
++   if(!arr){
++    const pa=cellPt[lo],pb=cellPt[hi],C0=c0At(vi);
++    arr=[];
++    for(let s=0;s<=SEG;s++){
++     const t=s/SEG;
++     const pt=pa.clone().lerp(pb,t);
++     if(SEG>1){
++      const v=pt.clone().sub(C0),len=v.length();
++      if(len>1e-9){
++       const shape=4*t*(1-t);
++       const rad=len+(Rm-len)*shape;
++       pt.copy(C0).addScaledVector(v,rad/len);
++      }
++     }
++     arr.push(pt);
++    }
++    colCache.set(key,arr);
++   }
++   const out=ia<=ib?arr:arr.slice().reverse();  // same objects, read from the other end
++   let g=grid.get(vi);if(!g){g={cols:new Map(),order:[]};grid.set(vi,g)}
++   if(!g.cols.has(ei)){g.cols.set(ei,{col:out,f1,f2,ei});g.order.push(ei)}
++   return out;
++  };
+   const stripEnd=new Map();   // ei|vi -> [Vector3] across the profile, face 1 to face 2
+   core.E.forEach((e,ei)=>{
+    if(!bev.has(ek2(e.a,e.b)))return;
+@@ -1835,33 +1874,10 @@ function bevelSel(){
+     const mm=core.T[t1].m,rec=perMesh.get(mm);if(!rec)return;
+     const mat=matOf(mm,core.T[t1].g);
+     const nAvg=core.F[f1].n.clone().add(core.F[f2].n);
++    // both ends of the strip read the corner grid: one column per (vertex, cell pair), shared
+     const ends={};
+-    const PROF=window.BEVEL_PROF===undefined?0.5:+window.BEVEL_PROF;
+-    const Rm=D*(1+(PROF-0.5)*0.8);               // radius the profile asks for at its middle
+-    [e.a,e.b].forEach(vi=>{
+-     const P1=cell(ei,f1,vi),P2=cell(ei,f2,vi);
+-     const C0=c0At(vi);                          // D inside every face plane at this corner
+-     const col=[];
+-     for(let s=0;s<=SEG;s++){
+-      const t=s/SEG;
+-      const pt=P1.clone().lerp(P2,t);
+-      if(SEG>1){
+-       // the profile is radial about C0: at 0.5 every point of the middle sits exactly D from C0,
+-       // which is the round arc; below 0.5 the radius shrinks toward C0 and takes more material,
+-       // above 0.5 it grows and takes less. Measuring from C0 (not from the corner vertex) is what
+-       // makes the strip and the corner patch describe the same surface.
+-       const v=pt.clone().sub(C0),len=v.length();
+-       if(len>1e-9){
+-        const shape=4*t*(1-t);
+-        const rad=len+(Rm-len)*shape;
+-        pt.copy(C0).addScaledVector(v,rad/len);
+-       }
+-      }
+-      col.push(pt);
+-     }
+-     ends[vi]=col;
+-     const prev=stripEnd.get(ei+'|'+vi);if(!prev||prev.length<col.length)stripEnd.set(ei+'|'+vi,col);
+-    });
++    ends[e.a]=colOf(e.a,ei,f1,f2);
++    ends[e.b]=colOf(e.b,ei,f1,f2);
+     const giA=localIdx(mm,e.a),giB=localIdx(mm,e.b);
+     const A=ends[e.a].map(p=>addV(mm,p,giA)),B=ends[e.b].map(p=>addV(mm,p,giB));
+     if(A.some(i=>i<0)||B.some(i=>i<0))return;
+@@ -1887,110 +1903,61 @@ function bevelSel(){
+    // spread along the profile and leave angular order, so the patch would step over the column's own
+    // edges and leave them with a single face - the slit along the rim. Walk instead: a column, the
+    // face it lands on, the next column, round the corner.
+-   const cols=[];
+-   core.E.forEach((e,ei)=>{
+-    if(!bev.has(ek2(e.a,e.b)))return;
+-    if(e.a!==vi&&e.b!==vi)return;
+-    const col=stripEnd.get(ei+'|'+vi);if(!col||col.length<2)return;
+-    cols.push(col);
+-   });
++   // ---- the corner ring, assembled by index (spec 1.9.1) -------------------------------------
++   // The hole this vertex owns is the cycle of columns it has in the grid. A column ends on a cell
++   // and the next column starts on that SAME cell object, so the ring is chained by identity: no
++   // coordinate is ever compared to decide two pieces meet.
++   const g=grid.get(vi);
++   if(!g||!g.order.length){DBG.miss.push([vi,'nogrid']);return}
++   const bvs=g.order.map(ei=>g.cols.get(ei));
+    // Two strips can end on the SAME column: at a face corner where both offsets meet at one point
+-   // the face keeps a single point, and both strips run from it to the same cut point on the edge
+-   // that was not beveled. There is no hole there - the two strips already share that column edge
+-   // for edge - and a patch would only fold back over it, which is the crease and the dent.
+-   if(cols.length>1){
+-    const c0=cols[0];
+-    const sameCol=c=>c.length===c0.length&&(c.every((q,i)=>q.distanceToSquared(c0[i])<1e-18)||c.every((q,i)=>q.distanceToSquared(c0[c0.length-1-i])<1e-18));
+-    if(cols.every(sameCol))return;
++   // the face keeps a single cell, and both strips run between the same two cells. There is no hole
++   // there, and a patch would only fold back over it - the crease and the dent. Identity, not
++   // distance: a reversed copy of one column is the same column.
++   if(bvs.length>1){
++    const c0=bvs[0].col;
++    const sameCol=c=>c.col.length===c0.length&&(c.col.every((q,i)=>q===c0[i])||c.col.every((q,i)=>q===c0[c0.length-1-i]));
++    if(bvs.every(sameCol))return;
+    }
+-   const fpts=[];
+-   fs.forEach(fi=>{
+-    const out=facePts.get(fi);if(!out)return;
+-    const o=out.find(z=>z.vi===vi);if(!o)return;
+-    fpts.push({fi,pts:o.pts.slice()});
+-   });
+-   const vp=core.V[vi].p;
+-   const n=new THREE.Vector3();fs.forEach(fi=>{if(core.F[fi])n.add(core.F[fi].n)});
+-   if(n.lengthSq()<1e-12)return;n.normalize();
+-   const same=(a,b)=>a.distanceToSquared(b)<1e-18;
+-   const faceOf=p=>{
+-    let best=-1,bd=1e9;
+-    fs.forEach(fi=>{const ff=core.F[fi];if(!ff)return;
+-     const nn=ff.n.clone().normalize();
+-     const d=Math.abs(p.clone().sub(vp).dot(nn));if(d<bd){bd=d;best=fi}});
+-    return bd<1e-5?best:-1;
+-   };
+-   let ring=null;
+-   if(cols.length>1){
+-    const used=new Array(cols.length).fill(false);
+-    const out=[];
+-    used[0]=true;
+-    cols[0].forEach(q=>out.push(q));
++   // chain the columns through the faces they land on, so the ring follows the corner
++   const chain=[];
++   {
++    const used=new Array(bvs.length).fill(false);
++    used[0]=true;chain.push({bv:bvs[0],rev:false});
+     let guard=0;
+-    while(guard++<64){
+-     const last=out[out.length-1];
+-     const anchor=last;
+-     const f=faceOf(last);
+-     if(f>=0){
+-      const fp=fpts.find(z=>z.fi===f);
+-      if(fp){
+-       const rest=fp.pts.filter(q=>!out.some(z=>same(z,q)));
+-       rest.sort((a,b)=>a.distanceToSquared(last)-b.distanceToSquared(last));
+-       rest.forEach(q=>out.push(q));
+-      }
+-     }
++    while(chain.length<bvs.length&&guard++<32){
++     const last=chain[chain.length-1];
++     const f=last.rev?last.bv.f1:last.bv.f2;
+      let nxt=-1,rev=false;
+-     const tail=anchor;
+-     for(let k=0;k<cols.length;k++){
++     for(let k=0;k<bvs.length;k++){
+       if(used[k])continue;
+-      const c=cols[k];
+-      if(same(c[0],tail)){nxt=k;rev=false;break}
+-      if(same(c[c.length-1],tail)){nxt=k;rev=true;break}
+-     }
+-     if(nxt<0&&f>=0){
+-      // no exact end match: take the unused column whose end sits on this face
+-      for(let k=0;k<cols.length&&nxt<0;k++){
+-       if(used[k])continue;
+-       const c=cols[k];
+-       if(faceOf(c[0])===f){nxt=k;rev=false;break}
+-       if(faceOf(c[c.length-1])===f){nxt=k;rev=true;break}
+-      }
++      if(bvs[k].f1===f){nxt=k;rev=false;break}
++      if(bvs[k].f2===f){nxt=k;rev=true;break}
+      }
+      if(nxt<0)break;
+-     used[nxt]=true;
+-     const c=rev?cols[nxt].slice().reverse():cols[nxt].slice();
+-     for(let i=1;i<c.length;i++)out.push(c[i]);
+-     if(used.every(Boolean))break;
++     used[nxt]=true;chain.push({bv:bvs[nxt],rev});
+     }
+-    if(used.every(Boolean)&&out.length>=3)ring=out;
+-    (DBG.walk=DBG.walk||[0,0])[ring?0:1]++;
+-   }
+-   if(!ring){
+-    // fall back to the angular order when the walk cannot close
+-    const pts=[];
+-    fpts.forEach(f=>f.pts.forEach(q=>pts.push(q)));
+-    cols.forEach(c=>c.forEach(q=>pts.push(q)));
+-    const uniq=[];
+-    pts.forEach(q=>{if(!uniq.some(z=>q.distanceToSquared(z)<1e-18))uniq.push(q)});
+-    if(uniq.length<3){DBG.miss.push([vi,'n'+uniq.length]);return}
+-    const uu=new THREE.Vector3(Math.abs(n.x)>.9?0:1,Math.abs(n.x)>.9?1:0,0);
+-    uu.crossVectors(n,uu).normalize();
+-    const ww=new THREE.Vector3().crossVectors(n,uu);
+-    const ang=q=>Math.atan2(q.clone().sub(vp).dot(ww),q.clone().sub(vp).dot(uu));
+-    ring=[...uniq].sort((x1,y1)=>ang(x1)-ang(y1));
++    if(chain.length!==bvs.length){DBG.miss.push([vi,'chain'+chain.length+'/'+bvs.length]);return}
+    }
++   const vp=core.V[vi].p;
++   const n=new THREE.Vector3();fs.forEach(fi=>{if(core.F[fi])n.add(core.F[fi].n)});
++   if(n.lengthSq()<1e-12)return;n.normalize();
++   let ring=[];
++   chain.forEach(c=>{
++    const col=c.rev?c.bv.col.slice().reverse():c.bv.col;
++    col.forEach((q,i)=>{if(i===0&&ring.length&&ring[ring.length-1]===q)return;ring.push(q)});
++   });
++   if(ring.length>1&&ring[ring.length-1]===ring[0])ring.pop();
+    if(ring.length<3){DBG.miss.push([vi,'n'+ring.length]);return}
+    // the patch must run against the strips it meets: a strip end at the edge's first vertex goes
+    // from the first face to the second, so the patch has to go the other way or the two triangles
+    // sharing that edge would both run the same way round
+    let want=0;
+-   core.E.forEach((e,ei)=>{
+-    if(!bev.has(ek2(e.a,e.b)))return;
+-    if(e.a!==vi&&e.b!==vi)return;
+-    const col=stripEnd.get(ei+'|'+vi);if(!col||col.length<2)return;
+-    const k0=pk(col[0]),k1=pk(col[col.length-1]);
+-    const i0=ring.findIndex(q=>pk(q)===k0),i1=ring.findIndex(q=>pk(q)===k1);
++   bvs.forEach(bv=>{
++    const col=bv.col;
++    const i0=ring.indexOf(col[0]),i1=ring.indexOf(col[col.length-1]);
+     if(i0<0||i1<0)return;
++    const e=core.E[bv.ei];if(!e)return;
+     const fwd=((i1-i0+ring.length)%ring.length)===1;
+     if(fwd===(e.a===vi))want++;else want--;
+    });

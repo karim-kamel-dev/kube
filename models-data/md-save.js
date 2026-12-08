@@ -1,0 +1,164 @@
+// 💾 حفظ تلقائي + نسخ احتياطية (محلي بالكامل، من غير سيرفر)
+(function(){
+"use strict";
+if(window.__kkSave)return;window.__kkSave=1;
+const SHARE_ON=false;   // لينك المشاركة (المرحلة ب) — يتفتح بعد موافقة كريم
+const DB='kkroom',ST='snaps',KEEP=10,MAXB=15*1024*1024;
+const $=id=>document.getElementById(id);
+/* تثبيت مكان شريط الحفظ فوق أي ستايل تاني */
+(function(){const st=document.createElement('style');st.id='kksvcss';
+ st.textContent='#kksvbar{position:fixed!important;left:8px!important;right:auto!important;top:56px!important;bottom:auto!important;width:auto!important;display:inline-flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important}'+
+ '#kksvtoast{position:fixed!important;left:50%!important;top:112px!important;bottom:auto!important;transform:translateX(-50%)!important;display:flex!important;gap:6px!important;align-items:center!important}'+
+ '#kksvlist{position:fixed!important;left:8px!important;right:8px!important;top:170px!important;bottom:auto!important;max-height:42vh!important;overflow:auto!important}';
+ document.head.appendChild(st)})();
+
+let db=null,ok=false,last='',saving=false,iv=null,gap=2500,lastT=0;
+function open(){return new Promise(res=>{try{const r=indexedDB.open(DB,1);
+ r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(ST))d.createObjectStore(ST,{keyPath:'id',autoIncrement:true})};
+ r.onsuccess=()=>{db=r.result;ok=true;res(true)};r.onerror=()=>res(false)}catch(e){res(false)}})}
+function all(){return new Promise(res=>{if(!ok)return res([]);try{const q=db.transaction(ST,'readonly').objectStore(ST).getAll();q.onsuccess=()=>res((q.result||[]).sort((a,b)=>b.t-a.t));q.onerror=()=>res([])}catch(e){res([])}})}
+function put(rec){return new Promise(res=>{if(!ok)return res(false);try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).add(rec);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
+function del(id){return new Promise(res=>{if(!ok)return res(false);try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).delete(id);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
+function snap(){try{return window.sceneData?sceneData():null}catch(e){return null}}
+function hhmm(t){const d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function kb(n){return n<2048?(n+' بايت'):(Math.round(n/1024)+' كيلو')}
+
+/* ---------- الواجهة ---------- */
+let bar=null,note=null,cnt=null;
+function ui(){
+  if(bar)return;
+  bar=document.createElement('div');bar.id='kksvbar';bar.className='ku-card';bar.setAttribute('data-no-tr','1');
+  bar.style.cssText='position:fixed;left:8px;top:56px;bottom:auto;width:auto;max-width:calc(100vw - 16px);z-index:2147481000;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;background:#0e131b;border:1px solid #2a3648;border-radius:10px;padding:4px;direction:rtl;font-size:11px;color:#9fb3c8';
+  bar.innerHTML='<span id="kksvnote" style="display:inline-block;margin:0 4px">💾 لسه</span>'+
+   '<button id="kksvdl" style="border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 7px;font-size:11px">⤓ نزّل نسخة</button>'+
+   '<button id="kksvup" style="border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 7px;font-size:11px">⤒ رجّع من ملف</button>'+
+   '<button id="kksvls" style="border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 7px;font-size:11px">🕘 النسخ</button>'+
+   '<button id="kksvsh" style="border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 7px;font-size:11px">🔗 شارك</button>';
+  document.body.appendChild(bar);
+  note=$('kksvnote');cnt=$('kksvls');
+  $('kksvdl').onclick=()=>{try{if($('bs'))$('bs').click()}catch(e){}};
+  $('kksvup').onclick=()=>{try{if($('bl'))$('bl').click()}catch(e){}};
+  $('kksvls').onclick=()=>list();
+  $('kksvsh').onclick=()=>share();
+  if(!SHARE_ON)$('kksvsh').style.display='none';
+}
+function toast(msg,ms,actions){
+  let t=$('kksvtoast');
+  if(!t){t=document.createElement('div');t.id='kksvtoast';t.className='ku-card';t.setAttribute('data-no-tr','1');
+   t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:112px;z-index:2147482000;background:#101a24;border:1px solid #2f8a4e;border-radius:12px;padding:8px 12px;color:#dfffe9;font-size:12px;direction:rtl;display:flex;gap:6px;align-items:center;max-width:92vw';
+   document.body.appendChild(t)}
+  t.innerHTML='';
+  const s=document.createElement('span');s.textContent=msg;t.appendChild(s);
+  (actions||[]).forEach(([label,fn])=>{const b=document.createElement('button');b.textContent=label;
+   b.style.cssText='border:1px solid #2f8a4e;background:#1f5c33;color:#dfffe9;border-radius:8px;padding:4px 9px;font-size:12px;margin:0 2px';b.onclick=ev=>{ev.stopPropagation();clearTimeout(t._h);t.remove();try{fn()}catch(e){}};t.appendChild(b)});
+  t.style.display='flex';
+  clearTimeout(t._h);if(ms)t._h=setTimeout(()=>{t.style.display='none'},ms);
+}
+function list(){
+  let o=$('kksvlist');
+  if(!o){o=document.createElement('div');o.id='kksvlist';o.className='ku-card';o.setAttribute('data-no-tr','1');
+   o.style.cssText='position:fixed;left:8px;right:8px;top:170px;max-height:46vh;overflow:auto;z-index:2147481500;background:#0b1116;border:1px solid #2a3648;border-radius:12px;padding:8px;direction:rtl;color:#cfe0f5;font-size:12px';
+   document.body.appendChild(o)}
+  if(o.style.display!=='none'&&o.innerHTML){o.style.display='none';return}
+  o.style.display='block';o.innerHTML='<b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة (آخر '+KEEP+')</b>';
+  all().then(a=>{
+    if(!a.length){o.innerHTML+='<div style="color:#8fa3bd">مفيش نسخ لسه — أول تعديل بيتحفظ لوحده.</div>';return}
+    a.forEach(r=>{const d=document.createElement('div');d.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #1d2733';
+      const s=document.createElement('span');s.textContent=hhmm(r.t)+' · '+kb(r.size||0);s.style.cssText='flex:1';
+      const b=document.createElement('button');b.textContent='رجّع';b.style.cssText='border:1px solid #2f8a4e;background:#1f5c33;color:#dfffe9;border-radius:7px;padding:3px 8px;font-size:11px';
+      b.onclick=()=>restore(r);
+      d.appendChild(s);d.appendChild(b);o.appendChild(d)});
+    const c=document.createElement('button');c.textContent='✕ قفل';c.style.cssText='margin-top:6px;border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 8px;font-size:11px';
+    c.onclick=()=>{o.style.display='none'};o.appendChild(c);
+  });
+}
+function restore(r){
+  try{
+    if(!window.loadRoom)return toast('التحميل مش جاهز');
+    loadRoom(JSON.parse(JSON.stringify(r.data)));
+    last=JSON.stringify(r.data);
+    toast('✅ رجعت نسخة '+hhmm(r.t),3000);
+  }catch(e){toast('مش عرفت أرجّع النسخة: '+e.message,5000)}
+}
+
+/* ---------- لينك مشاركة ---------- */
+const CAP=200*1024;
+async function pack(){
+  const d=snap();if(!d)return null;
+  const js=JSON.stringify(d);
+  const raw=new TextEncoder().encode(js);
+  let out=raw;
+  try{const cs=new CompressionStream('gzip');out=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(cs)).arrayBuffer())}catch(e){}
+  let bin='';const CH=0x8000;
+  for(let i=0;i<out.length;i+=CH)bin+=String.fromCharCode.apply(null,out.subarray(i,i+CH));
+  return {b64:btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),bytes:out.length,json:js.length};
+}
+async function share(){
+  try{
+    const p=await pack();if(!p)return toast('مفيش مشهد يتشارك');
+    const url=location.origin+location.pathname+'#s='+p.b64;
+    if(url.length>CAP){
+      toast('المشهد كبير ('+Math.round(url.length/1024)+' كيلو) — الأفضل تشاركه كملف',0,[['نزّل الملف',()=>{try{$('bs').click()}catch(e){}}],['قفل',()=>{}]]);
+      return;
+    }
+    let copied=false;
+    try{await navigator.clipboard.writeText(url);copied=true}catch(e){}
+    toast(copied?('🔗 اتنسخ اللينك ('+Math.round(url.length/1024)+' كيلو)'):('🔗 اللينك ('+Math.round(url.length/1024)+' كيلو)'),0,[['شوف اللينك',()=>{try{prompt('لينك المشهد:',url)}catch(e){}}],['قفل',()=>{}]]);
+  }catch(e){toast('مش عرفت أعمل اللينك: '+e.message,5000)}
+}
+async function fromHash(){
+  const h=location.hash||'';
+  const m=h.match(/[#&]s=([A-Za-z0-9\-_]+)/);
+  if(!m)return false;
+  try{
+    const s=m[1].replace(/-/g,'+').replace(/_/g,'/');
+    const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    let txt;
+    try{const ds=new DecompressionStream('gzip');txt=await new Response(new Blob([u]).stream().pipeThrough(ds)).text()}catch(e){txt=new TextDecoder().decode(u)}
+    const d=JSON.parse(txt);
+    loadRoom(d);last=JSON.stringify(d);
+    toast('🔗 اتفتح مشهد من لينك',4000);
+    return true;
+  }catch(e){toast('اللينك مش سليم',5000);return false}
+}
+
+/* ---------- الحفظ التلقائي ---------- */
+async function save(){
+  if(saving)return;
+  const d=snap();if(!d)return;
+  let js;try{js=JSON.stringify(d)}catch(e){return}
+  if(js===last){return}
+  saving=true;
+  const t0=performance.now();
+  const done=await put({t:Date.now(),size:js.length,data:d});
+  const ms=Math.round(performance.now()-t0);
+  if(done){last=js;lastT=Date.now();
+    const a=await all();
+    for(const r of a.slice(KEEP))await del(r.id);
+    if(note)note.textContent='💾 محفوظ '+hhmm(lastT)+' · '+a.slice(0,KEEP).length+' نسخ';
+    if(cnt)cnt.textContent='🕘 النسخ ('+Math.min(a.length,KEEP)+')';
+  }
+  saving=false;
+  if(ms>400&&gap<12000){gap=Math.min(12000,gap*2);restart()}
+}
+function restart(){if(iv)clearInterval(iv);iv=setInterval(save,gap)}
+async function boot(){
+  const okdb=await open();
+  ui();
+  if(!okdb){if(note)note.textContent='⚠️ الحفظ التلقائي مقفول في المتصفح ده';return}
+  const fromLink=await fromHash();
+  const a=fromLink?[]:await all();
+  if(cnt)cnt.textContent='🕘 النسخ ('+Math.min(a.length,KEEP)+')';
+  if(a.length){
+    const r=a[0];
+    last=JSON.stringify(r.data);
+    setTimeout(()=>toast('💾 فيه شغل محفوظ تلقائياً من '+hhmm(r.t)+' — ترجعه؟',0,[['رجّع',()=>restore(r)],['جديد',()=>{last='';if(note)note.textContent='✨ مشهد جديد فاضي'}]]),2200);
+  }
+  restart();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else setTimeout(boot,1200);
+window.kkSaveApi={save,all,restore,grab:snap,share,pack,
+ setGap:ms=>{gap=Math.max(1000,+ms||2500);restart();return gap},
+ enable:on=>{if(on){restart();return true}if(iv){clearInterval(iv);iv=null}return false},
+ state:()=>({gap,on:!!iv})};
+})();

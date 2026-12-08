@@ -1,0 +1,24 @@
+const p=require('/tmp/pt/node_modules/puppeteer-core');
+const w=ms=>new Promise(r=>setTimeout(r,ms));
+const FLAG=process.argv[2], PORT=+(process.argv[3]||9097);
+(async()=>{
+ const b=await p.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+ const pg=await b.newPage();await pg.setViewport({width:520,height:760,deviceScaleFactor:1});
+ pg.on('pageerror',e=>console.log('PAGEERR',e.message.slice(0,200)));
+ await pg.goto('http://127.0.0.1:'+PORT+'/ready-room-v2.html',{waitUntil:'domcontentloaded'});
+ await pg.waitForFunction(()=>typeof edApi!=='undefined',{timeout:20000}).catch(()=>{});
+ await w(2500);
+ await pg.evaluate((f)=>{window.alert=m=>{window.__alert=String(m)};window.OSH_FACES=+f;},FLAG);
+ const got=await pg.evaluate(async()=>{const G=await window.addCar('sedan',0,0,0,1);window.__car=G;return !!G});
+ console.log('CARLOAD '+got);
+ await w(800);
+ const s0=await pg.evaluate(()=>{const o=window.__car;o.updateMatrixWorld(true);edApi.enter(o);edApi.setMode('f');return {...edApi.state()}});
+ await w(500);
+ await pg.screenshot({path:'/tmp/asset-'+FLAG+'-a.png'});
+ const s1=await pg.evaluate(()=>{const n=edApi.state().F;const a=[];for(let i=0;i<n;i++)a.push(i);edApi.selFset(a);const r=edApi.subdivide();return {ret:r,...edApi.state()}});
+ await w(600);
+ await pg.evaluate(()=>{edApi.selFset([])});
+ await pg.screenshot({path:'/tmp/asset-'+FLAG+'-b.png'});
+ console.log('STATE '+FLAG+' enter '+JSON.stringify(s0)+' subd '+JSON.stringify(s1));
+ await b.close();
+})();

@@ -1,0 +1,110 @@
+# Open issues
+
+Where the modeler stands at this commit. Numbers only, no promises. Every figure below was
+measured in the app with the harness in `test/harness/`. Blender is the oracle for every
+number in this file: the reference counts come from Blender 5.0.1 headless, not from our own
+measurements alone.
+
+## Flags in this build
+
+| flag | default | what it changes |
+|---|---|---|
+| `window.SUBD_CELLS` | on | the kept-n-gon path hands the cage the cell rings of the triangles it merges; `=0` restores the old merged boundary ring |
+| `window.BEVEL_GRIDFILL` | on | the 2- and 3-segment Grid Fill corner patch; `=0` restores the single n-gon |
+| `window.BEVEL_CLAMP` | off | the overlap clamp; `=1` turns it on, the تداخل button still toggles it |
+| `window.OSH_FACES` | off | the face layer built from the polygons the operations wrote; `=1` turns it on |
+
+## 1. What the bevel leaves along the cabin roof rim
+
+What the bevel leaves: at width 0.12, one segment, clamp off, the bevelled car surface has 45 open
+edges in 4 loops of 14, 14, 3 and 14. All four lie on the top rim lines of the cabin at y = 1.276,
+each running the full length of its line, so the surface opens along each rim rather than at a
+point. Blender 5.0.1 beveling the same face layer closes it completely: 288 verts, 226 faces, 572
+tris, 512 edges, 0 open, 0 non-manifold, against 285 verts, 529 tris and 45 open here.
+
+What is established: Blender's pipe conditions - a straight pair of edges within 2 degrees, every
+involved face parallel to its pipe edge within 1e-4, equal offsets - are satisfied by 44 of the 108
+corner records in this scene. That is a valid measurement of the corners and it does not explain the
+four loops.
+
+What the open edges are: a T-junction, measured over all 45 boundary edges. None has an
+exact-position partner, and all 45 are fully covered by a chain of collinear edges with different
+endpoints - so the surface exists on both sides, one side carrying a single long edge where the
+other carries a chain, and the long edge pairs with nothing. Coverage runs above 1.0 in places (the
+1.028-long rim edge is covered 2.27 times over by 13 edges), so the chain overlaps itself and any
+split must dedupe. The failure moves with the width rather than sitting on one line: 0.06 gives 0
+open edges, 0.12 gives 45 on the rim at y = 1.276, 0.24 gives 35 on the side face at x = -0.195. A
+fully bevelled cube at 0.12 has 0 open edges, so nothing here is generic to the bevel - it needs
+this geometry.
+
+What is not established: whether splitting the long edge at the chain's vertices, deduped,
+reproduces Blender's result. Three corner-side hypotheses were measured and dropped before this - an
+extra ring point, a pipe cover, and collapsing a collinear pair; the last was implemented and
+reverted, leaving the four loops untouched and opening eight new 5-edge holes at world y = 0.202. A
+reviewer should start at the rim.
+
+## 2. The OSH_FACES face layer is in, behind a flag, off by default
+
+`buildCore` merges triangles whose normals agree to 0.9995, so a face the operations wrote as one
+polygon but which is not planar reads as two faces. With `window.OSH_FACES=1` a triangle joins the
+smallest polygon the mesh already carries (`userData.edCage.rings`, rings of 4 or more points) that
+holds its three corners; triangles no polygon covers still go through the merge, so a mesh written
+without rings behaves as before.
+
+Cube, all 12 edges bevelled, 2 segments, width 0.15:
+
+| | face layer | cage |
+|---|---|---|
+| flag off | 78 (30 quads + 48 triangles) | 54 quads |
+| flag on | 54 quads, matching Blender's 54 | 54 quads |
+
+Render, same page and same scene, 520x760: run to run 0 differing pixels, and flag off against flag
+on 0 differing pixels of 395,200. The surface is pixel-identical.
+
+Built-in sedan (2025 triangles, 575 faces): entering edit mode gives the same state either way
+(1030 verts, 1484 edges, 575 faces, 2025 triangles). After subdividing every face the mesh is
+identical (2935 verts, 5819 triangles), but the face layer reads 2161 faces against 2165 and the cage
+is 13 edges apart, so the edit-mode overlay differs in 1384 pixels of 395,200 (0.35%).
+
+It is off by default because the tools and the car harness read the merged layer: under the polygon
+layer the car harness's band pick comes back as 16 faces instead of 1, and everything downstream
+inherits that. The band pick has since been re-based on the mesh's top plane
+(`test/harness/car_stage2.js`).
+
+## 3. One extra vertex at S3 with the face layer on, unexplained
+
+Car harness, extrude the top band 0.20 with `OSH_FACES=1`: 114 verts and 224 triangles against 113
+and 222 with the flag off. One extra vertex, no missing points. Cause unproven, and it has not been
+chased in a harness-built scene.
+
+## 4. The bevel clamp now defaults off, and a typed width can tear
+
+Blender's `clamp_overlap` default is False, so the app's clamp defaults off; `BEVEL_CLAMP=1` turns it
+on and the تداخل button still toggles it. On the car, at the width the app picks (0.0364), clamp on
+and clamp off are identical: 598 triangles, 897 edges, 0 open, 0 non-manifold. The clamp never binds
+at that width.
+
+At a typed width the bevel can tear at widths the local edges cannot hold. Car, clamp off:
+
+| width | triangles | edges | open | non-manifold |
+|---|---|---|---|---|
+| 0.08 | 564 | 860 | 28 | 0 |
+| 0.12 | 529 | 816 | 45 | 0 |
+| 0.16 | 547 | 836 | 31 | 0 |
+| 0.20 | 497 | 783 | 105 | 15 |
+| 0.24 | 567 | 868 | 35 | 0 |
+| 0.45 | 567 | 868 | 35 | 0 |
+| 0.45, clamp on | 548 | 846 | 48 | 0 |
+
+The mesh is closed at every stage before the bevel (S1, S2, S3, S4, S6 all 0 open) and tears only in
+S7. Blender stays closed at those widths and self-intersects instead of leaving holes.
+
+Ruled out: the welding tolerance. Raising the position key from 1e-4 to 1e-6 leaves the mesh
+byte-identical at width 0.12.
+
+## 5. The measurement harness
+
+`test/harness/` holds it. It needs node with puppeteer-core and a local Chrome; the scripts require
+puppeteer-core by absolute path from `/tmp/pt`, so keep the folder there or edit that line (its
+README says the same). `car_tear4.js` prints DUSED, the width actually used, on every run, because a
+width that never reaches `bevelSel` is what hid the tear for hours.

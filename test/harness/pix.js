@@ -1,0 +1,23 @@
+const p=require('/tmp/pt/node_modules/puppeteer-core');
+const w=ms=>new Promise(r=>setTimeout(r,ms));
+const FLAG=process.argv[2], PORT=+(process.argv[3]||9097);
+(async()=>{
+ const b=await p.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+ const pg=await b.newPage();await pg.setViewport({width:520,height:760,deviceScaleFactor:1});
+ pg.on('pageerror',e=>console.log('PAGEERR',e.message.slice(0,200)));
+ await pg.goto('http://127.0.0.1:'+PORT+'/ready-room-v2.html',{waitUntil:'domcontentloaded'});
+ await pg.waitForFunction(()=>typeof edApi!=='undefined',{timeout:20000}).catch(()=>{});
+ await w(2500);
+ await pg.evaluate((f)=>{window.alert=m=>{window.__alert=String(m)};window.OSH_FACES=+f;window.BEVEL_FACE_RING=1;window.BEVEL_SEG=2;window.BEVEL_D=0.15;},FLAG);
+ await pg.evaluate(()=>{window.addShape('مكعب')});await w(500);
+ await pg.evaluate(()=>{const bs=[...document.querySelectorAll('button,div')].filter(e=>e.textContent.trim()==='تم'&&e.offsetParent);if(bs.length)bs[bs.length-1].click()});await w(300);
+ await pg.evaluate(()=>{window.__car=items[items.length-1];const o=window.__car;o.updateMatrixWorld(true);edApi.enter(o);edApi.setMode('e');
+  const es=edApi.edges();const a=[];for(let i=0;i<es.length;i++)a.push(i);edApi.selEset(a);edApi.bevel(0.15);});
+ await w(500);
+ const st=await pg.evaluate(()=>({...edApi.state()}));
+ await pg.evaluate(()=>{edApi.selEset([]);edApi.exit()});
+ await w(600);
+ await pg.screenshot({path:'/tmp/shot-'+FLAG+'.png'});
+ console.log('SHOT '+FLAG+' '+JSON.stringify(st));
+ await b.close();
+})();

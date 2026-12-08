@@ -1,0 +1,94 @@
+diff --git a/models-data/md-edit.js b/models-data/md-edit.js
+index 9a7623e..35d6551 100644
+--- a/models-data/md-edit.js
++++ b/models-data/md-edit.js
+@@ -1639,6 +1639,41 @@ function bevelSel(){
+    return ek2(L.pr,vi)===ek2(e.a,e.b)?a2[0]:a2[1];
+   };
+   const cell=(ei,fi,vi)=>stripCorner(fi,vi,ei);
++  // the profile points between two ends of a strip column: the strip and the face that meets it
++  // have to walk the same route across the corner, so both build it here
++  const c0map=new Map();
++  const c0At=vi=>{
++   if(c0map.has(vi))return c0map.get(vi);
++   const fs=(fv.get(vi)||[]).filter(fi=>core.F[fi]);
++   let a00=0,a01=0,a02=0,a11=0,a12=0,a22=0,b0=0,b1=0,b2=0;
++   fs.forEach(fi=>{const n2=core.F[fi].n;const l=n2.length()||1;const x=n2.x/l,y=n2.y/l,z=n2.z/l;
++    a00+=x*x;a01+=x*y;a02+=x*z;a11+=y*y;a12+=y*z;a22+=z*z;b0-=D*x;b1-=D*y;b2-=D*z});
++   a00+=1e-7;a11+=1e-7;a22+=1e-7;
++   const det=a00*(a11*a22-a12*a12)-a01*(a01*a22-a12*a02)+a02*(a01*a12-a11*a02);
++   let out=null;
++   if(Math.abs(det)>1e-12){
++    const xx=(b0*(a11*a22-a12*a12)-a01*(b1*a22-a12*b2)+a02*(b1*a12-a11*b2))/det;
++    const yy=(a00*(b1*a22-a12*b2)-b0*(a01*a22-a12*a02)+a02*(a01*b2-b1*a02))/det;
++    const zz=(a00*(a11*b2-b1*a12)-a01*(a01*b2-b1*a02)+b0*(a01*a12-a11*a02))/det;
++    out=core.V[vi].p.clone().add(new THREE.Vector3(xx,yy,zz));
++   } else out=core.V[vi].p.clone();
++   c0map.set(vi,out);return out;
++  };
++  const profChain=(A,B,vi)=>{
++   const out=[];
++   if(SEG<2)return out;
++   const PROF=window.BEVEL_PROF===undefined?0.5:+window.BEVEL_PROF;
++   const Rm=D*(1+(PROF-0.5)*0.8);
++   const C0=c0At(vi);
++   for(let s=1;s<SEG;s++){
++    const t=s/SEG;
++    const pt=A.clone().lerp(B,t);
++    const v=pt.clone().sub(C0),len=v.length();
++    if(len>1e-9){const shape=4*t*(1-t);const rad=len+(Rm-len)*shape;pt.copy(C0).addScaledVector(v,rad/len)}
++    out.push(pt);
++   }
++   return out;
++  };
+   const facePts=new Map(),rebuilt=new Set();
+   const DBG=window.__vmdbg={F:core.F.length,loops:loops.size,noLoop:[],miss:[],rings:[],strips:0,skipT:0,rebuiltT:0,faceOut:[]};
+   core.F.forEach((f,fi)=>{
+@@ -1651,7 +1686,17 @@ function bevelSel(){
+    const n=l.length,out=[];
+    for(let i=0;i<n;i++){
+     const vi=l[i],pr=l[(i-1+n)%n],nx2=l[(i+1)%n];
+-    out.push({vi,pts:meetP(fi,vi).slice()});
++    let pts=meetP(fi,vi).slice();
++    // A corner where two beveled edges meet is cut across two points with the strip's whole
++    // cross-section running between them, so the face has to take the profile's points too: its
++    // straight chord and the strip's bulged route across the same corner never pair, and the gap
++    // between them is the slit along the rim. A corner with only one beveled edge also has two
++    // points, but the second is a cut point on the plain edge with no strip to pair with.
++    if(pts.length===2&&bev.has(ek2(vi,pr))&&bev.has(ek2(vi,nx2))){
++     const mid=profChain(pts[0],pts[1],vi);
++     if(mid.length)pts=[pts[0],...mid,pts[1]];
++    }
++    out.push({vi,pts});
+    }
+    facePts.set(fi,out);
+   });
+@@ -1711,27 +1756,10 @@ function bevelSel(){
+    core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){r2.skip.add(core.T[ti].g);DBG.skipT++}});
+   });
+   // one chamfer strip per beveled edge, a grid over the profile (seg 1 is the plain chamfer)
++  // one chamfer strip per beveled edge, a grid over the profile (seg 1 is the plain chamfer)
+   // The point D inside every face plane that meets at a corner. The profile of a rounded chamfer is
+   // the arc of radius D round THIS point, not round the corner vertex: it is the only point the
+   // strip and the corner patch can both be measured from, so the two meet on the same surface.
+-  const c0map=new Map();
+-  const c0At=vi=>{
+-   if(c0map.has(vi))return c0map.get(vi);
+-   const fs=(fv.get(vi)||[]).filter(fi=>core.F[fi]);
+-   let a00=0,a01=0,a02=0,a11=0,a12=0,a22=0,b0=0,b1=0,b2=0;
+-   fs.forEach(fi=>{const n2=core.F[fi].n;const l=n2.length()||1;const x=n2.x/l,y=n2.y/l,z=n2.z/l;
+-    a00+=x*x;a01+=x*y;a02+=x*z;a11+=y*y;a12+=y*z;a22+=z*z;b0-=D*x;b1-=D*y;b2-=D*z});
+-   a00+=1e-7;a11+=1e-7;a22+=1e-7;
+-   const det=a00*(a11*a22-a12*a12)-a01*(a01*a22-a12*a02)+a02*(a01*a12-a11*a02);
+-   let out=null;
+-   if(Math.abs(det)>1e-12){
+-    const xx=(b0*(a11*a22-a12*a12)-a01*(b1*a22-a12*b2)+a02*(b1*a12-a11*b2))/det;
+-    const yy=(a00*(b1*a22-a12*b2)-b0*(a01*a22-a12*a02)+a02*(a01*b2-b1*a02))/det;
+-    const zz=(a00*(a11*b2-b1*a12)-a01*(a01*b2-b1*a02)+b0*(a01*a12-a11*a02))/det;
+-    out=core.V[vi].p.clone().add(new THREE.Vector3(xx,yy,zz));
+-   } else out=core.V[vi].p.clone();
+-   c0map.set(vi,out);return out;
+-  };
+   const stripEnd=new Map();   // ei|vi -> [Vector3] across the profile, face 1 to face 2
+   core.E.forEach((e,ei)=>{
+    if(!bev.has(ek2(e.a,e.b)))return;
