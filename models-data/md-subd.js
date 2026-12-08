@@ -98,7 +98,13 @@ function meshFaces(m){
   if(st===null)return;
   const loop=[];let cur=st,guard=0;
   while(guard++<20000){loop.push(cur);const n2=nx.get(cur);if(n2===undefined)return;if(n2===st)break;cur=n2}
-  if(loop.length>=3)faces.push({v:loop,mat:f.mat,surf:f.surf});
+  if(loop.length>=3){
+   // a face built as a fan of triangles leaves its middle vertex off the loop: that face is a
+   // cap (a cylinder base, a prism end), not a design face - flatCapEdges() reads it as one
+   const onLoop=new Set(loop);let fan=false;
+   for(const ti of f.t){for(const vi of T[ti].v){if(!onLoop.has(vi)){fan=true;break}}if(fan)break}
+   faces.push({v:loop,mat:f.mat,surf:f.surf,fan});
+  }
  });
  // hand back one vertex set per surface so Catmull-Clark never mixes an inside and an outside face
  const out=[];
@@ -142,8 +148,53 @@ function creaseFn(obj,m){
   return best;
  };
 }
+// The plane a face lies in, or null when its points are collinear.
+function planeOf(V,f){
+ const P=f.v.map(i=>V[i]);let n=null;
+ for(let k=1;k+1<P.length;k++){
+  const c=new THREE.Vector3().subVectors(P[k],P[0]).cross(new THREE.Vector3().subVectors(P[k+1],P[0]));
+  if(c.lengthSq()>1e-20){n=c.normalize();break}
+ }
+ return n?{n,d:n.dot(P[0])}:null;
+}
+// Which edges belong to the border of a flat cap. A cap is a planar region that is one face with
+// more than four sides, one face that came out of a triangle fan, or several connected coplanar
+// faces. A cap's border is creased so the cap subdivides inside its own plane instead of doming:
+// that is what keeps a cylinder's flat base flat instead of turning it into a cone.
+function flatCapEdges(V,F,fanAt0){
+ const n=F.length;if(!n)return null;
+ const ek=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+ const pl=F.map(f=>planeOf(V,f));
+ const key=f=>{const p=pl[f];if(!p)return null;
+  return [p.n.x,p.n.y,p.n.z,p.d].map(x=>Math.round(x*1e4)/1e4).join('|')};
+ const eF=new Map();
+ F.forEach((f,fi)=>{const m=f.v.length;for(let k=0;k<m;k++){const kk=ek(f.v[k],f.v[(k+1)%m]);
+  let a=eF.get(kk);if(!a){a=[];eF.set(kk,a)}a.push(fi)}});
+ const par=F.map((_,i)=>i);
+ const find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};
+ const uni=(a,b)=>{a=find(a);b=find(b);if(a!==b)par[b]=a};
+ const ks=F.map(key);
+ eF.forEach(a=>{if(a.length!==2)return;if(!ks[a[0]]||ks[a[0]]!==ks[a[1]])return;uni(a[0],a[1])});
+ const cl=new Map();
+ F.forEach((f,i)=>{const r=find(i);let c=cl.get(r);if(!c){c={n:0,fs:[]};cl.set(r,c)}c.n++;c.fs.push(i)});
+ const out=new Set();let any=false;
+ cl.forEach(c=>{
+  const one=c.fs[0];
+  const cap=(c.n>=2)||(F[one].v.length>4)||!!(fanAt0&&fanAt0[one]);
+  if(!cap)return;
+  any=true;
+  const inPatch=new Set(c.fs);
+  c.fs.forEach(fi=>{const f=F[fi],m=f.v.length;
+   for(let k=0;k<m;k++){
+    const kk=ek(f.v[k],f.v[(k+1)%m]);
+    let cnt=0;for(const g of eF.get(kk))if(inPatch.has(g))cnt++;
+    if(cnt===1)out.add(kk);
+   }});
+ });
+ return any?out:null;
+}
 // one Catmull-Clark step: returns quads as explicit points, welded back by the caller
-function ccStep(V,F,cr){
+function ccStep(V,F,cr,capEdges){
  const fp=F.map(f=>{const c=new THREE.Vector3();f.v.forEach(i=>c.add(V[i]));return c.multiplyScalar(1/f.v.length)});
  const em=new Map();
  F.forEach((f,fi)=>{const n=f.v.length;for(let k=0;k<n;k++){const a=f.v[k],b=f.v[(k+1)%n],kk=a<b?a+'_'+b:b+'_'+a;
@@ -157,7 +208,8 @@ function ccStep(V,F,cr){
  em.forEach((e,kk)=>{
   const A=V[e.a],B=V[e.b];
   const mid=A.clone().add(B).multiplyScalar(.5);
-  const w=cr?cr(A,B):0;
+  let w=cr?cr(A,B):0;
+  if(capEdges&&capEdges.has(kk)&&w<1)w=1;
   cw.set(kk,w);
   if(w>=1){ep.set(kk,mid);return}
   let p;
@@ -226,10 +278,11 @@ function ccStep(V,F,cr){
  });
  return out;
 }
-function levelsOf(V,F,n,cr){
+function levelsOf(V,F,n,cr,fanAt0){
  let cur={V,F};
  for(let l=0;l<n;l++){
-  const quads=ccStep(cur.V,cur.F,cr);
+  const capEdges=flatCapEdges(cur.V,cur.F,l===0?fanAt0:null);
+  const quads=ccStep(cur.V,cur.F,cr,capEdges);
   const NV=[],vm=new Map(),NF=[];
   quads.forEach(q=>{
    const ids=q.pts.map(p=>{const k=RK(p);let id=vm.get(k);if(id===undefined){id=NV.length;NV.push(p.clone());vm.set(k,id)}return id});
@@ -278,7 +331,7 @@ function buildFor(m,level,obj){
    try{window.__cornerCrease={mode:cm,segs:segs.length,maxX:+mx.toFixed(4),maxZ:+mz.toFixed(4)}}catch(e){}
   }
  }
- const parts=core.surfs.map(su=>({mat:su.F.length?su.F[0].mat:0,res:levelsOf(su.V,su.F,level,cr)}));
+ const parts=core.surfs.map(su=>({mat:su.F.length?su.F[0].mat:0,res:levelsOf(su.V,su.F,level,cr,su.F.map(f=>!!f.fan))}));
  const res={V:[],F:[]};
  parts.forEach(p=>{const base=res.V.length;p.res.V.forEach(v=>res.V.push(v));
   p.res.F.forEach(f=>res.F.push({v:f.v.map(i=>i+base),mat:p.mat}))});
