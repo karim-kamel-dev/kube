@@ -181,6 +181,101 @@ addEventListener('pointerdown',e=>{
  if(hit){const n=hit.face.normal,ax=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)],a=ax.indexOf(Math.max(ax[0],ax[1],ax[2])),s=Math.sign(n.getComponent(a))||1;
   mdFace={a,s,mesh:hit.object};$('mxfn').textContent=['X','Y','Z'][a]+(s>0?'+':'−')}else{mdFace=null;$('mxfn').textContent='—'}
  pickMode=false;$('mxpck').classList.remove('on');e.stopPropagation();e.preventDefault()},true);
+// ---- uv debug: a checker / uv-grid material path, a per-vertex uv dump and a measured report ----
+// The uv decisions belong to Karim, so nothing here draws a control: four calls on window.uvApi make
+// a uv layout visible and measurable from the console. checker(true) swaps every mesh's map for a
+// checker, grid(true) for a uv grid whose red corner is uv (0,0) and green corner uv (1,1),
+// dump(obj) returns the uv of every vertex and the triangles, report(obj) returns the numbers
+// (density spread, collapsed faces, islands, seam edges).
+window.uvApi=(function(){
+ const mk=paint=>{
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');paint(x);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;
+ };
+ let chk=null,grd=null;
+ const checkerTex=()=>chk||(chk=mk(x=>{const n=8,s=256/n;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){x.fillStyle=((i+j)%2)?'#e8e8e8':'#1a1a1a';x.fillRect(i*s,j*s,s,s)}
+  x.strokeStyle='#ff3b30';x.lineWidth=4;x.strokeRect(2,2,252,252)}));
+ const gridTex=()=>grd||(grd=mk(x=>{
+  x.fillStyle='#0e1016';x.fillRect(0,0,256,256);
+  x.strokeStyle='#3d7dff';x.lineWidth=1;
+  for(let i=0;i<=8;i++){const q=i*32+.5;x.beginPath();x.moveTo(q,0);x.lineTo(q,256);x.stroke();
+   x.beginPath();x.moveTo(0,q);x.lineTo(256,q);x.stroke()}
+  x.fillStyle='#ff3b30';x.fillRect(0,248,8,8);
+  x.fillStyle='#37d67a';x.fillRect(248,0,8,8);
+  x.strokeStyle='#ff3b30';x.lineWidth=4;x.strokeRect(2,2,252,252)}));
+ const list=o=>{const ms=[],src=o?[o]:(typeof items!=='undefined'?items:[]);
+  src.forEach(g=>{try{if(g&&g.traverse)g.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&x.geometry&&x.material)ms.push(x)})}catch(e){}});
+  return ms};
+ const matsOf=m=>{const a=Array.isArray(m.material)?m.material:[m.material];return a.filter(x=>!!x)};
+ const swap=(on,tex,o)=>{
+  list(o).forEach(m=>{
+   if(on){
+    if(!m.userData.__uvBk)m.userData.__uvBk=matsOf(m).map(q=>({q,map:q.map||null,color:q.color?q.color.getHex():null}));
+    matsOf(m).forEach(q=>{q.map=tex;if(q.color)q.color.set(0xffffff);q.needsUpdate=true});
+   }else{
+    const b=m.userData.__uvBk;if(!b)return;
+    b.forEach(r=>{r.q.map=r.map;if(r.color!==null&&r.q.color)r.q.color.set(r.color);r.q.needsUpdate=true});
+    delete m.userData.__uvBk;
+   }
+  });
+  try{draw()}catch(e){}
+ };
+ const first=o=>list(o)[0]||null;
+ const dump=o=>{
+  const m=first(o);if(!m)return null;
+  const g=m.geometry,pos=g.attributes.position,uv=g.attributes.uv;
+  const idx=g.index?Array.from(g.index.array):[...Array(pos.count).keys()];
+  const verts=[],tri=[];
+  for(let i=0;i<pos.count;i++)verts.push([+pos.getX(i).toFixed(4),+pos.getY(i).toFixed(4),+pos.getZ(i).toFixed(4),
+   uv?+uv.getX(i).toFixed(4):null,uv?+uv.getY(i).toFixed(4):null]);
+  for(let t=0;t<idx.length;t+=3)tri.push([idx[t],idx[t+1],idx[t+2]]);
+  return {mesh:(o&&o.userData&&o.userData.name)||'',hasUV:!!uv,verts:pos.count,tris:idx.length/3,uv:verts,tri:tri};
+ };
+ const report=o=>{
+  const m=first(o);if(!m)return null;
+  const g=m.geometry,pos=g.attributes.position,uv=g.attributes.uv;
+  const idx=g.index?Array.from(g.index.array):[...Array(pos.count).keys()];
+  const nt=idx.length/3,out={hasUV:!!uv,tris:nt,verts:pos.count};
+  if(!uv)return out;
+  const V=i=>[pos.getX(i),pos.getY(i),pos.getZ(i)],U=i=>[uv.getX(i),uv.getY(i)];
+  const em=new Map(),dens=[];let flat=0,outside=0;
+  const par=[];for(let t=0;t<nt;t++)par[t]=t;
+  const find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};
+  for(let t=0;t<nt;t++){
+   const id=[idx[3*t],idx[3*t+1],idx[3*t+2]];
+   const a=V(id[0]),b=V(id[1]),c=V(id[2]);
+   const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+   const cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+   const A3=.5*Math.hypot(cr[0],cr[1],cr[2]);
+   const ua=U(id[0]),ub=U(id[1]),uc=U(id[2]);
+   const A2=.5*Math.abs((ub[0]-ua[0])*(uc[1]-ua[1])-(uc[0]-ua[0])*(ub[1]-ua[1]));
+   if(A3>1e-12){if(A2<1e-12)flat++;else dens.push(Math.sqrt(A2/A3))}
+   [ua,ub,uc].forEach(q=>{if(q[0]<-.001||q[0]>1.001||q[1]<-.001||q[1]>1.001)outside++});
+   for(let k=0;k<3;k++){const i0=id[k],i1=id[(k+1)%3],kk=Math.min(i0,i1)+'_'+Math.max(i0,i1);
+    let r=em.get(kk);if(!r){r=[];em.set(kk,r)}r.push({t,k})}
+  }
+  dens.sort((x,y)=>x-y);
+  out.density={min:+(dens[0]||0).toFixed(4),mean:+(dens.reduce((s,x)=>s+x,0)/(dens.length||1)).toFixed(4),max:+(dens[dens.length-1]||0).toFixed(4)};
+  out.collapsedFaces=flat;out.cornersOutsideUnit=outside;
+  let seam=0,shared=0;
+  em.forEach(r=>{
+   if(r.length!==2)return;shared++;
+   const A=[idx[3*r[0].t],idx[3*r[0].t+1],idx[3*r[0].t+2]],B=[idx[3*r[1].t],idx[3*r[1].t+1],idx[3*r[1].t+2]];
+   const key=i=>V(i).map(x=>x.toFixed(5)).join(',');
+   const m1={},m2={};A.forEach(i=>m1[key(i)]=U(i));B.forEach(i=>m2[key(i)]=U(i));
+   let diff=false;
+   Object.keys(m1).forEach(k=>{if(!m2[k])return;if(Math.abs(m1[k][0]-m2[k][0])>1e-5||Math.abs(m1[k][1]-m2[k][1])>1e-5)diff=true});
+   if(diff)seam++;else{const ra=find(r[0].t),rb=find(r[1].t);if(ra!==rb)par[rb]=ra}
+  });
+  const seen=new Set();for(let t=0;t<nt;t++)seen.add(find(t));
+  out.islands=seen.size;out.seamEdges=seam;out.sharedEdges=shared;
+  return out;
+ };
+ return {checker:(on,o)=>swap(on!==false,checkerTex(),o),grid:(on,o)=>swap(on!==false,gridTex(),o),
+  off:o=>swap(false,null,o),dump:dump,report:report};
+})();
 window.mdlReady=2})();
 ;
 /* ==== models-data/md-rlz.js ==== */
@@ -955,6 +1050,76 @@ function matIdxAt(g,ti){
  for(const gr of gs){if(p>=gr.start&&p<gr.start+gr.count)return gr.materialIndex}
  return 0;
 }
+// The texture mapping a mesh already has, readable at any point on it: an index of its triangles,
+// so a point that lies in one of their planes takes the uv that triangle's own mapping gives it.
+// The cage the edit tools leave (userData.edCage) carries points and nothing else, so this is how
+// a cage ring gets the mapping the triangles under it already had. Shared with md-edit.js, which
+// uses it to carry the texture through bevel and the other face tools (window.kkUV).
+function uvLook(geo,matrix){
+ const pos=geo&&geo.attributes&&geo.attributes.position,uv=geo&&geo.attributes&&geo.attributes.uv;
+ if(!pos||!uv)return null;
+ const M=matrix||new THREE.Matrix4();
+ const idx=geo.index?geo.index.array:[...Array(pos.count).keys()];
+ const tris=[];const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+ for(let i=0;i+2<idx.length;i+=3){
+  const P=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(pos,idx[i+k]).applyMatrix4(M));
+  const U=[0,1,2].map(k=>[uv.getX(idx[i+k]),uv.getY(idx[i+k])]);
+  const n=new THREE.Vector3().subVectors(P[1],P[0]).cross(new THREE.Vector3().subVectors(P[2],P[0]));
+  const L=n.length();if(L<1e-12)continue;
+  n.multiplyScalar(1/L);
+  tris.push({P,U,n,d:n.dot(P[0])});
+  P.forEach(q=>{for(let a=0;a<3;a++){const x=q.getComponent(a);if(x<lo[a])lo[a]=x;if(x>hi[a])hi[a]=x}});
+ }
+ if(!tris.length)return null;
+ const span=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])||1;
+ const eps=Math.max(span*3e-4,1e-7),cell=Math.max(span/16,1e-4);
+ const grid=new Map(),ck=(x,y,z)=>x+','+y+','+z;
+ tris.forEach((t,ti)=>{
+  const a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];
+  t.P.forEach(q=>{for(let k=0;k<3;k++){const x=q.getComponent(k);if(x<a[k])a[k]=x;if(x>b[k])b[k]=x}});
+  const c0=[0,1,2].map(k=>Math.floor((a[k]-eps-lo[k])/cell)),c1=[0,1,2].map(k=>Math.floor((b[k]+eps-lo[k])/cell));
+  for(let x=c0[0];x<=c1[0];x++)for(let y=c0[1];y<=c1[1];y++)for(let z=c0[2];z<=c1[2];z++){
+   const kk=ck(x,y,z);let arr=grid.get(kk);if(!arr){arr=[];grid.set(kk,arr)}arr.push(ti)};
+ });
+ const e1=new THREE.Vector3(),e2=new THREE.Vector3(),dd=new THREE.Vector3();
+ // blend: a point that sits on no face plane at all - the middle of a two-segment bevel profile, or
+ // the middle of a corner patch - has no mapping of its own. It is between the two faces the chamfer
+ // joins, so its uv is those two mappings at the point, weighted by how far it leans each way. Without
+ // this a seg-2 bevel's middle ring had no mapping and the strip pinched to one texel.
+ const far=span*0.35;
+ return (p,blend)=>{
+  const c=[0,1,2].map(k=>Math.floor((p.getComponent(k)-lo[k])/cell));
+  let b0=null,d0=eps,b1=null,d1=1e9;
+  const cap=blend?far:eps;
+  for(let x=c[0]-1;x<=c[0]+1;x++)for(let y=c[1]-1;y<=c[1]+1;y++)for(let z=c[2]-1;z<=c[2]+1;z++){
+   const arr=grid.get(ck(x,y,z));if(!arr)continue;
+   for(const ti of arr){
+    const t=tris[ti];
+    const dist=Math.abs(t.n.dot(p)-t.d);
+    if(dist>cap&&dist>d1)continue;
+    e1.subVectors(t.P[1],t.P[0]);e2.subVectors(t.P[2],t.P[0]);dd.subVectors(p,t.P[0]);
+    const a11=e1.dot(e1),a12=e1.dot(e2),a22=e2.dot(e2),b1v=dd.dot(e1),b2v=dd.dot(e2);
+    const det=a11*a22-a12*a12;
+    if(Math.abs(det)<1e-18)continue;
+    const s=(b1v*a22-b2v*a12)/det,tq=(a11*b2v-a12*b1v)/det;
+    const u0=t.U[0][0]+s*(t.U[1][0]-t.U[0][0])+tq*(t.U[2][0]-t.U[0][0]);
+    const v0=t.U[0][1]+s*(t.U[1][1]-t.U[0][1])+tq*(t.U[2][1]-t.U[0][1]);
+    if(!isFinite(u0)||!isFinite(v0))continue;
+    if(dist<d0){d1=d0;b1=b0;d0=dist;b0=[u0,v0]}
+    else if(dist<d1){d1=dist;b1=[u0,v0]}
+   }}
+  if(b0&&(d0<=eps||!blend))return b0;
+  if(blend&&b0&&b1&&d0<far){
+   const w=d0/(d0+d1||1);
+   return [b0[0]+(b1[0]-b0[0])*w,b0[1]+(b1[1]-b0[1])*w];
+  }
+  return b0;
+ };
+}
+try{window.kkUV={look:uvLook}}catch(e){}
+function uvLookup(m){
+ try{return uvLook(m.geometry,m.matrixWorld)}catch(e){return null}
+}
 // weld a mesh's triangles by position, merge coplanar neighbours into polygons, keep a material per face
 // The polygon cage the edit tools actually built, kept on the mesh by commitMesh (m.userData.edCage,
 // rings in the mesh's own local space). Reading it means Catmull-Clark sees the quads the tools made
@@ -965,6 +1130,7 @@ function cageSurf(m){
  if(!c||!c.rings||!c.rings.length)return null;
  m.updateWorldMatrix(true,false);
  const V=[],vm=new Map(),byMat=new Map();
+ const uvAt=uvLookup(m);
  for(const r of c.rings){
   if(!r||!r.v||r.v.length<3)continue;
   const ring=[];
@@ -980,7 +1146,8 @@ function cageSurf(m){
   const mi=r.mat||0;
   let a=byMat.get(mi);if(!a){a={V:[],F:[]};byMat.set(mi,a)}
   const map=new Map();
-  a.F.push({v:clean.map(i=>{let id=map.get(i);if(id===undefined){id=a.V.length;a.V.push(V[i].clone());map.set(i,id)}return id}),mat:mi});
+  a.F.push({v:clean.map(i=>{let id=map.get(i);if(id===undefined){id=a.V.length;a.V.push(V[i].clone());map.set(i,id)}return id}),mat:mi,
+   uv:uvAt?clean.map(i=>uvAt(V[i])):null});
  }
  const surfs=[];byMat.forEach(a=>{if(a.F.length)surfs.push(a)});
  return surfs.length?{surfs}:null;
@@ -996,8 +1163,10 @@ function meshFaces(m){
  // weld per material object: a wall stored as an inside face plus an outside face is two surfaces,
  // not one zero-thickness shell
  const V=[],vm=new Map(),T=[];
+ const uva=g.attributes.uv;
  for(let i=0;i+2<idx.length;i+=3){
   const mi=matIdxAt(g,i/3),mob=mobId(mats[mi]||mats[0]);
+  const uu=uva?[0,1,2].map(k=>[uva.getX(idx[i+k]),uva.getY(idx[i+k])]):null;
   const t=[];
   for(let k=0;k<3;k++){
    const gi=idx[i+k];
@@ -1007,7 +1176,7 @@ function meshFaces(m){
    t.push(id);
   }
   if(t[0]===t[1]||t[1]===t[2]||t[0]===t[2])continue;
-  T.push({v:t,mat:mi,surf:mob});
+  T.push({v:t,mat:mi,surf:mob,uv:uu});
  }
  const fn=T.map(t=>{const A=V[t.v[0]],B=V[t.v[1]],C=V[t.v[2]];
   const n=new THREE.Vector3().subVectors(B,A).cross(new THREE.Vector3().subVectors(C,A));
@@ -1035,6 +1204,8 @@ function meshFaces(m){
   }
   groups.push({t:grp,mat:t.mat,surf:t.surf});
  });
+ const dirUV=new Map();
+ T.forEach(t=>{if(!t.uv)return;for(let k=0;k<3;k++){const kk=t.v[k]+'>'+t.v[(k+1)%3];if(!dirUV.has(kk))dirUV.set(kk,t.uv[k])}});
  const faces=[];
  groups.forEach(f=>{
   const cn=new Map(),dir=new Map();
@@ -1050,14 +1221,17 @@ function meshFaces(m){
    // cap (a cylinder base, a prism end), not a design face - flatCapEdges() reads it as one
    const onLoop=new Set(loop);let fan=false;
    for(const ti of f.t){for(const vi of T[ti].v){if(!onLoop.has(vi)){fan=true;break}}if(fan)break}
-   faces.push({v:loop,mat:f.mat,surf:f.surf,fan});
+   // the loop's own texture: the corner each directed edge starts from, read off the triangle that
+   // edge came out of, so a face keeps the mapping it had rather than a fresh guess
+   const luv=loop.map((vi,k)=>{const nx2=loop[(k+1)%loop.length];const q=dirUV.get(vi+'>'+nx2);return q||null});
+   faces.push({v:loop,mat:f.mat,surf:f.surf,fan,uv:luv.every(q=>!!q)?luv:null});
   }
  });
  // hand back one vertex set per surface so Catmull-Clark never mixes an inside and an outside face
  const out=[];
  const byS=new Map();
  faces.forEach(f=>{let a=byS.get(f.surf);if(!a){a={V:[],F:[],map:new Map()};byS.set(f.surf,a)}
-  a.F.push({v:f.v.map(i=>{let id=a.map.get(i);if(id===undefined){id=a.V.length;a.V.push(V[i].clone());a.map.set(i,id)}return id}),mat:f.mat})});
+  a.F.push({v:f.v.map(i=>{let id=a.map.get(i);if(id===undefined){id=a.V.length;a.V.push(V[i].clone());a.map.set(i,id)}return id}),mat:f.mat,uv:f.uv||null})});
  byS.forEach(a=>out.push(a));
  return {surfs:out};
 }
@@ -1156,8 +1330,11 @@ function flatCapEdges(V,F,fanAt0){
  return any?out:null;
 }
 // one Catmull-Clark step: returns quads as explicit points, welded back by the caller
-function ccStep(V,F,cr,capEdges){
+function ccStep(V,F,weights,capEdges){
  const fp=F.map(f=>{const c=new THREE.Vector3();f.v.forEach(i=>c.add(V[i]));return c.multiplyScalar(1/f.v.length)});
+ // face-varying uv: the texture is carried per face corner, not per vertex, so two faces that meet
+ // at a seam keep their own mappings instead of sharing one - the same layer Blender subdivides
+ const fpUV=F.map(f=>{if(!f.uv)return null;let u=0,v=0;f.uv.forEach(q=>{u+=q[0];v+=q[1]});return [u/f.v.length,v/f.v.length]});
  const em=new Map();
  F.forEach((f,fi)=>{const n=f.v.length;for(let k=0;k<n;k++){const a=f.v[k],b=f.v[(k+1)%n],kk=a<b?a+'_'+b:b+'_'+a;
   let e=em.get(kk);if(!e){e={a,b,fs:[]};em.set(kk,e)}e.fs.push(fi)}});
@@ -1170,7 +1347,7 @@ function ccStep(V,F,cr,capEdges){
  em.forEach((e,kk)=>{
   const A=V[e.a],B=V[e.b];
   const mid=A.clone().add(B).multiplyScalar(.5);
-  let w=cr?cr(A,B):0;
+  let w=(weights&&weights.get(kk))||0;
   if(capEdges&&capEdges.has(kk)&&w<1)w=1;
   cw.set(kk,w);
   if(w>=1){ep.set(kk,mid);return}
@@ -1235,22 +1412,43 @@ function ccStep(V,F,cr,capEdges){
    const b=ep.get(eNext),c=ep.get(ePrev);
    if(!b||!c){try{const D=window.__ccDbg||(window.__ccDbg={skip:0,faces:0,quads:0});D.skip++}catch(e){}continue}
    try{const D=window.__ccDbg||(window.__ccDbg={skip:0,faces:0,quads:0});D.quads++}catch(e){}
-   out.push({pts:[nv[vk],b,fp[fi],c],mat:f.mat});
+   // the quad's four uvs: this corner, the edge point toward the next corner, the face centre, and
+   // the edge point back toward the previous corner - all read inside this face, so a seam stays
+   let quv=null;
+   if(f.uv&&f.uv[k]&&f.uv[(k+1)%n]&&f.uv[(k-1+n)%n]&&fpUV[fi]){
+    const uk=f.uv[k],un=f.uv[(k+1)%n],up=f.uv[(k-1+n)%n];
+    quv=[[uk[0],uk[1]],[(uk[0]+un[0])*.5,(uk[1]+un[1])*.5],[fpUV[fi][0],fpUV[fi][1]],[(up[0]+uk[0])*.5,(up[1]+uk[1])*.5]];
+   }
+   out.push({pts:[nv[vk],b,fp[fi],c],mat:f.mat,uv:quv});
   }
  });
- return out;
+ return {quads:out,nv,ep,em};
 }
 function levelsOf(V,F,n,cr,fanAt0){
  let cur={V,F};
+ // The object's crease segments are turned into a weight on the cage's edges once. From there on
+ // every level hands its weights down to the two halves of each creased edge, so a crease keeps
+ // its line at every level. The old code re-tested each edge's position against the crease segment
+ // on every level, which lost the edge as soon as the corner it ends at moved off the line - a
+ // single creased edge was gone by level 2, and a crease could never end at a smooth vertex.
+ let weights=null;
+ if(cr){
+  weights=new Map();
+  const em0=new Map();
+  cur.F.forEach(f=>{const m=f.v.length;for(let k=0;k<m;k++){const a=f.v[k],b=f.v[(k+1)%m];
+   const kk=a<b?a+'_'+b:b+'_'+a;em0.set(kk,{a,b})}});
+  em0.forEach((e,kk)=>{const w=cr(cur.V[e.a],cur.V[e.b]);if(w>0)weights.set(kk,w)});
+ }
  for(let l=0;l<n;l++){
   const capEdges=flatCapEdges(cur.V,cur.F,l===0?fanAt0:null);
-  const quads=ccStep(cur.V,cur.F,cr,capEdges);
+  const st=ccStep(cur.V,cur.F,weights,capEdges);
+  const quads=st.quads;
   const NV=[],vm=new Map(),NF=[];
   quads.forEach(q=>{
    const ids=q.pts.map(p=>{const k=RK(p);let id=vm.get(k);if(id===undefined){id=NV.length;NV.push(p.clone());vm.set(k,id)}return id});
    const u=new Set(ids);
    if(u.size<4){try{const D=window.__lvDbg||(window.__lvDbg={quads:0,drop:0,pts:[]});D.drop++;if(D.pts.length<4)D.pts.push(q.pts.map(p=>p.toArray().map(x=>+x.toFixed(4))))}catch(e){}return}
-   NF.push({v:ids,mat:q.mat});
+   NF.push({v:ids,mat:q.mat,uv:q.uv||null});
   });
   try{const em2=new Map();
    NF.forEach(f=>{const n=f.v.length;for(let k=0;k<n;k++){const a=f.v[k],b=f.v[(k+1)%n];const kk=a<b?a+'_'+b:b+'_'+a;em2.set(kk,(em2.get(kk)||0)+1)}});
@@ -1262,6 +1460,20 @@ function levelsOf(V,F,n,cr,fanAt0){
    const h={};em2.forEach(n=>{h[n]=(h[n]||0)+1});
    const D=window.__lvDbg||(window.__lvDbg={quads:0,drop:0,pts:[],hist:{},level:0});
    D.hist['L'+l]=h;D.level=l;D.nv=NV.length;D.nf=NF.length;}catch(e){}
+  // a creased edge splits into two edges that lie along it: both inherit the weight
+  const nw=new Map();
+  if(weights&&weights.size){
+   const idOf=p=>vm.get(RK(p));
+   weights.forEach((w,kk)=>{
+    if(!(w>0))return;
+    const e=st.em.get(kk);if(!e)return;
+    const ie=idOf(st.ep.get(kk));if(ie===undefined)return;
+    const ia=idOf(st.nv[e.a]),ib=idOf(st.nv[e.b]);
+    if(ia!==undefined&&ia!==ie)nw.set(ia<ie?ia+'_'+ie:ie+'_'+ia,w);
+    if(ib!==undefined&&ib!==ie)nw.set(ib<ie?ib+'_'+ie:ie+'_'+ib,w);
+   });
+  }
+  weights=nw;
   cur={V:NV,F:NF};
  }
  return cur;
@@ -1296,18 +1508,22 @@ function buildFor(m,level,obj){
  const parts=core.surfs.map(su=>({mat:su.F.length?su.F[0].mat:0,res:levelsOf(su.V,su.F,level,cr,su.F.map(f=>!!f.fan))}));
  const res={V:[],F:[]};
  parts.forEach(p=>{const base=res.V.length;p.res.V.forEach(v=>res.V.push(v));
-  p.res.F.forEach(f=>res.F.push({v:f.v.map(i=>i+base),mat:p.mat}))});
+  p.res.F.forEach(f=>res.F.push({v:f.v.map(i=>i+base),mat:p.mat,uv:f.uv||null}))});
  if(!res.F.length)return null;
  const inv=new THREE.Matrix4().copy(m.matrixWorld).invert();
- const P=[],IDX=[],GRP=[];const matIdx=new Map(),weld=new Map();
+ const P=[],IDX=[],GRP=[],U=[];const matIdx=new Map(),weld=new Map();
  const mats=Array.isArray(m.material)?m.material.slice():[m.material];
+ const useUV=res.F.every(f=>!!f.uv&&f.uv.length===f.v.length);
  res.F.forEach(f=>{
   let mi=matIdx.get(f.mat);if(mi===undefined){mi=mats.length;mats.push(mats[f.mat]||mats[0]);matIdx.set(f.mat,mi)}
-  const ids=f.v.map(i=>{
+  const ids=f.v.map((i,k)=>{
    const lp=res.V[i].clone().applyMatrix4(inv);
-   const key=lp.x.toFixed(5)+','+lp.y.toFixed(5)+','+lp.z.toFixed(5);
+   const qu=useUV?f.uv[k]:null;
+   // the weld key carries the uv too: a point that carries two mappings (a seam, the border of a
+   // cube's six sides) has to be two vertices, or the face that needs the other mapping smears
+   const key=lp.x.toFixed(5)+','+lp.y.toFixed(5)+','+lp.z.toFixed(5)+(qu?'|'+qu[0].toFixed(5)+','+qu[1].toFixed(5):'');
    let id=weld.get(key);
-   if(id===undefined){id=P.length/3;P.push(lp.x,lp.y,lp.z);weld.set(key,id)}
+   if(id===undefined){id=P.length/3;P.push(lp.x,lp.y,lp.z);if(qu)U.push(qu[0],qu[1]);weld.set(key,id)}
    return id;
   });
   for(let k=1;k+1<ids.length;k++){
@@ -1330,6 +1546,7 @@ function buildFor(m,level,obj){
  });
  const geo=new THREE.BufferGeometry();
  geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+ if(useUV&&U.length===P.length/3*2)geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
  geo.setIndex(IDX);
  geo.computeVertexNormals();
  try{
