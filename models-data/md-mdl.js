@@ -78,11 +78,11 @@ window.mdSegApply=function(n){
  try{mdUIv()}catch(e){}
  return {sides:s,tris:(geo.index?geo.index.count:geo.attributes.position.count)/3,verts:geo.attributes.position.count};
 };
-window.geoDump=function(o){const m=smesh(o);const p=m.geometry.attributes.position.array;return{p:[...p].map(v=>+v.toFixed(3)),i:m.geometry.index?[...m.geometry.index.array]:null}};
+window.geoDump=function(o){const m=smesh(o);const p=m.geometry.attributes.position.array;const uv=m.geometry.attributes.uv;return{p:[...p].map(v=>+v.toFixed(3)),i:m.geometry.index?[...m.geometry.index.array]:null,u:uv?[...uv.array].map(v=>+v.toFixed(4)):undefined}};
 window.pcDump=function(o){const ms=meshList(o);return (o.userData.pieces||[]).map(p=>({h:ms.indexOf(p.host),a:p.a,s:p.s,d:+p.depth.toFixed(3)}))};
 try{if(!items.length&&window.getRoom&&!window.getRoom())addShape('مكعب')}catch(e){}
 window.shapeLoad=function(i){const G=addShape(i.shp,i.x,i.z,i.r,i.s,i.c);if(!G)return;const m=smesh(G);
- if(i.g&&i.g.p){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(i.g.p,3));if(i.g.i)g.setIndex(i.g.i);g.computeVertexNormals();g.computeBoundingBox();m.geometry.dispose();m.geometry=g;m.position.y=-g.boundingBox.min.y}
+ if(i.g&&i.g.p){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(i.g.p,3));if(i.g.i)g.setIndex(i.g.i);if(i.g.u&&i.g.u.length)g.setAttribute('uv',new THREE.Float32BufferAttribute(i.g.u,2));g.computeVertexNormals();g.computeBoundingBox();m.geometry.dispose();m.geometry=g;m.position.y=-g.boundingBox.min.y}
  if(i.ax)G.userData.ax=i.ax.slice();
  G.rotation.x=i.rx||0;G.rotation.z=i.rz||0;
  if(i.pc)i.pc.forEach(r=>{const host=meshList(G)[r.h]||m;G.userData.pieces.push(addPiece(G,host,r.a,r.s,r.d))});
