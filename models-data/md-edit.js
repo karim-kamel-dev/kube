@@ -614,7 +614,12 @@ function bar_(){
 #ed-bar #ed-bvw .tk{position:relative;flex:1 1 auto;height:4px;border-radius:2px;background:rgba(255,255,255,.2);touch-action:none}
 #ed-bar #ed-bvw .kb{position:absolute;top:50%;left:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:#8fe3a8;border:1px solid rgba(0,0,0,.35);box-shadow:0 2px 6px rgba(0,0,0,.45);touch-action:none}
 #ed-bar #ed-bvw .vl{font:600 11px system-ui,sans-serif;color:#cfd6e0;min-width:46px;text-align:center;direction:ltr}
-#ed-bar #ed-cnt{flex:1 1 auto;min-width:80px;text-align:center;font:600 11px system-ui,sans-serif;color:#cfd6e0;white-space:nowrap}`;
+#ed-bar #ed-cnt{flex:1 1 auto;min-width:80px;text-align:center;font:600 11px system-ui,sans-serif;color:#cfd6e0;white-space:nowrap}
+#ed-bar #sh-stack{flex-wrap:wrap;row-gap:4px;align-items:center;overflow-x:visible}
+#ed-bar #sh-stack .sh-lb{font:600 10px system-ui,sans-serif;color:#8f9aa8;padding:0 2px}
+#ed-bar #sh-stack .sh-ch{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 4px 0 8px;border-radius:8px;background:rgba(76,201,240,.12);border:1px solid rgba(76,201,240,.35);color:#bfe8ff;font:600 10px system-ui,sans-serif;white-space:nowrap}
+#ed-bar #sh-stack .sh-ch button{width:18px;height:18px;min-height:0;padding:0;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#cfd6e0;font:600 10px system-ui,sans-serif}
+#ed-bar #sh-stack .sh-cl{height:26px;min-height:0;padding:0 8px;border-radius:8px;font:600 10px system-ui,sans-serif}`;
  document.head.appendChild(st);
  bar=document.createElement('div');bar.id='ed-bar';
  const r1=document.createElement('div');r1.className='row';
@@ -895,6 +900,7 @@ function bar_(){
  r2.appendChild(cu);
  [['','حر'],['x','X'],['y','Y'],['z','Z']].forEach(([k,n])=>{const b=document.createElement('button');b.dataset.ax=k;b.textContent=n;b.className='ax';b.onclick=()=>{lockAxis=k||null;paintBar()};r2.appendChild(b)});
  bar.appendChild(r1);bar.appendChild(r2);
+ const r5=document.createElement('div');r5.className='row';r5.id='sh-stack';r5.style.display='none';bar.appendChild(r5);
  document.body.appendChild(bar);
  paintBar();
  return bar;
@@ -919,6 +925,42 @@ function bigMesh(o){let best=null,bt=-1;o.traverse(x=>{if(!x.isMesh||x.userData.
  const n=g.index?g.index.count:g.attributes.position.count;if(n>bt){bt=n;best=x}});return best}
 let lastTap=null;
 function meshesOf(o){const out=[];o.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&x.geometry&&x.geometry.attributes&&x.geometry.attributes.position&&x.geometry.attributes.position.count)out.push(x)});return out}
+// the bar used to float over the canvas and swallow taps meant for the mesh: a tap on a face landed
+// on the bar's own param row instead of the model. The canvas now ends where the bar begins, so
+// every pixel above the bar belongs to the model, and picking (which measures against the canvas
+// rect, not the window) stays exact.
+function edReserve(){
+ let inset=0;
+ try{
+  const b=document.getElementById('ed-bar');
+  if(b&&b.style.display!=='none'){
+   const r=b.getBoundingClientRect();
+   // the canvas keeps the pixels above the bar: the inset is the distance from the bar's top to the
+   // bottom of the window, so the drawing area ends exactly where the bar begins
+   if(r.height>1&&r.top>0)inset=Math.max(0,Math.min(Math.round(innerHeight-r.top),Math.round(innerHeight-200)));
+  }
+ }catch(e){inset=0}
+ window.edInset=inset;
+ try{if(typeof size==='function')size()}catch(e){}
+}
+function edReserveSoon(){try{requestAnimationFrame(()=>{edReserve();setTimeout(edReserve,160)})}catch(e){edReserve()}}
+// the sheet has three heights and the bar rides on top of it, so the space the canvas gives up has to
+// follow the bar as the sheet moves. A 250 ms tick that only acts when the number really changed is
+// steadier than hooking every place the sheet can be dragged or snapped to.
+let edRT=0;
+function edReserveTick(start){
+ try{clearInterval(edRT)}catch(e){}
+ edRT=0;
+ if(!start)return;
+ edRT=setInterval(()=>{try{
+  const b=document.getElementById('ed-bar');
+  if(!b||b.style.display==='none')return;
+  const r=b.getBoundingClientRect();
+  if(r.height<2||r.top<=0)return;
+  const want=Math.max(0,Math.min(Math.round(innerHeight-r.top),Math.round(innerHeight-200)));
+  if(Math.abs((window.edInset|0)-want)>2){window.edInset=want;if(typeof size==='function')size()}
+ }catch(e){}},250);
+}
 function enter(o,meshHint){
  if(on)exit();
  o=o||(typeof sel!=='undefined'?sel:null);
@@ -937,6 +979,8 @@ function enter(o,meshHint){
  paintBase();setMode(mode);
  bar_().style.display='flex';
  const cv=document.getElementById('c');if(cv)cv.style.cursor='crosshair';
+ try{shadePaintStack()}catch(e){}
+ edReserveSoon();edReserveTick(true);
  window.__edOn=true;try{const _sh=document.querySelector('#rs-sheet');if(_sh&&window.rsShell)window.rsShell.setState(+(_sh.dataset.s||0))}catch(e){}
  try{if(window.gizApi&&gizApi.set){window.__edGiz=gizApi.mode();if(window.__edGiz!=='none')gizApi.set('none')}}catch(e){}
  return true;
@@ -948,6 +992,8 @@ function exit(){
  if(root&&mesh)mesh.remove(root);
  on=false;window.__edOn=false;try{const _sh=document.querySelector('#rs-sheet');if(_sh&&window.rsShell)window.rsShell.setState(+(_sh.dataset.s||0))}catch(e){}
  if(bar)bar.style.display='none';
+ try{shadePaintStack()}catch(e){}
+ edReserveTick(false);edReserveSoon();
  selV.clear();selE.clear();selF.clear();
  obj=mesh=core=null;meshes=[];
  try{if(window.__edGiz&&window.gizApi&&gizApi.set){gizApi.set(window.__edGiz)}window.__edGiz=null}catch(e){}
@@ -2793,16 +2839,36 @@ function weldTJunctions(tol){
 // ---- shading: flat, smooth, or auto smooth by angle ----
 // the centre of a face, rounded, is the stable name a smooth group keeps across a geometry rebuild
 function faceKeyOf(F){const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));if(!k)return '';c.divideScalar(k);return c.x.toFixed(4)+','+c.y.toFixed(4)+','+c.z.toFixed(4)}
-function shadeSel(mode,deg){
- edNumShow('shadeang');
+// shading is a stack now: every shade call appends a group (mode + angle + face set) instead of
+// replacing the one before it, so a model can carry "every face at 180" and "the bevel faces at 180"
+// at the same time. shadeBuild walks the list in order and the last group that names a face decides
+// that face, which is what makes the second group win on the faces it names and nothing else.
+function shadeStack(o){
+ if(!o||!o.userData)return [];
+ if(Array.isArray(o.userData.shadeGroups))return o.userData.shadeGroups;
+ const out=[];
+ // an object saved before the stack holds a single mode; turn it into group 1 so old scenes shade
+ // exactly as they did and the next shade call appends on top instead of throwing the old one away
+ if(o.userData.shade){
+  const m=o.userData.shade;
+  out.push({mode:m,deg:(o.userData.shadeAngle===undefined||o.userData.shadeAngle===null)?30:+o.userData.shadeAngle,
+   keys:(m==='sel'?[...(o.userData.smoothKeys||[])]:null)});
+  o.userData.shadeGroups=out;
+ }
+ return out;
+}
+function shadeBuild(groups){
  if(!core)return false;
- const stored=pGet('shadeang');
- const th=(deg===undefined||deg===null)?(stored===null?30:stored):deg;
- const cosA=Math.cos(th*Math.PI/180);
- // a face is smooth when it is in the current smooth group. 'sel' makes a group out of the selected
- // faces only, so the bevel faces of a low-poly model carry their own gradient and the flat faces
- // around them stay flat: the highlight runs along the bevel and stops at its border.
- const smF=(fi)=>{if(mode==='flat')return false;if(mode==='sel')return selF.has(fi);return true};
+ const G=(groups||[]).filter(g=>g&&g.mode);
+ const keys=G.map(g=>g.mode==='sel'?new Set(g.keys||[]):null);
+ const gi=new Array(core.F.length).fill(-1);
+ for(let k=G.length-1;k>=0;k--){
+  const g=G[k];
+  if(g.mode==='sel'){const st=keys[k];core.F.forEach((F,fi)=>{if(gi[fi]>=0)return;if(st.has(faceKeyOf(F)))gi[fi]=k})}
+  else core.F.forEach((F,fi)=>{if(gi[fi]<0)gi[fi]=k});
+ }
+ const smF=fi=>{const k=gi[fi];return k<0?false:G[k].mode!=='flat'};
+ const angF=fi=>{const k=gi[fi];return k<0?30:(G[k].deg===undefined||G[k].deg===null?30:+G[k].deg)};
  const vf=new Map();
  core.F.forEach((F,fi)=>{
   const seen=new Set();
@@ -2818,15 +2884,18 @@ function shadeSel(mode,deg){
   perMesh.set(m,{P:[],N:[],IDX:[],GRP:[],U:[],hasUV:!!(m.geometry&&m.geometry.attributes&&m.geometry.attributes.uv),inv,nm});
  });
  core.F.forEach((F,fi)=>{
+  const k=gi[fi];
+  const cosA=Math.cos(angF(fi)*Math.PI/180);
+  const auto=k>=0&&G[k].mode==='auto';
   F.t.forEach(ti=>{
    const t=core.T[ti];const rec=perMesh.get(t.m);if(!rec)return;
    const base=rec.P.length/3;
    // shading rebuilds the geometry, and a rebuild that forgets uv drops every texture mapping on
    // the object. The corner keeps the uv of the corner it came from.
    const gg=t.m.geometry,ia=gg&&gg.index?gg.index.array:null,ua=gg&&gg.attributes?gg.attributes.uv:null;
-   for(let k=0;k<3;k++){
-    const vi=t.v[k];
-    const oi=ia?ia[t.g*3+k]:t.g*3+k;
+   for(let kk=0;kk<3;kk++){
+    const vi=t.v[kk];
+    const oi=ia?ia[t.g*3+kk]:t.g*3+kk;
     if(rec.hasUV)rec.U.push(ua?ua.getX(oi):0,ua?ua.getY(oi):0);
     const wp=core.V[vi].p.clone().applyMatrix4(rec.inv);
     rec.P.push(wp.x,wp.y,wp.z);
@@ -2834,7 +2903,9 @@ function shadeSel(mode,deg){
     if(!smF(fi)){n.copy(F.n)}
     else{
      const adj=vf.get(vi)||[];
-     adj.forEach(a=>{if(!smF(a.fi))return;if(mode==='auto'&&a.n.dot(F.n)<cosA)return;n.add(a.n)});
+     // a neighbour only smooths with this face when it sits in the same group: that border is the
+     // whole point of the second group, so a face in group 1 must not average across into group 2
+     adj.forEach(a=>{if(gi[a.fi]!==k)return;if(!smF(a.fi))return;if(auto&&a.n.dot(F.n)<cosA)return;n.add(a.n)});
      if(n.lengthSq()<1e-12)n.copy(F.n);
      n.normalize();
     }
@@ -2866,39 +2937,84 @@ function shadeSel(mode,deg){
  // keep what was selected: shading is a display change, and dropping the selection under the user
  // means they have to pick the same faces again before the next tool
  const keep=[...selF].map(fi=>{const F=core.F[fi];if(!F)return null;
-  const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));
-  return k?c.multiplyScalar(1/k):null}).filter(Boolean);
+  const c=new THREE.Vector3();let k2=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k2++}));
+  return k2?c.multiplyScalar(1/k2):null}).filter(Boolean);
  const keepE=[...selE].map(ei=>{const e=core.E[ei];return e?[core.V[e.a].p.clone(),core.V[e.b].p.clone()]:null}).filter(Boolean);
  core=buildCore(core.meshes);
  paintBase();clearSel();
- if(keep.length){core.F.forEach((F,fi)=>{const c=new THREE.Vector3();let k=0;
-  F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));if(!k)return;c.multiplyScalar(1/k);
+ if(keep.length){core.F.forEach((F,fi)=>{const c=new THREE.Vector3();let k2=0;
+  F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k2++}));if(!k2)return;c.multiplyScalar(1/k2);
   if(keep.some(p0=>p0.distanceToSquared(c)<1e-8))selF.add(fi)})}
  if(keepE.length){core.E.forEach((e,ei)=>{const A=core.V[e.a].p,B=core.V[e.b].p;
   if(keepE.some(([p0,p1])=>(p0.distanceToSquared(A)<1e-8&&p1.distanceToSquared(B)<1e-8)||(p0.distanceToSquared(B)<1e-8&&p1.distanceToSquared(A)<1e-8)))selE.add(ei)})}
  paintSel();hud();
- if(obj){obj.userData.edited=true;obj.userData.shade=mode;obj.userData.shadeAngle=th;
-  if(mode==='sel')obj.userData.smoothKeys=[...selF].map(fi=>core.F[fi]).filter(Boolean).map(faceKeyOf)}
+ if(obj){
+  const last=G.length?G[G.length-1]:null;
+  obj.userData.edited=true;
+  if(last){
+   obj.userData.shade=last.mode;
+   obj.userData.shadeAngle=(last.deg===undefined||last.deg===null)?30:+last.deg;
+  }
+  if(last&&last.mode==='sel')obj.userData.smoothKeys=[...(last.keys||[])];
+  else delete obj.userData.smoothKeys;
+ }
  return true;
+}
+function shadeSel(mode,deg){
+ edNumShow('shadeang');
+ if(!core||!obj)return false;
+ const stored=pGet('shadeang');
+ const th=(deg===undefined||deg===null)?(stored===null?30:stored):deg;
+ const st=shadeStack(obj);
+ const keys=(mode==='sel')?[...selF].map(fi=>core.F[fi]).filter(Boolean).map(faceKeyOf):null;
+ st.push({mode:mode,deg:th,keys:keys});
+ const ok=shadeBuild(st);
+ shadePaintStack();
+ return ok;
+}
+// the stack has to be visible and undoable: an append-only list the user cannot see or pop is a trap
+function shadePaintStack(){
+ if(!bar)return;
+ const box=bar.querySelector('#sh-stack');if(!box)return;
+ const g=(obj?shadeStack(obj):[])||[];
+ box.innerHTML='';
+ if(!g.length){box.style.display='none';return}
+ box.style.display='flex';
+ const lb=document.createElement('span');lb.className='sh-lb';lb.textContent='مجموعات';box.appendChild(lb);
+ g.forEach((gr,k)=>{
+  const chip=document.createElement('span');chip.className='sh-ch';
+  chip.textContent=(k+1)+' · '+(gr.mode==='flat'?'حاد':(gr.mode==='sel'?((gr.keys||[]).length+' وش'):'الكل'))+' · '+Math.round(gr.deg)+'°';
+  const x=document.createElement('button');x.textContent='✕';x.title='امسح المجموعة';
+  x.onclick=()=>{const a=shadeStack(obj);if(k>=a.length)return;a.splice(k,1);shadeRepaint()};
+  chip.appendChild(x);box.appendChild(chip);
+ });
+ const cl=document.createElement('button');cl.className='sh-cl';cl.textContent='مسح الكل';
+ cl.onclick=()=>{if(obj&&obj.userData)obj.userData.shadeGroups=[];shadeRepaint()};
+ box.appendChild(cl);
+}
+function shadeRepaint(){
+ if(!obj||!core)return false;
+ const g=shadeStack(obj);
+ if(!g.length){
+  if(obj.userData){delete obj.userData.shade;delete obj.userData.shadeAngle;delete obj.userData.smoothKeys}
+  const ok=shadeBuild([{mode:'flat',deg:30,keys:null}]);
+  shadePaintStack();return ok;
+ }
+ const ok=shadeBuild(g);shadePaintStack();return ok;
 }
 // Every edit rebuilds the geometry and used to leave it smooth, so a flat or auto-shaded object went
 // back to smooth on the next op. Re-apply what the object was set to, with its angle, after each op.
 let reapplying=false;
 function reapplyShade(){
  if(reapplying||!on||!obj)return false;
- const m=obj.userData&&obj.userData.shade;
- if(!m)return false;
+ if(!(obj.userData&&(obj.userData.shade||Array.isArray(obj.userData.shadeGroups))))return false;
  reapplying=true;
  try{
-  if(m==='sel'&&core&&obj.userData.smoothKeys){
-   const keys=new Set(obj.userData.smoothKeys);
-   selF.clear();
-   core.F.forEach((F,fi)=>{if(keys.has(faceKeyOf(F)))selF.add(fi)});
-  }
-  return shadeSel(m,obj.userData.shadeAngle)
+  const st=shadeStack(obj);
+  if(!st.length)return false;
+  return shadeBuild(st);
  }catch(e){return false}finally{reapplying=false}
 }
-
 // ear-clip one polygon, in the plane of its own normal, keeping the order it came in: the polygon is
 // already wound the way its face points, so the ears are taken as they are instead of re-orienting.
 function triPolyPts(pts,emit){

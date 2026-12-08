@@ -1487,7 +1487,7 @@ function updCam(){
   if(i<4||i==5){m.visible=n.dot(toCam)>0}else m.visible=true})}
 const actBV=()=>{if(!roomOn)return;inside=!inside;$('bv').classList.toggle('on',inside);pit=inside?-.1:.45;yaw=inside?0:.6;applyLight()};
 ACT['#bv']=actBV;$('bv').onclick=actBV;
-function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);if(window.comp!==undefined&&typeof comp!=='undefined'&&comp){comp.setSize(w,h)}cam.aspect=w/h;cam.updateProjectionMatrix()}
+function size(){const w=innerWidth,h=Math.max(200,innerHeight-(window.edInset|0));R.setSize(w,h);if(window.comp!==undefined&&typeof comp!=='undefined'&&comp){comp.setSize(w,h)}cam.aspect=w/h;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
 const ray=new THREE.Raycaster(),fl=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 let P=new Map(),drag=null,pd=0;
