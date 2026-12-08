@@ -583,6 +583,7 @@ function hud(){
 }
 function bar_(){
  if(bar)return bar;
+ creaseI18n();
  const st=document.createElement('style');st.textContent=`#ed-bar{position:fixed;left:8px;right:8px;bottom:calc(var(--rsH,122px) + env(safe-area-inset-bottom));z-index:79;display:none;flex-direction:column;gap:5px;direction:rtl;padding:5px;max-height:calc(100dvh - var(--rsH,122px) - 14px);overflow-y:auto;overscroll-behavior:contain;border-radius:14px;background:rgba(10,11,13,.93);border:1px solid rgba(255,255,255,.13);box-shadow:0 6px 22px rgba(0,0,0,.45)}
 #ed-bar .row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #ed-bar .row::-webkit-scrollbar{display:none}
@@ -823,10 +824,10 @@ function bar_(){
     if(lastSurf&&core){const sfc=surfaceFaces(lastSurf.face,surfDeg());selF.clear();sfc.forEach(f=>selF.add(f));paintSel();hud()}};
    r4.appendChild(sb)}
   {const cb=document.createElement('button');cb.id='ed-crease';cb.textContent='طيّة';
-   cb.title='Crease: ثقل 0..1 على الأضلاع المختارة. 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص';
+   cb.title=CREASE_TITLE;
    const fmt=w=>w===0?'0':(w===1?'1':String(+w.toFixed(2)));
    cb.onclick=()=>{const v=pGet('crease');const r=creaseSel(v===null?1:v);
-    if(r){tip.textContent='طيّة '+fmt(r.w)+' على '+r.n+' ضلع';tip.classList.add('on');setTimeout(()=>tip.classList.remove('on'),1400)}
+    if(r){tip.textContent='طيّة '+fmt(r.w);tip.classList.add('on');setTimeout(()=>tip.classList.remove('on'),1400)}
     hud()};
    r4.appendChild(cb)}
  edHook('crease','طيّة',()=>{const v=pGet('crease');edApi.crease(v===null?1:v)});
@@ -901,6 +902,10 @@ function paintCur(){if(!bar)return;const b=bar.querySelector('#ed-cur');if(b)b.c
 function paintSnap(){if(!bar)return;const b=bar.querySelector('#ed-sn');if(b)b.classList.toggle('on',snapOn)}
 function paintBar(){paintSnap();
  if(!bar)return;
+ // the crease is an edge-mode tool: it stays in the bar so it can be found, but it only lights up
+ // where it works, the way Blender greys an operator that has nothing to act on
+ {const cb=bar.querySelector('#ed-crease');
+  if(cb){const eOnly=mode==='e';cb.style.opacity=eOnly?'':'0.45';cb.setAttribute('aria-disabled',eOnly?'false':'true')}}
  [...bar.querySelectorAll('button[data-m]')].forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
  [...bar.querySelectorAll('button[data-ax]')].forEach(b=>b.classList.toggle('on',!!lockAxis&&b.dataset.ax===lockAxis));
 }
@@ -2133,14 +2138,24 @@ function doLoopCut(t){
 // Stored on the object as world-space segments, the same shape as edSeams, so the subd can keep
 // using them after every level. Edge mode only: a crease is a weight on an edge, so the tool reads
 // the selected edges and refuses in point/face mode instead of guessing a rim for the user.
+const MSG_MODE='الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول';
+const MSG_SEL='اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة';
+const CREASE_TITLE='ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص';
+// the three sentences this tool says, in the eight languages, registered the app's way so the
+// dictionary files keep their own shape. kuT.add merges a key only when it is still missing.
+const CREASE_I18N={"ar": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص"}, "en": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "Crease works on edges only — switch to Edge mode and select the edges first", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "Select one or more edges (Edge mode), then Crease", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "Crease weight 0..1 on the selected edges: 1 = a hard edge that stays hard after subdividing, 0 = fully smooth"}, "es": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "El pliegue solo actúa en aristas — cambia al modo Arista y selecciona las aristas primero", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "Selecciona una o más aristas (modo Arista) y luego Pliegue", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "Peso del pliegue 0..1 en las aristas seleccionadas: 1 = arista dura que sigue dura tras subdividir, 0 = totalmente suave"}, "it": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "La piega agisce solo sugli spigoli — passa alla modalità Spigolo e seleziona prima gli spigoli", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "Seleziona uno o più spigoli (modalità Spigolo), poi Piega", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "Peso della piega 0..1 sugli spigoli selezionati: 1 = spigolo duro che resta duro dopo la suddivisione, 0 = del tutto morbido"}, "de": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "Falten wirken nur auf Kanten — wechsle in den Kantenmodus und wähle zuerst die Kanten", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "Wähle eine oder mehrere Kanten (Kantenmodus), dann Falte", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "Faltengewicht 0..1 auf den gewählten Kanten: 1 = harte Kante, die auch nach dem Unterteilen hart bleibt, 0 = ganz weich"}, "fr": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "Le pli agit seulement sur les arêtes — passe en mode Arête et sélectionne d'abord les arêtes", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "Sélectionne une ou plusieurs arêtes (mode Arête), puis Pli", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "Poids du pli 0..1 sur les arêtes sélectionnées : 1 = arête dure qui reste dure après subdivision, 0 = entièrement lisse"}, "zh": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "折痕只作用于边 — 请切换到边模式并先选择边", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "先选择一条或多条边（边模式），再点折痕", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "折痕权重 0..1 作用于选中的边：1 = 细分后仍然锐利的硬边，0 = 完全平滑"}, "ja": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "折り目は辺にだけ付きます — 辺モードに切り替えて先に辺を選択してください", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "辺を1本以上選択して（辺モード）、折り目を押してください", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "選択した辺の折り目の強さ 0..1：1 = 細分割後も残る鋭い辺、0 = 完全になめらか"}, "ko": {"الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول": "주름은 모서리에만 적용됩니다 — 모서리 모드로 바꾸고 먼저 모서리를 선택하세요", "اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة": "모서리를 하나 이상 선택한 뒤(모서리 모드) 주름을 누르세요", "ثقل الطيّة 0..1 على الأضلاع المختارة: 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص": "선택한 모서리의 주름 강도 0..1: 1 = 세분화 후에도 유지되는 날카로운 모서리, 0 = 완전히 부드러움"}};
+// md-edit loads before the i18n module in the startup chain, so the merge also runs when the bar
+// is first built - by then kuT is there and its regex cache is rebuilt with these keys.
+const creaseI18n=()=>{try{if(window.kuT&&kuT.add)kuT.add(CREASE_I18N)}catch(e){}};
+creaseI18n();
 function creaseSel(w){
  edNumShow('crease');
  if(!obj||!core){if(window.alert)alert('اختار مجسم الأول');return false}
- if(mode!=='e'){if(window.alert)alert('الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول');return false}
- if(!selE.size){if(window.alert)alert('اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة');return false}
+ if(mode!=='e'){if(window.alert)alert(MSG_MODE);return false}
+ if(!selE.size){if(window.alert)alert(MSG_SEL);return false}
  const pairs=[];
  selE.forEach(ei=>{const e=core.E[ei];if(e)pairs.push([core.V[e.a].p,core.V[e.b].p])});
- if(!pairs.length){if(window.alert)alert('اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة');return false}
+ if(!pairs.length){if(window.alert)alert(MSG_SEL);return false}
  const mm=core.meshes[0];if(!mm)return false;
  mm.updateWorldMatrix(true,false);
  const inv=new THREE.Matrix4().copy(mm.matrixWorld).invert();

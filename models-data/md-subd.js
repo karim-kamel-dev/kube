@@ -209,7 +209,7 @@ function flatCapEdges(V,F,fanAt0){
  return any?out:null;
 }
 // one Catmull-Clark step: returns quads as explicit points, welded back by the caller
-function ccStep(V,F,cr,capEdges){
+function ccStep(V,F,weights,capEdges){
  const fp=F.map(f=>{const c=new THREE.Vector3();f.v.forEach(i=>c.add(V[i]));return c.multiplyScalar(1/f.v.length)});
  const em=new Map();
  F.forEach((f,fi)=>{const n=f.v.length;for(let k=0;k<n;k++){const a=f.v[k],b=f.v[(k+1)%n],kk=a<b?a+'_'+b:b+'_'+a;
@@ -223,7 +223,7 @@ function ccStep(V,F,cr,capEdges){
  em.forEach((e,kk)=>{
   const A=V[e.a],B=V[e.b];
   const mid=A.clone().add(B).multiplyScalar(.5);
-  let w=cr?cr(A,B):0;
+  let w=(weights&&weights.get(kk))||0;
   if(capEdges&&capEdges.has(kk)&&w<1)w=1;
   cw.set(kk,w);
   if(w>=1){ep.set(kk,mid);return}
@@ -291,13 +291,27 @@ function ccStep(V,F,cr,capEdges){
    out.push({pts:[nv[vk],b,fp[fi],c],mat:f.mat});
   }
  });
- return out;
+ return {quads:out,nv,ep,em};
 }
 function levelsOf(V,F,n,cr,fanAt0){
  let cur={V,F};
+ // The object's crease segments are turned into a weight on the cage's edges once. From there on
+ // every level hands its weights down to the two halves of each creased edge, so a crease keeps
+ // its line at every level. The old code re-tested each edge's position against the crease segment
+ // on every level, which lost the edge as soon as the corner it ends at moved off the line - a
+ // single creased edge was gone by level 2, and a crease could never end at a smooth vertex.
+ let weights=null;
+ if(cr){
+  weights=new Map();
+  const em0=new Map();
+  cur.F.forEach(f=>{const m=f.v.length;for(let k=0;k<m;k++){const a=f.v[k],b=f.v[(k+1)%m];
+   const kk=a<b?a+'_'+b:b+'_'+a;em0.set(kk,{a,b})}});
+  em0.forEach((e,kk)=>{const w=cr(cur.V[e.a],cur.V[e.b]);if(w>0)weights.set(kk,w)});
+ }
  for(let l=0;l<n;l++){
   const capEdges=flatCapEdges(cur.V,cur.F,l===0?fanAt0:null);
-  const quads=ccStep(cur.V,cur.F,cr,capEdges);
+  const st=ccStep(cur.V,cur.F,weights,capEdges);
+  const quads=st.quads;
   const NV=[],vm=new Map(),NF=[];
   quads.forEach(q=>{
    const ids=q.pts.map(p=>{const k=RK(p);let id=vm.get(k);if(id===undefined){id=NV.length;NV.push(p.clone());vm.set(k,id)}return id});
@@ -315,6 +329,20 @@ function levelsOf(V,F,n,cr,fanAt0){
    const h={};em2.forEach(n=>{h[n]=(h[n]||0)+1});
    const D=window.__lvDbg||(window.__lvDbg={quads:0,drop:0,pts:[],hist:{},level:0});
    D.hist['L'+l]=h;D.level=l;D.nv=NV.length;D.nf=NF.length;}catch(e){}
+  // a creased edge splits into two edges that lie along it: both inherit the weight
+  const nw=new Map();
+  if(weights&&weights.size){
+   const idOf=p=>vm.get(RK(p));
+   weights.forEach((w,kk)=>{
+    if(!(w>0))return;
+    const e=st.em.get(kk);if(!e)return;
+    const ie=idOf(st.ep.get(kk));if(ie===undefined)return;
+    const ia=idOf(st.nv[e.a]),ib=idOf(st.nv[e.b]);
+    if(ia!==undefined&&ia!==ie)nw.set(ia<ie?ia+'_'+ie:ie+'_'+ia,w);
+    if(ib!==undefined&&ib!==ie)nw.set(ib<ie?ib+'_'+ie:ie+'_'+ib,w);
+   });
+  }
+  weights=nw;
   cur={V:NV,F:NF};
  }
  return cur;
