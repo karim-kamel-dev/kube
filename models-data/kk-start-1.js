@@ -1120,7 +1120,7 @@ function flatCapEdges(V,F,fanAt0){
  const par=F.map((_,i)=>i);
  const find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};
  const uni=(a,b)=>{a=find(a);b=find(b);if(a!==b)par[b]=a};
- const ks=F.map(key);
+ const ks=F.map((f,i)=>key(i));
  eF.forEach(a=>{if(a.length!==2)return;if(!ks[a[0]]||ks[a[0]]!==ks[a[1]])return;uni(a[0],a[1])});
  const cl=new Map();
  F.forEach((f,i)=>{const r=find(i);let c=cl.get(r);if(!c){c={n:0,fs:[]};cl.set(r,c)}c.n++;c.fs.push(i)});
