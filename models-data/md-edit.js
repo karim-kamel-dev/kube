@@ -896,6 +896,7 @@ function bar_(){
  [['','حر'],['x','X'],['y','Y'],['z','Z']].forEach(([k,n])=>{const b=document.createElement('button');b.dataset.ax=k;b.textContent=n;b.className='ax';b.onclick=()=>{lockAxis=k||null;paintBar()};r2.appendChild(b)});
  bar.appendChild(r1);bar.appendChild(r2);
  document.body.appendChild(bar);
+ paintBar();
  return bar;
 }
 function paintCur(){if(!bar)return;const b=bar.querySelector('#ed-cur');if(b)b.classList.toggle('on',curArm)}
