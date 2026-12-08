@@ -466,6 +466,38 @@ const edNumPaint=()=>{
   const v=pGet(edNumKey);inp.value=v===null?'':String(v)}
 };
 const edNumShow=k=>{if(k&&PDEF[k]){edNumKey=k;edNumPaint()}};
+// ---- how big is the thing being edited ----
+// An automatic tool value has to fit the model in front of the user: 0.22 m is a nick on a 2 m wall
+// and eats a 30 cm prop. Every automatic number below is a fraction of the selection's own shortest
+// side, in metres, so the same tap reads the same on a phone-sized prop and on a room.
+let edAutoMT=null,edAutoM=null;   // set for the length of one automatic run, null the rest of the time
+let bevWin=null,bvTyping=false;   // the bar's bevel width input, and whether the user is in it
+const edAutoMeters=(frac,floor)=>{
+ try{
+  const lo=new THREE.Vector3(1e9,1e9,1e9),hi=new THREE.Vector3(-1e9,-1e9,-1e9);let n=0;
+  const put=p=>{if(!p)return;lo.min(p);hi.max(p);n++};
+  if(selF.size)selF.forEach(fi=>{const F=core.F[fi];if(!F)return;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>put(core.V[vi].p)))});
+  if(selE.size)selE.forEach(ei=>{const e=core.E[ei];if(!e)return;put(core.V[e.a].p);put(core.V[e.b].p)});
+  if(selV.size)selV.forEach(vi=>{if(core.V[vi])put(core.V[vi].p)});
+  if(!n&&core)core.V.forEach(v=>put(v.p));
+  if(!n)return floor;
+  const ws=new THREE.Vector3(1,1,1);try{if(obj&&obj.getWorldScale)obj.getWorldScale(ws)}catch(e){}
+  const sc=Math.max(Math.abs(ws.x),Math.abs(ws.y),Math.abs(ws.z))||1;
+  const sz=[(hi.x-lo.x)*sc,(hi.y-lo.y)*sc,(hi.z-lo.z)*sc].filter(v=>v>1e-5);
+  const d=sz.length?Math.min.apply(null,sz):0.1;
+  return Math.max(floor,+(d*frac).toFixed(4));
+ }catch(e){return floor}
+};
+// ---- say what landed ----
+// The bar's field showed "تلقائي" and the viewport changed somewhere off-screen: the tap had no
+// receipt. Every automatic inset/extrude/bevel now says its number, and writes it into the field.
+const edSay=(label,v)=>{
+ const t=(Math.abs(v)>=0.01?v.toFixed(3):v.toFixed(4))+' م';
+ const msg=label+' '+t;
+ try{if(window.rsToast)return window.rsToast(msg)}catch(e){}
+ try{if(window.toast)return window.toast(msg)}catch(e){}
+ try{const tp=document.getElementById('ed-tip');if(tp){tp.textContent=msg;tp.classList.add('on');setTimeout(()=>tp.classList.remove('on'),1400)}}catch(e){}
+};
 const pFlag=(k,def)=>{const v=PV[k];return v===undefined||v===null?def:(+v?1:0)};
 const pFlagSet=(k,v)=>{PV[k]=v?1:0;try{localStorage.setItem(PKEY,JSON.stringify(PV))}catch(e){}};
 const pSync=()=>{if(!bar)return;bar.querySelectorAll('#ed-params input[data-pk]').forEach(i=>{const v=pGet(i.dataset.pk);i.value=v===null?'':String(v)});edNumPaint()};
@@ -551,10 +583,11 @@ function hud(){
 }
 function bar_(){
  if(bar)return bar;
- const st=document.createElement('style');st.textContent=`#ed-bar{position:fixed;left:8px;right:8px;bottom:calc(var(--rsH,122px) + env(safe-area-inset-bottom));z-index:79;display:none;flex-direction:column;gap:5px;direction:rtl;padding:5px;border-radius:14px;background:rgba(10,11,13,.93);border:1px solid rgba(255,255,255,.13);box-shadow:0 6px 22px rgba(0,0,0,.45)}
+ const st=document.createElement('style');st.textContent=`#ed-bar{position:fixed;left:8px;right:8px;bottom:calc(var(--rsH,122px) + env(safe-area-inset-bottom));z-index:79;display:none;flex-direction:column;gap:5px;direction:rtl;padding:5px;max-height:calc(100dvh - var(--rsH,122px) - 14px);overflow-y:auto;overscroll-behavior:contain;border-radius:14px;background:rgba(10,11,13,.93);border:1px solid rgba(255,255,255,.13);box-shadow:0 6px 22px rgba(0,0,0,.45)}
 #ed-bar .row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #ed-bar .row::-webkit-scrollbar{display:none}
 #ed-bar #ed-params{flex-wrap:wrap;overflow-x:visible;row-gap:4px}
+#ed-bar #ed-bvrow{flex-wrap:wrap;overflow-x:visible;row-gap:4px}
 #ed-bar button[data-m]{min-width:46px;padding:0 8px;display:flex;align-items:center;justify-content:center}
 #ed-bar button svg{width:17px;height:17px;display:block}
 #ed-bar #ed-tip{position:absolute;top:-27px;right:50%;transform:translateX(50%);background:rgba(10,11,13,.97);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:3px 10px;font:600 11px system-ui,sans-serif;color:#e6eaf0;opacity:0;transition:opacity .12s;pointer-events:none}
@@ -703,7 +736,7 @@ function bar_(){
  bvt.addEventListener('pointercancel',ev=>{if(ev.pointerType==='touch')return;bvUp()});
  bvt.addEventListener('contextmenu',ev=>ev.preventDefault());
  // the bevel's numbers, set before شطف is pressed: width (blank = automatic), segments, profile.
- const r3=document.createElement('div');r3.className='row';
+ const r3=document.createElement('div');r3.className='row';r3.id='ed-bvrow';
  const mkNum=(label,val,step,min,max,ph,set)=>{
   const wrap=document.createElement('label');wrap.className='num';
   const sp=document.createElement('span');sp.textContent=label;
@@ -711,9 +744,13 @@ function bar_(){
   if(ph)inp.placeholder=ph;
   inp.value=val===null?'':String(val);
   inp.oninput=()=>{if(inp.value===''){set(null);return}const v=+inp.value;if(!isFinite(v))return;set(Math.max(min,Math.min(max,v)))};
-  wrap.appendChild(sp);wrap.appendChild(inp);return wrap;
+  wrap.appendChild(sp);wrap.appendChild(inp);wrap.input=inp;return wrap;
  };
- r3.appendChild(mkNum('العرض',window.BEVEL_D===undefined?null:+window.BEVEL_D,0.01,0.001,10,'تلقائي',v=>{if(v===null)delete window.BEVEL_D;else window.BEVEL_D=v}));
+ const bwWrap=mkNum('العرض',window.BEVEL_D===undefined?null:+window.BEVEL_D,0.01,0.001,10,'تلقائي',v=>{if(v===null)delete window.BEVEL_D;else window.BEVEL_D=v});
+ bevWin=bwWrap.input;
+ bevWin.addEventListener('focus',()=>{bvTyping=true});
+ bevWin.addEventListener('blur',()=>{bvTyping=false});
+ r3.appendChild(bwWrap);
  r3.appendChild(mkNum('القطع',(window.BEVEL_SEG|0)||1,1,1,8,'',v=>{window.BEVEL_SEG=Math.max(1,Math.round(v===null?1:v))}));
  r3.appendChild(mkNum('البروفايل',window.BEVEL_PROF===undefined?0.5:+window.BEVEL_PROF,0.05,0,1,'',v=>{window.BEVEL_PROF=v===null?0.5:v}));
  r3.appendChild(mkNum('قطع التقسيم',(window.SUBD_CUTS|0)||1,1,1,6,'',v=>{window.SUBD_CUTS=Math.max(1,Math.round(v===null?1:v))}));
@@ -1394,22 +1431,34 @@ function extrudeSel(f){
    }catch(e){pl=0}
    exSnap={g:core.meshes.map(m=>({m,g:m.geometry.clone()})),seams:[...seams],sel:[...selF],px:pl||180};exObj=obj}catch(e){exSnap=null}
  }
- return doExtrude(f===undefined?.12:f);
+ return extrudeAuto(f);
+}
+// the automatic extrude is 10% of the selection's shortest side (1 cm floor). The old automatic was
+// 12% of the selection's diagonal, which on a wide face is a jump, and nothing said what it used.
+function extrudeAuto(f,mode){
+ const auto=(f===undefined)&&pGet('extrude')===null;
+ const m=auto?edAutoMeters(0.10,0.01):null;
+ edAutoM=m;
+ let out=false;
+ try{out=doExtrude(f===undefined?.12:f,mode)}finally{edAutoM=null}
+ if(out&&auto&&m){pSet('extrude',m);edNumShow('extrude');edNumPaint();edSay('سحب',m)}
+ return out;
 }
 // Blender's "Extrude Faces Along Normals": the region extrude, then every new vert moves along its
 // own vertex normal.
 function extrudeNormalSel(f){
  if(!selF.size){if(window.alert)alert('اختار وش الأول (وضع الوش) وبعدين سحب');return false}
- return doExtrude(f===undefined?.12:f,'normal');
+ return extrudeAuto(f,'normal');
 }
 // Blender's "Extrude Individual Faces": every face leaves along its own normal, so the faces come
 // apart instead of moving as one slab. Each face keeps its own copy of its verts, which is what
 // makes the gap: a vert shared by two selected faces becomes two verts, one per face.
 function extrudeIndivSel(f){
  if(!selF.size){if(window.alert)alert('اختار وش الأول (وضع الوش) وبعدين سحب');return false}
- return doExtrude(f===undefined?.12:f,'indiv');
+ return extrudeAuto(f,'indiv');
 }
 function extrudeSlide(f){
+ edAutoM=null;   // a drag carries its own distance; the automatic one is only for the first tap
  if(!exSnap||exObj!==obj||!on)return false;
  try{exSnap.g.forEach(sn=>{try{sn.m.geometry.dispose()}catch(e){}sn.m.geometry=sn.g.clone()})}catch(e){return false}
  seams.clear();exSnap.seams.forEach(k=>seams.add(k));
@@ -1457,7 +1506,7 @@ function doExtrude(frac,mode,normFall){
  // an inward extrude impossible
  const f0=(frac===undefined||frac===null)?.12:(frac<0?-1:1)*Math.max(.01,Math.min(.9,Math.abs(frac)));
  const MT=pGet('extrude');
- const step=MT!==null?MT:(f0<0?-1:1)*Math.max(.01,lo.distanceTo(hi)*Math.abs(f0));
+ const step=MT!==null?MT:(edAutoM!==null?(f0<0?-1:1)*Math.abs(edAutoM):(f0<0?-1:1)*Math.max(.01,lo.distanceTo(hi)*Math.abs(f0)));
  const off=dir.clone().multiplyScalar(step);
  // Along normals: each vert leaves along its own vertex normal instead of the region direction, so
  // a cylinder thickens evenly and a beveled corner opens instead of shearing. Blender's extrude
@@ -2145,6 +2194,17 @@ function insetGo(kind,f){
    inSnap={g:core.meshes.map(m=>({m,g:m.geometry.clone()})),seams:[...seams],sel:[...selF],px:pl||180};inObj=obj}catch(e){inSnap=null}
  }
  inKind=kind;
+ // the automatic inset is 8% of the selection's shortest side (5 mm floor): on the 1.4 m TV body
+ // that is 11 cm, a ring you can see, where a fraction of the average edge was a guess that only
+ // fitted a 1 m cube
+ if(kind!=='each'&&f===undefined&&pGet('inset')===null){
+  const m=edAutoMeters(0.08,0.005);
+  edAutoMT=m;
+  let out=false;
+  try{out=insetRegion(f)}finally{edAutoMT=null}
+  if(out){pSet('inset',m);edNumShow('inset');edNumPaint();edSay('إنسِت',m)}
+  return out;
+ }
  return kind==='each'?doInset(f===undefined?.24:f):insetRegion(f===undefined?.24:f);
 }
 function insetSel(f){return insetGo(pFlag('insetEach',0)?'each':'region',f)}
@@ -2162,7 +2222,7 @@ function insetSlide(f){
 // ---- region inset: one inner ring around the whole selection ----
 function insetRegion(fct){
  if(!selF.size){if(window.alert)alert('اختار وش أو أكتر (وضع الوش) وبعدين إنسِت منطقة');return false}
- const MT=pGet('inset');
+ const MT=(edAutoMT!==null?edAutoMT:pGet('inset'));
  const F=Math.max(.05,Math.min(.6,(fct===undefined||fct===null)?.24:fct));
  const BK=(a,b)=>a<b?a+'_'+b:b+'_'+a;
  core.meshes.forEach(m=>m.updateWorldMatrix(true,false));
@@ -2696,12 +2756,18 @@ function weldTJunctions(tol){
 }
 
 // ---- shading: flat, smooth, or auto smooth by angle ----
+// the centre of a face, rounded, is the stable name a smooth group keeps across a geometry rebuild
+function faceKeyOf(F){const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));if(!k)return '';c.divideScalar(k);return c.x.toFixed(4)+','+c.y.toFixed(4)+','+c.z.toFixed(4)}
 function shadeSel(mode,deg){
  edNumShow('shadeang');
  if(!core)return false;
  const stored=pGet('shadeang');
  const th=(deg===undefined||deg===null)?(stored===null?30:stored):deg;
  const cosA=Math.cos(th*Math.PI/180);
+ // a face is smooth when it is in the current smooth group. 'sel' makes a group out of the selected
+ // faces only, so the bevel faces of a low-poly model carry their own gradient and the flat faces
+ // around them stay flat: the highlight runs along the bevel and stops at its border.
+ const smF=(fi)=>{if(mode==='flat')return false;if(mode==='sel')return selF.has(fi);return true};
  const vf=new Map();
  core.F.forEach((F,fi)=>{
   const seen=new Set();
@@ -2730,10 +2796,10 @@ function shadeSel(mode,deg){
     const wp=core.V[vi].p.clone().applyMatrix4(rec.inv);
     rec.P.push(wp.x,wp.y,wp.z);
     let n=new THREE.Vector3();
-    if(mode==='flat'){n.copy(F.n)}
+    if(!smF(fi)){n.copy(F.n)}
     else{
      const adj=vf.get(vi)||[];
-     adj.forEach(a=>{if(mode==='smooth'||a.n.dot(F.n)>=cosA)n.add(a.n)});
+     adj.forEach(a=>{if(!smF(a.fi))return;if(mode==='auto'&&a.n.dot(F.n)<cosA)return;n.add(a.n)});
      if(n.lengthSq()<1e-12)n.copy(F.n);
      n.normalize();
     }
@@ -2776,7 +2842,8 @@ function shadeSel(mode,deg){
  if(keepE.length){core.E.forEach((e,ei)=>{const A=core.V[e.a].p,B=core.V[e.b].p;
   if(keepE.some(([p0,p1])=>(p0.distanceToSquared(A)<1e-8&&p1.distanceToSquared(B)<1e-8)||(p0.distanceToSquared(B)<1e-8&&p1.distanceToSquared(A)<1e-8)))selE.add(ei)})}
  paintSel();hud();
- if(obj){obj.userData.edited=true;obj.userData.shade=mode;obj.userData.shadeAngle=th}
+ if(obj){obj.userData.edited=true;obj.userData.shade=mode;obj.userData.shadeAngle=th;
+  if(mode==='sel')obj.userData.smoothKeys=[...selF].map(fi=>core.F[fi]).filter(Boolean).map(faceKeyOf)}
  return true;
 }
 // Every edit rebuilds the geometry and used to leave it smooth, so a flat or auto-shaded object went
@@ -2787,7 +2854,14 @@ function reapplyShade(){
  const m=obj.userData&&obj.userData.shade;
  if(!m)return false;
  reapplying=true;
- try{return shadeSel(m,obj.userData.shadeAngle)}catch(e){return false}finally{reapplying=false}
+ try{
+  if(m==='sel'&&core&&obj.userData.smoothKeys){
+   const keys=new Set(obj.userData.smoothKeys);
+   selF.clear();
+   core.F.forEach((F,fi)=>{if(keys.has(faceKeyOf(F)))selF.add(fi)});
+  }
+  return shadeSel(m,obj.userData.shadeAngle)
+ }catch(e){return false}finally{reapplying=false}
 }
 
 // ear-clip one polygon, in the plane of its own normal, keeping the order it came in: the polygon is
@@ -3038,7 +3112,11 @@ function bevelSel(){
  // off = the width is used as given and the user can push the chamfer past itself
  const CLAMP=window.BEVEL_CLAMP===1;
  const capFor=L=>CLAMP?Math.min(D,L*0.5):D;
- let D=CLAMP?Math.max(1e-4,Math.min(sum/Math.max(cnt,1)*.22,minL*.42,minAll*.42)):Math.max(1e-4,sum/Math.max(cnt,1)*.22);
+ // the automatic width is a fraction of the model, not 22% of an edge: on the 1.4 m TV body the old
+ // number was 0.22 m and one tap ate the shape. 3% of the selection's shortest side (3 mm floor),
+ // still under the 42% caps below.
+ const wAuto=edAutoMeters(0.03,0.003);
+ let D=Math.max(1e-4,Math.min(wAuto,minL*.42,minAll*.42));
  // the spec matrix needs a chosen offset; the same hook becomes the UI's distance field
  const asked=window.BEVEL_D?+window.BEVEL_D:0;
  if(window.BEVEL_D) D=Math.max(1e-4,+window.BEVEL_D);
@@ -3055,6 +3133,11 @@ function bevelSel(){
  const land=CLAMP?Math.min(D,minAll*0.5):D;
  if(asked>land*1.001){try{if(window.toast)toast('العرض اتقص لـ'+land.toFixed(2)+' (أقصى حاجة الوش بيسمح بيها)')}catch(e){}}
  window.__vmD=D;   // the width this bevel used, so the drag can start from it
+ // write the width that landed into the bar's field: "تلقائي" with no number was the complaint, and
+ // the user can still type over it or clear it back to automatic
+ try{
+  if(!asked&&!bvTyping&&bevWin){bevWin.value=D.toFixed(3);window.BEVEL_D=D}
+ }catch(e){}
  core.meshes.forEach(m=>m.updateWorldMatrix(true,false));
  const perMesh=new Map();
  core.meshes.forEach(m=>perMesh.set(m,{verts:[],tris:[],vmap:new Map(),inv:new THREE.Matrix4().copy(m.matrixWorld).invert(),skip:new Set()}));
@@ -5315,7 +5398,8 @@ edHook('subdivide','تقسيم',()=>{const n=edApi.subdivide();if(!n&&window.ale
 edHook('weld','لحام',()=>{const n=edApi.weld();if(!n&&window.alert)alert('مفيش نقط واقفة في نص ضلع محتاجة لحام')});
 edHook('shsmooth','تنعيم',()=>edApi.shade('smooth'));
 edHook('shflat','تسطيح',()=>edApi.shade('flat'));
-edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto',30));
+edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
+ edHook('shsmoothsel','نعّم للمحدد',()=>{if(!selF.size){if(window.alert)alert('اختار أوجه الأول (وضع الوجه) وبعدين نعّم للمحدد');return false}const r=edApi.shade('sel');try{if(r&&window.rsToast)window.rsToast('نعّم للمحدد · '+selF.size+' أوجه')}catch(e){}return r});
 
 // ---- cage debug view: draw the polygon cage the subdivision surface reads -------------------
 // Every stored ring (m.userData.edCage.rings) is drawn as a closed line in the mesh's own space,
