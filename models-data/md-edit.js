@@ -1249,6 +1249,34 @@ window.healUVsOf=function(o,force){
   ms.forEach(m=>{try{n+=healUVs(m,force)}catch(e){}})}catch(e){}
  return n;
 };
+// ---- uv carry: the texture the mesh already had, kept on every point an op writes ----
+// A bevel, an inset or a loop cut puts new points on faces that were already there, and each of
+// those points lies in the plane of a triangle the mesh had a moment ago. That triangle's own
+// mapping is defined at that spot, so reading it there carries the texture through the new face.
+// Before this, a new corner was handed the uv of the vertex it was cut from, so a chamfer strip sat
+// on one texel and the texture smeared along it. The read happens per corner, before the corners are
+// welded: two corners on one point that need two mappings become two vertices, which is a uv seam.
+function uvCarrySetup(g){
+ const uvA=g&&g.attributes&&g.attributes.uv,pos=g&&g.attributes&&g.attributes.position;
+ if(!uvA||!pos)return null;
+ let look=null;
+ try{look=(window.kkUV&&window.kkUV.look)?window.kkUV.look(g,new THREE.Matrix4()):null}catch(e){look=null}
+ if(!look)return null;
+ const oldV=new Set();
+ for(let i=0;i<pos.count;i++)oldV.add(pos.getX(i).toFixed(5)+','+pos.getY(i).toFixed(5)+','+pos.getZ(i).toFixed(5));
+ const D=window.__uvCarry||(window.__uvCarry={n:0,hit:0,miss:0});
+ return c=>{
+  if(!c||!c.p)return c;
+  const k=c.p.x.toFixed(5)+','+c.p.y.toFixed(5)+','+c.p.z.toFixed(5);
+  // a corner that sits on a vertex the mesh already had keeps the uv it came in with: that is the
+  // side of a seam it belongs to, and a lookup would have to guess between them
+  if(oldV.has(k))return c;
+  D.n++;
+  const q=look(c.p,true);
+  if(q&&isFinite(q[0])&&isFinite(q[1])){c.uv=[q[0],q[1]];D.hit++}else D.miss++;
+  return c;
+ };
+}
 function commitMesh(m,verts,tris,skip,harden){
  const g=m.geometry,pos=g.attributes.position,uvA=g.attributes.uv,norA=g.attributes.normal;
  const idx=g.index?g.index.array:[...Array(pos.count).keys()];
@@ -1259,6 +1287,7 @@ function commitMesh(m,verts,tris,skip,harden){
  const cornerAt=ix=>({p:new THREE.Vector3().fromBufferAttribute(pos,ix),
   uv:uvA?[uvA.getX(ix),uvA.getY(ix)]:null,n:norA?[norA.getX(ix),norA.getY(ix),norA.getZ(ix)]:null});
  const corners=(a,b,c)=>[cornerAt(a),cornerAt(b),cornerAt(c)];
+ const carry=uvCarrySetup(g);
  const byMat=new Map();
  gs.forEach(gr=>{const arr=byMat.get(gr.materialIndex)||[];
   for(let i=gr.start;i<gr.start+gr.count;i+=3){if(skip&&skip.has(i/3))continue;arr.push({c:corners(idx[i],idx[i+1],idx[i+2])})}
@@ -1273,6 +1302,7 @@ function commitMesh(m,verts,tris,skip,harden){
    if(!v){bad=true;return {p:new THREE.Vector3(),uv:null,n:null}}
    return {p:new THREE.Vector3(v.p[0],v.p[1],v.p[2]),uv:(t.uv&&t.uv[k])||v.uv||null,n:v.n||null}});
   if(bad)return;
+  if(carry)C.forEach(carry);
   arr.push({c:C,top:!!t.top,ref:t});byMat.set(t.mat,arr)});
  const mats=[...byMat.keys()].filter(k=>byMat.get(k).length).sort((a,b)=>(a===undefined?0:a)-(b===undefined?0:b));
  const P=[],U=[],N=[],IDX=[],keyMap=new Map(),ng0=[];
@@ -1420,8 +1450,11 @@ function commitMesh(m,verts,tris,skip,harden){
  }
  try{m.userData.edCage={rings:cage}}catch(e){}
 
- // a new face from inset/bevel/loop cut starts with no mapping; give it the object's own one
- try{if(m.material&&(Array.isArray(m.material)?m.material.some(x=>x&&x.map):m.material.map))healUVs(m,true)}catch(e){}
+ // the repair pass is for a mesh whose mapping is already broken (a scene saved before the carry
+ // existed). When the op carried a real mapping through, running it here would only overwrite good
+ // uv with a box projection: a cylinder's own mapping does not fit a box, so the repair read every
+ // face of it as damaged. The «صلّح الخامة» button still forces it on a mesh that needs it.
+ try{if(!carry&&m.material&&(Array.isArray(m.material)?m.material.some(x=>x&&x.map):m.material.map))healUVs(m)}catch(e){}
  return tops;
 }
 // ---- extrude slide: keep the pre-extrude mesh so the distance can be dragged ----

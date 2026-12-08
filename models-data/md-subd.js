@@ -8,6 +8,76 @@ function matIdxAt(g,ti){
  for(const gr of gs){if(p>=gr.start&&p<gr.start+gr.count)return gr.materialIndex}
  return 0;
 }
+// The texture mapping a mesh already has, readable at any point on it: an index of its triangles,
+// so a point that lies in one of their planes takes the uv that triangle's own mapping gives it.
+// The cage the edit tools leave (userData.edCage) carries points and nothing else, so this is how
+// a cage ring gets the mapping the triangles under it already had. Shared with md-edit.js, which
+// uses it to carry the texture through bevel and the other face tools (window.kkUV).
+function uvLook(geo,matrix){
+ const pos=geo&&geo.attributes&&geo.attributes.position,uv=geo&&geo.attributes&&geo.attributes.uv;
+ if(!pos||!uv)return null;
+ const M=matrix||new THREE.Matrix4();
+ const idx=geo.index?geo.index.array:[...Array(pos.count).keys()];
+ const tris=[];const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+ for(let i=0;i+2<idx.length;i+=3){
+  const P=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(pos,idx[i+k]).applyMatrix4(M));
+  const U=[0,1,2].map(k=>[uv.getX(idx[i+k]),uv.getY(idx[i+k])]);
+  const n=new THREE.Vector3().subVectors(P[1],P[0]).cross(new THREE.Vector3().subVectors(P[2],P[0]));
+  const L=n.length();if(L<1e-12)continue;
+  n.multiplyScalar(1/L);
+  tris.push({P,U,n,d:n.dot(P[0])});
+  P.forEach(q=>{for(let a=0;a<3;a++){const x=q.getComponent(a);if(x<lo[a])lo[a]=x;if(x>hi[a])hi[a]=x}});
+ }
+ if(!tris.length)return null;
+ const span=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])||1;
+ const eps=Math.max(span*3e-4,1e-7),cell=Math.max(span/16,1e-4);
+ const grid=new Map(),ck=(x,y,z)=>x+','+y+','+z;
+ tris.forEach((t,ti)=>{
+  const a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];
+  t.P.forEach(q=>{for(let k=0;k<3;k++){const x=q.getComponent(k);if(x<a[k])a[k]=x;if(x>b[k])b[k]=x}});
+  const c0=[0,1,2].map(k=>Math.floor((a[k]-eps-lo[k])/cell)),c1=[0,1,2].map(k=>Math.floor((b[k]+eps-lo[k])/cell));
+  for(let x=c0[0];x<=c1[0];x++)for(let y=c0[1];y<=c1[1];y++)for(let z=c0[2];z<=c1[2];z++){
+   const kk=ck(x,y,z);let arr=grid.get(kk);if(!arr){arr=[];grid.set(kk,arr)}arr.push(ti)};
+ });
+ const e1=new THREE.Vector3(),e2=new THREE.Vector3(),dd=new THREE.Vector3();
+ // blend: a point that sits on no face plane at all - the middle of a two-segment bevel profile, or
+ // the middle of a corner patch - has no mapping of its own. It is between the two faces the chamfer
+ // joins, so its uv is those two mappings at the point, weighted by how far it leans each way. Without
+ // this a seg-2 bevel's middle ring had no mapping and the strip pinched to one texel.
+ const far=span*0.35;
+ return (p,blend)=>{
+  const c=[0,1,2].map(k=>Math.floor((p.getComponent(k)-lo[k])/cell));
+  let b0=null,d0=eps,b1=null,d1=1e9;
+  const cap=blend?far:eps;
+  for(let x=c[0]-1;x<=c[0]+1;x++)for(let y=c[1]-1;y<=c[1]+1;y++)for(let z=c[2]-1;z<=c[2]+1;z++){
+   const arr=grid.get(ck(x,y,z));if(!arr)continue;
+   for(const ti of arr){
+    const t=tris[ti];
+    const dist=Math.abs(t.n.dot(p)-t.d);
+    if(dist>cap&&dist>d1)continue;
+    e1.subVectors(t.P[1],t.P[0]);e2.subVectors(t.P[2],t.P[0]);dd.subVectors(p,t.P[0]);
+    const a11=e1.dot(e1),a12=e1.dot(e2),a22=e2.dot(e2),b1v=dd.dot(e1),b2v=dd.dot(e2);
+    const det=a11*a22-a12*a12;
+    if(Math.abs(det)<1e-18)continue;
+    const s=(b1v*a22-b2v*a12)/det,tq=(a11*b2v-a12*b1v)/det;
+    const u0=t.U[0][0]+s*(t.U[1][0]-t.U[0][0])+tq*(t.U[2][0]-t.U[0][0]);
+    const v0=t.U[0][1]+s*(t.U[1][1]-t.U[0][1])+tq*(t.U[2][1]-t.U[0][1]);
+    if(!isFinite(u0)||!isFinite(v0))continue;
+    if(dist<d0){d1=d0;b1=b0;d0=dist;b0=[u0,v0]}
+    else if(dist<d1){d1=dist;b1=[u0,v0]}
+   }}
+  if(b0&&(d0<=eps||!blend))return b0;
+  if(blend&&b0&&b1&&d0<far){
+   const w=d0/(d0+d1||1);
+   return [b0[0]+(b1[0]-b0[0])*w,b0[1]+(b1[1]-b0[1])*w];
+  }
+  return b0;
+ };
+}
+try{window.kkUV={look:uvLook}}catch(e){}
+function uvLookup(m){
+ try{return uvLook(m.geometry,m.matrixWorld)}catch(e){return null}
+}
 // weld a mesh's triangles by position, merge coplanar neighbours into polygons, keep a material per face
 // The polygon cage the edit tools actually built, kept on the mesh by commitMesh (m.userData.edCage,
 // rings in the mesh's own local space). Reading it means Catmull-Clark sees the quads the tools made
@@ -18,6 +88,7 @@ function cageSurf(m){
  if(!c||!c.rings||!c.rings.length)return null;
  m.updateWorldMatrix(true,false);
  const V=[],vm=new Map(),byMat=new Map();
+ const uvAt=uvLookup(m);
  for(const r of c.rings){
   if(!r||!r.v||r.v.length<3)continue;
   const ring=[];
@@ -33,7 +104,8 @@ function cageSurf(m){
   const mi=r.mat||0;
   let a=byMat.get(mi);if(!a){a={V:[],F:[]};byMat.set(mi,a)}
   const map=new Map();
-  a.F.push({v:clean.map(i=>{let id=map.get(i);if(id===undefined){id=a.V.length;a.V.push(V[i].clone());map.set(i,id)}return id}),mat:mi});
+  a.F.push({v:clean.map(i=>{let id=map.get(i);if(id===undefined){id=a.V.length;a.V.push(V[i].clone());map.set(i,id)}return id}),mat:mi,
+   uv:uvAt?clean.map(i=>uvAt(V[i])):null});
  }
  const surfs=[];byMat.forEach(a=>{if(a.F.length)surfs.push(a)});
  return surfs.length?{surfs}:null;
@@ -49,8 +121,10 @@ function meshFaces(m){
  // weld per material object: a wall stored as an inside face plus an outside face is two surfaces,
  // not one zero-thickness shell
  const V=[],vm=new Map(),T=[];
+ const uva=g.attributes.uv;
  for(let i=0;i+2<idx.length;i+=3){
   const mi=matIdxAt(g,i/3),mob=mobId(mats[mi]||mats[0]);
+  const uu=uva?[0,1,2].map(k=>[uva.getX(idx[i+k]),uva.getY(idx[i+k])]):null;
   const t=[];
   for(let k=0;k<3;k++){
    const gi=idx[i+k];
@@ -60,7 +134,7 @@ function meshFaces(m){
    t.push(id);
   }
   if(t[0]===t[1]||t[1]===t[2]||t[0]===t[2])continue;
-  T.push({v:t,mat:mi,surf:mob});
+  T.push({v:t,mat:mi,surf:mob,uv:uu});
  }
  const fn=T.map(t=>{const A=V[t.v[0]],B=V[t.v[1]],C=V[t.v[2]];
   const n=new THREE.Vector3().subVectors(B,A).cross(new THREE.Vector3().subVectors(C,A));
@@ -88,6 +162,8 @@ function meshFaces(m){
   }
   groups.push({t:grp,mat:t.mat,surf:t.surf});
  });
+ const dirUV=new Map();
+ T.forEach(t=>{if(!t.uv)return;for(let k=0;k<3;k++){const kk=t.v[k]+'>'+t.v[(k+1)%3];if(!dirUV.has(kk))dirUV.set(kk,t.uv[k])}});
  const faces=[];
  groups.forEach(f=>{
   const cn=new Map(),dir=new Map();
@@ -103,14 +179,17 @@ function meshFaces(m){
    // cap (a cylinder base, a prism end), not a design face - flatCapEdges() reads it as one
    const onLoop=new Set(loop);let fan=false;
    for(const ti of f.t){for(const vi of T[ti].v){if(!onLoop.has(vi)){fan=true;break}}if(fan)break}
-   faces.push({v:loop,mat:f.mat,surf:f.surf,fan});
+   // the loop's own texture: the corner each directed edge starts from, read off the triangle that
+   // edge came out of, so a face keeps the mapping it had rather than a fresh guess
+   const luv=loop.map((vi,k)=>{const nx2=loop[(k+1)%loop.length];const q=dirUV.get(vi+'>'+nx2);return q||null});
+   faces.push({v:loop,mat:f.mat,surf:f.surf,fan,uv:luv.every(q=>!!q)?luv:null});
   }
  });
  // hand back one vertex set per surface so Catmull-Clark never mixes an inside and an outside face
  const out=[];
  const byS=new Map();
  faces.forEach(f=>{let a=byS.get(f.surf);if(!a){a={V:[],F:[],map:new Map()};byS.set(f.surf,a)}
-  a.F.push({v:f.v.map(i=>{let id=a.map.get(i);if(id===undefined){id=a.V.length;a.V.push(V[i].clone());a.map.set(i,id)}return id}),mat:f.mat})});
+  a.F.push({v:f.v.map(i=>{let id=a.map.get(i);if(id===undefined){id=a.V.length;a.V.push(V[i].clone());a.map.set(i,id)}return id}),mat:f.mat,uv:f.uv||null})});
  byS.forEach(a=>out.push(a));
  return {surfs:out};
 }
@@ -211,6 +290,9 @@ function flatCapEdges(V,F,fanAt0){
 // one Catmull-Clark step: returns quads as explicit points, welded back by the caller
 function ccStep(V,F,weights,capEdges){
  const fp=F.map(f=>{const c=new THREE.Vector3();f.v.forEach(i=>c.add(V[i]));return c.multiplyScalar(1/f.v.length)});
+ // face-varying uv: the texture is carried per face corner, not per vertex, so two faces that meet
+ // at a seam keep their own mappings instead of sharing one - the same layer Blender subdivides
+ const fpUV=F.map(f=>{if(!f.uv)return null;let u=0,v=0;f.uv.forEach(q=>{u+=q[0];v+=q[1]});return [u/f.v.length,v/f.v.length]});
  const em=new Map();
  F.forEach((f,fi)=>{const n=f.v.length;for(let k=0;k<n;k++){const a=f.v[k],b=f.v[(k+1)%n],kk=a<b?a+'_'+b:b+'_'+a;
   let e=em.get(kk);if(!e){e={a,b,fs:[]};em.set(kk,e)}e.fs.push(fi)}});
@@ -288,7 +370,14 @@ function ccStep(V,F,weights,capEdges){
    const b=ep.get(eNext),c=ep.get(ePrev);
    if(!b||!c){try{const D=window.__ccDbg||(window.__ccDbg={skip:0,faces:0,quads:0});D.skip++}catch(e){}continue}
    try{const D=window.__ccDbg||(window.__ccDbg={skip:0,faces:0,quads:0});D.quads++}catch(e){}
-   out.push({pts:[nv[vk],b,fp[fi],c],mat:f.mat});
+   // the quad's four uvs: this corner, the edge point toward the next corner, the face centre, and
+   // the edge point back toward the previous corner - all read inside this face, so a seam stays
+   let quv=null;
+   if(f.uv&&f.uv[k]&&f.uv[(k+1)%n]&&f.uv[(k-1+n)%n]&&fpUV[fi]){
+    const uk=f.uv[k],un=f.uv[(k+1)%n],up=f.uv[(k-1+n)%n];
+    quv=[[uk[0],uk[1]],[(uk[0]+un[0])*.5,(uk[1]+un[1])*.5],[fpUV[fi][0],fpUV[fi][1]],[(up[0]+uk[0])*.5,(up[1]+uk[1])*.5]];
+   }
+   out.push({pts:[nv[vk],b,fp[fi],c],mat:f.mat,uv:quv});
   }
  });
  return {quads:out,nv,ep,em};
@@ -317,7 +406,7 @@ function levelsOf(V,F,n,cr,fanAt0){
    const ids=q.pts.map(p=>{const k=RK(p);let id=vm.get(k);if(id===undefined){id=NV.length;NV.push(p.clone());vm.set(k,id)}return id});
    const u=new Set(ids);
    if(u.size<4){try{const D=window.__lvDbg||(window.__lvDbg={quads:0,drop:0,pts:[]});D.drop++;if(D.pts.length<4)D.pts.push(q.pts.map(p=>p.toArray().map(x=>+x.toFixed(4))))}catch(e){}return}
-   NF.push({v:ids,mat:q.mat});
+   NF.push({v:ids,mat:q.mat,uv:q.uv||null});
   });
   try{const em2=new Map();
    NF.forEach(f=>{const n=f.v.length;for(let k=0;k<n;k++){const a=f.v[k],b=f.v[(k+1)%n];const kk=a<b?a+'_'+b:b+'_'+a;em2.set(kk,(em2.get(kk)||0)+1)}});
@@ -377,18 +466,22 @@ function buildFor(m,level,obj){
  const parts=core.surfs.map(su=>({mat:su.F.length?su.F[0].mat:0,res:levelsOf(su.V,su.F,level,cr,su.F.map(f=>!!f.fan))}));
  const res={V:[],F:[]};
  parts.forEach(p=>{const base=res.V.length;p.res.V.forEach(v=>res.V.push(v));
-  p.res.F.forEach(f=>res.F.push({v:f.v.map(i=>i+base),mat:p.mat}))});
+  p.res.F.forEach(f=>res.F.push({v:f.v.map(i=>i+base),mat:p.mat,uv:f.uv||null}))});
  if(!res.F.length)return null;
  const inv=new THREE.Matrix4().copy(m.matrixWorld).invert();
- const P=[],IDX=[],GRP=[];const matIdx=new Map(),weld=new Map();
+ const P=[],IDX=[],GRP=[],U=[];const matIdx=new Map(),weld=new Map();
  const mats=Array.isArray(m.material)?m.material.slice():[m.material];
+ const useUV=res.F.every(f=>!!f.uv&&f.uv.length===f.v.length);
  res.F.forEach(f=>{
   let mi=matIdx.get(f.mat);if(mi===undefined){mi=mats.length;mats.push(mats[f.mat]||mats[0]);matIdx.set(f.mat,mi)}
-  const ids=f.v.map(i=>{
+  const ids=f.v.map((i,k)=>{
    const lp=res.V[i].clone().applyMatrix4(inv);
-   const key=lp.x.toFixed(5)+','+lp.y.toFixed(5)+','+lp.z.toFixed(5);
+   const qu=useUV?f.uv[k]:null;
+   // the weld key carries the uv too: a point that carries two mappings (a seam, the border of a
+   // cube's six sides) has to be two vertices, or the face that needs the other mapping smears
+   const key=lp.x.toFixed(5)+','+lp.y.toFixed(5)+','+lp.z.toFixed(5)+(qu?'|'+qu[0].toFixed(5)+','+qu[1].toFixed(5):'');
    let id=weld.get(key);
-   if(id===undefined){id=P.length/3;P.push(lp.x,lp.y,lp.z);weld.set(key,id)}
+   if(id===undefined){id=P.length/3;P.push(lp.x,lp.y,lp.z);if(qu)U.push(qu[0],qu[1]);weld.set(key,id)}
    return id;
   });
   for(let k=1;k+1<ids.length;k++){
@@ -411,6 +504,7 @@ function buildFor(m,level,obj){
  });
  const geo=new THREE.BufferGeometry();
  geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+ if(useUV&&U.length===P.length/3*2)geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
  geo.setIndex(IDX);
  geo.computeVertexNormals();
  try{

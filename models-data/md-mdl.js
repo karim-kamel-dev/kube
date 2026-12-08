@@ -176,4 +176,99 @@ addEventListener('pointerdown',e=>{
  if(hit){const n=hit.face.normal,ax=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)],a=ax.indexOf(Math.max(ax[0],ax[1],ax[2])),s=Math.sign(n.getComponent(a))||1;
   mdFace={a,s,mesh:hit.object};$('mxfn').textContent=['X','Y','Z'][a]+(s>0?'+':'−')}else{mdFace=null;$('mxfn').textContent='—'}
  pickMode=false;$('mxpck').classList.remove('on');e.stopPropagation();e.preventDefault()},true);
+// ---- uv debug: a checker / uv-grid material path, a per-vertex uv dump and a measured report ----
+// The uv decisions belong to Karim, so nothing here draws a control: four calls on window.uvApi make
+// a uv layout visible and measurable from the console. checker(true) swaps every mesh's map for a
+// checker, grid(true) for a uv grid whose red corner is uv (0,0) and green corner uv (1,1),
+// dump(obj) returns the uv of every vertex and the triangles, report(obj) returns the numbers
+// (density spread, collapsed faces, islands, seam edges).
+window.uvApi=(function(){
+ const mk=paint=>{
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');paint(x);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;
+ };
+ let chk=null,grd=null;
+ const checkerTex=()=>chk||(chk=mk(x=>{const n=8,s=256/n;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){x.fillStyle=((i+j)%2)?'#e8e8e8':'#1a1a1a';x.fillRect(i*s,j*s,s,s)}
+  x.strokeStyle='#ff3b30';x.lineWidth=4;x.strokeRect(2,2,252,252)}));
+ const gridTex=()=>grd||(grd=mk(x=>{
+  x.fillStyle='#0e1016';x.fillRect(0,0,256,256);
+  x.strokeStyle='#3d7dff';x.lineWidth=1;
+  for(let i=0;i<=8;i++){const q=i*32+.5;x.beginPath();x.moveTo(q,0);x.lineTo(q,256);x.stroke();
+   x.beginPath();x.moveTo(0,q);x.lineTo(256,q);x.stroke()}
+  x.fillStyle='#ff3b30';x.fillRect(0,248,8,8);
+  x.fillStyle='#37d67a';x.fillRect(248,0,8,8);
+  x.strokeStyle='#ff3b30';x.lineWidth=4;x.strokeRect(2,2,252,252)}));
+ const list=o=>{const ms=[],src=o?[o]:(typeof items!=='undefined'?items:[]);
+  src.forEach(g=>{try{if(g&&g.traverse)g.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&x.geometry&&x.material)ms.push(x)})}catch(e){}});
+  return ms};
+ const matsOf=m=>{const a=Array.isArray(m.material)?m.material:[m.material];return a.filter(x=>!!x)};
+ const swap=(on,tex,o)=>{
+  list(o).forEach(m=>{
+   if(on){
+    if(!m.userData.__uvBk)m.userData.__uvBk=matsOf(m).map(q=>({q,map:q.map||null,color:q.color?q.color.getHex():null}));
+    matsOf(m).forEach(q=>{q.map=tex;if(q.color)q.color.set(0xffffff);q.needsUpdate=true});
+   }else{
+    const b=m.userData.__uvBk;if(!b)return;
+    b.forEach(r=>{r.q.map=r.map;if(r.color!==null&&r.q.color)r.q.color.set(r.color);r.q.needsUpdate=true});
+    delete m.userData.__uvBk;
+   }
+  });
+  try{draw()}catch(e){}
+ };
+ const first=o=>list(o)[0]||null;
+ const dump=o=>{
+  const m=first(o);if(!m)return null;
+  const g=m.geometry,pos=g.attributes.position,uv=g.attributes.uv;
+  const idx=g.index?Array.from(g.index.array):[...Array(pos.count).keys()];
+  const verts=[],tri=[];
+  for(let i=0;i<pos.count;i++)verts.push([+pos.getX(i).toFixed(4),+pos.getY(i).toFixed(4),+pos.getZ(i).toFixed(4),
+   uv?+uv.getX(i).toFixed(4):null,uv?+uv.getY(i).toFixed(4):null]);
+  for(let t=0;t<idx.length;t+=3)tri.push([idx[t],idx[t+1],idx[t+2]]);
+  return {mesh:(o&&o.userData&&o.userData.name)||'',hasUV:!!uv,verts:pos.count,tris:idx.length/3,uv:verts,tri:tri};
+ };
+ const report=o=>{
+  const m=first(o);if(!m)return null;
+  const g=m.geometry,pos=g.attributes.position,uv=g.attributes.uv;
+  const idx=g.index?Array.from(g.index.array):[...Array(pos.count).keys()];
+  const nt=idx.length/3,out={hasUV:!!uv,tris:nt,verts:pos.count};
+  if(!uv)return out;
+  const V=i=>[pos.getX(i),pos.getY(i),pos.getZ(i)],U=i=>[uv.getX(i),uv.getY(i)];
+  const em=new Map(),dens=[];let flat=0,outside=0;
+  const par=[];for(let t=0;t<nt;t++)par[t]=t;
+  const find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};
+  for(let t=0;t<nt;t++){
+   const id=[idx[3*t],idx[3*t+1],idx[3*t+2]];
+   const a=V(id[0]),b=V(id[1]),c=V(id[2]);
+   const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+   const cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+   const A3=.5*Math.hypot(cr[0],cr[1],cr[2]);
+   const ua=U(id[0]),ub=U(id[1]),uc=U(id[2]);
+   const A2=.5*Math.abs((ub[0]-ua[0])*(uc[1]-ua[1])-(uc[0]-ua[0])*(ub[1]-ua[1]));
+   if(A3>1e-12){if(A2<1e-12)flat++;else dens.push(Math.sqrt(A2/A3))}
+   [ua,ub,uc].forEach(q=>{if(q[0]<-.001||q[0]>1.001||q[1]<-.001||q[1]>1.001)outside++});
+   for(let k=0;k<3;k++){const i0=id[k],i1=id[(k+1)%3],kk=Math.min(i0,i1)+'_'+Math.max(i0,i1);
+    let r=em.get(kk);if(!r){r=[];em.set(kk,r)}r.push({t,k})}
+  }
+  dens.sort((x,y)=>x-y);
+  out.density={min:+(dens[0]||0).toFixed(4),mean:+(dens.reduce((s,x)=>s+x,0)/(dens.length||1)).toFixed(4),max:+(dens[dens.length-1]||0).toFixed(4)};
+  out.collapsedFaces=flat;out.cornersOutsideUnit=outside;
+  let seam=0,shared=0;
+  em.forEach(r=>{
+   if(r.length!==2)return;shared++;
+   const A=[idx[3*r[0].t],idx[3*r[0].t+1],idx[3*r[0].t+2]],B=[idx[3*r[1].t],idx[3*r[1].t+1],idx[3*r[1].t+2]];
+   const key=i=>V(i).map(x=>x.toFixed(5)).join(',');
+   const m1={},m2={};A.forEach(i=>m1[key(i)]=U(i));B.forEach(i=>m2[key(i)]=U(i));
+   let diff=false;
+   Object.keys(m1).forEach(k=>{if(!m2[k])return;if(Math.abs(m1[k][0]-m2[k][0])>1e-5||Math.abs(m1[k][1]-m2[k][1])>1e-5)diff=true});
+   if(diff)seam++;else{const ra=find(r[0].t),rb=find(r[1].t);if(ra!==rb)par[rb]=ra}
+  });
+  const seen=new Set();for(let t=0;t<nt;t++)seen.add(find(t));
+  out.islands=seen.size;out.seamEdges=seam;out.sharedEdges=shared;
+  return out;
+ };
+ return {checker:(on,o)=>swap(on!==false,checkerTex(),o),grid:(on,o)=>swap(on!==false,gridTex(),o),
+  off:o=>swap(false,null,o),dump:dump,report:report};
+})();
 window.mdlReady=2})();
