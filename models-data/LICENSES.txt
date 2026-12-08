@@ -28,8 +28,12 @@ http://twitter.com/KenneyNL
 Poly Haven (Sofa_01, ArmChair_01, WoodenTable_01, ClassicNightstand_01, Shelf_01): CC0, https://polyhaven.com/license . Textures resized to 512 px and packed as GLB.
 
 three.js (MIT) is loaded from cdn.jsdelivr.net.
-three.js GLTFExporter (r160 / 0.160.1), vendored in models-data/md-glbex.js so that GLB export
-needs no network: MIT, Copyright (c) 2010-2024 three.js authors, https://github.com/mrdoob/three.js
+three.js exporters (r160 / 0.160.1), vendored under models-data/ so that export needs no network:
+md-glbex.js GLTFExporter, md-objex.js OBJExporter, md-stlex.js STLExporter, md-plyex.js PLYExporter,
+md-usdzex.js USDZExporter. MIT, Copyright (c) 2010-2024 three.js authors, https://github.com/mrdoob/three.js
+md-usdzex.js also carries decompress() from examples/jsm/utils/TextureUtils.js.
+fflate (MIT, Copyright (c) 2023 Arjun Barrett), vendored in models-data/md-fflate.js from
+three.js examples/jsm/libs/fflate.module.js, because USDZExporter imports it.
 
 Wigs in md-w0..w5.js (hair meshes extracted and normalized): Quaternius Ultimate Modular Men/Women Packs, CC0 1.0, https://quaternius.com/packs/ultimatemodularcharacters.html (GLB conversions from the trebeljahr/quaternius-showcase GitHub mirror, CC0 per its LICENSES.md).
 

@@ -51,9 +51,9 @@ const MODES=[
  {k:'anim',n:'أنيميشن',i:IC.anim,pat:/تايم|لقطة|مسار|حركة|تصدير|كاميرا|فيديو/,tools:[
   {k:'motion',n:'الحركة',i:IC.anim,items:[['حركة','🎞 حركة'],['مسار','🛤 مسار'],['سرعة','📈 سرعة'],['كسر','💥 كسر'],['خط الزمن','~تايم لاين']]},
   {k:'cam',n:'الكاميرا',i:IC.cam,view:true,items:[['كاميرا','#bcam'],['كاميرا حرة','🎥 كاميرا حرة']]},
-  {k:'out',n:'التصدير',i:IC.exp,items:[['صورة','#shot'],['فيديو','#bvid'],['GLB','📦 GLB'],['حفظ ملف','#bs']]}]}];
+  {k:'out',n:'التصدير',i:IC.exp,items:[['صورة','#shot'],['فيديو','#bvid'],['GLB','📦 GLB'],['OBJ','📦 OBJ'],['STL','📦 STL'],['GLTF','📦 GLTF'],['PLY','📦 PLY'],['USDZ','📦 USDZ'],['حفظ ملف','#bs']]}]}];
 const ALLT={k:'all',n:'كل الأدوات',i:IC.all,all:true,items:[]};
-const EXPORT=[['صورة','#shot'],['فيديو','#bvid'],['GLB','📦 GLB'],['حفظ ملف','#bs']];
+const EXPORT=[['صورة','#shot'],['فيديو','#bvid'],['GLB','📦 GLB'],['OBJ','📦 OBJ'],['STL','📦 STL'],['GLTF','📦 GLTF'],['PLY','📦 PLY'],['USDZ','📦 USDZ'],['حفظ ملف','#bs']];
 const css=$('style','rs-css',document.head);
 css.textContent=`
 #lkp,#kp,#lp,#cp{top:calc(184px + env(safe-area-inset-top))!important;left:8px!important;right:8px!important;width:auto!important;max-width:340px!important;max-height:56vh!important;z-index:75!important;opacity:1!important;pointer-events:auto!important}
@@ -215,7 +215,7 @@ function closeCards(){[...live.children].forEach(e=>{const open=e.classList.cont
 function hideCards(){[...live.children].forEach(e=>e.classList.remove('rs-cur'))}
 let want=0;
 function runT(target){want=Date.now();K.close();closeCards();const A=window.kkAct&&window.kkAct[target];if(A){try{A();return}catch(e){console.error('rs: act failed '+target,e)}}const b=K.find(target);if(b)b.click();else{console.error('rs: missing '+target);try{toast('مش لاقي الأداة دي: '+target)}catch(e){console.log('rs: missing '+target)}}}
-const LBL=['🏺 واقعي','🚗 عربيات','🚘 ركّب في عربية','🧣 قماش','🎯*','🧰 أدوات','🔷 مودلينج+','🧱 خامة فيس','⭐ نجوم*','⚙ أداء','🎞 حركة','🛤 مسار','📈 سرعة','💥 كسر','~تايم لاين','🎥 كاميرا حرة','📦 GLB'];
+const LBL=['🏺 واقعي','🚗 عربيات','🚘 ركّب في عربية','🧣 قماش','🎯*','🧰 أدوات','🔷 مودلينج+','🧱 خامة فيس','⭐ نجوم*','⚙ أداء','🎞 حركة','🛤 مسار','📈 سرعة','💥 كسر','~تايم لاين','🎥 كاميرا حرة','📦 GLB','📦 OBJ','📦 STL','📦 GLTF','📦 PLY','📦 USDZ'];
 function wireLbl(){LBL.forEach(l=>{const A=window.kkAct;if(!A||A[l])return;const b=K.find(l);if(b&&typeof b.onclick==='function')A[l]=function(){return b.onclick.apply(b,arguments)}})}
 wireLbl();setTimeout(wireLbl,0);setTimeout(wireLbl,1200);window.addEventListener('load',wireLbl);
 function toolBtn(t,i,mode){const b=$('button',null,tabs,t.i+'<span>'+t.n+'</span>');b.onclick=()=>{popClose();if(cur===t&&state>0){setState(0);return}toolIdx[mode.k]=i;renderTab(t);setState(Math.max(state,1));saveM()}}
