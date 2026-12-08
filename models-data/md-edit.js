@@ -3151,7 +3151,8 @@ function bevelSel(){
    const in2=new THREE.Vector3().crossVectors(N,dir2);if(in2.dot(C.clone().sub(v))<0)in2.negate();in2.normalize();
    const d1=capFor(l1),d2=capFor(l2);
    let out;
-   if(b1&&b2&&dir1.dot(dir2)>-0.7){
+   const D2=dir1.dot(dir2);
+   if(b1&&b2&&D2>-0.7){
     const A1=v.clone().addScaledVector(in1,d1),A2=v.clone().addScaledVector(in2,d2);
     let pt=v.clone();
     const den=new THREE.Vector3().crossVectors(dir1,dir2).dot(N);
@@ -3172,7 +3173,16 @@ function bevelSel(){
      pt=v.clone().addScaledVector(bis,D/sa);
     }
     out=[pt];
-   } else if(b1&&b2) out=[v.clone().addScaledVector(dir1,d1),v.clone().addScaledVector(dir2,d2)];
+   } else if(b1&&b2){
+    // A straight-through vertex is not a corner. Cutting it back along both of its edges puts two
+    // points on the SAME line, 2*d apart, so the rebuilt ring walks back over the segment the
+    // neighbouring vertex already wrote - the rim chain overlaps itself instead of partitioning the
+    // line, and the face covers its own plane twice. Blender replaces a beveled corner with its
+    // ring chain rather than keeping the corner and supplementing it: here the chain that lies in
+    // this face is the offset of the face's own boundary line, so the vertex becomes that one point.
+    out=(D2<-0.99999)
+      ?[v.clone().addScaledVector(in1,d1),v.clone().addScaledVector(in2,d2)]
+      :[v.clone().addScaledVector(dir1,d1),v.clone().addScaledVector(dir2,d2)];}
    else if(b1) out=[v.clone().addScaledVector(in1,d1),cutPt(vi,nx2)];
    else if(b2) out=[cutPt(vi,pr),v.clone().addScaledVector(in2,d2)];
    else out=touchedV.has(vi)?[cutPt(vi,pr),cutPt(vi,nx2)]:[v.clone()];

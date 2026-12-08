@@ -59,3 +59,63 @@ makes the pairing structural rather than a float agreement.
 
 Permanent check: `test/bevel-harness.js` at seg 1/2/4/8 on every case, plus a rendered frame at
 each (numbers alone miss a folded fan that is topologically clean).
+
+## The seg-1 rim at 0.12: the rebuilt face ring doubled back on itself (2026-12-08)
+
+`weldTJunctions` closed the car's 45 open rim edges at 0.12 but added 62 non-manifold ones, and the
+guard reverted it. The fan was not the cause. The rebuilt roof face covered its own plane twice: the
+47 coplanar triangles at y = 1.2755 summed to 3.1585 of area where their union was 1.6543.
+
+The roof face is a rectangle whose boundary runs along the rim, and every rim vertex is a
+straight-through vertex: its two loop edges are collinear. `meetP` had one branch for "both loop
+edges beveled", and it cut the corner back along BOTH edges by `capFor(edge)` each. On a collinear
+pair those two points lie on the same line, 2*d apart, so the ring wrote ... 0.3991, 0.6391, then
+the next vertex's 0.5304, 0.7704 ...: the chain walked back over the segment its neighbour had just
+written instead of partitioning the line, and ear-clipping a ring that overlaps itself produces
+triangles that overlap too. The cut points also landed on the rim between the wall's own vertices,
+which is what the 45 open edges actually were; the weld then split the rim at those points and the
+fan's diagonals went non-manifold.
+
+Blender replaces a beveled corner with its boundary ring chain instead of keeping the corner and
+supplementing it (bmesh_bevel.cc, `bev_rebuild_polygon`). The chain that lies in the face at a
+straight-through vertex is the offset of the face's own boundary line, so the vertex now becomes
+that one point: `v + in*d` per edge, which for clamp_overlap off is the same point from both sides.
+
+Measured on the car, 0.12, one segment, clamp off:
+
+| | before | after |
+|---|---|---|
+| roof plane triangles | 47 | 30 |
+| sum of their areas | 3.1585 | 1.1016 |
+| union area, 200x200 grid | 1.6543 | 1.0993 |
+| coverage (sum / union) | 1.91 | 1.002 |
+| open edges | 45 | 0 |
+| non-manifold edges | 0 | 0 |
+| weld candidates | 81 | 8 |
+
+The bevel now closes the rim on its own: at 0.12 the mesh is closed and manifold before the weld
+runs. The weld still finds 8 points - a vertex lying inside an edge at the four bottom corners,
+where a corner patch edge (0.255 to 0.015 on the corner line) overlaps the bottom band's own edge
+(0.13 to 0.015). Splitting those adds 8 non-manifold edges, so the untouched guard reverts and the
+weld is a no-op. The pinch predates this change (the same two edges exist on 28d5f96) and belongs to
+the corner patch, not to the face ring.
+
+Rest of the acceptance set, same run:
+
+| case | before | after |
+|---|---|---|
+| 0.06 | 588 tris / 296 verts / 0 open, no split points | 572 tris / 288 verts / 0 open, no split points |
+| 0.24 | 35 open, weld 26/90, reverts | 25 open, weld 123/145, reverts |
+| 0.12 seg 2 | 56 open + 159 non-manifold before the split, 86/299, reverts | 0 open / 0 non-manifold, weld 20/40, reverts |
+| cube 0.12 | 44 tris / 26 faces / 0 open | 44 tris / 26 faces / 0 open |
+| sedan 0.12 | 663 open / 10 non-manifold | 663 open / 10 non-manifold |
+
+0.06 loses 8 verts and 16 triangles because a straight-through vertex now writes one ring point
+instead of two, and the mesh stays closed. 0.24 is still open: at that width the offset runs past
+the 0.1313 spacing of the roof's own boundary vertices, so a vertex nearer the corner than the
+corner's meet point writes its offset point beyond the corner's and the ring doubles back again.
+That is the clamp_overlap-off regime - the chamfer pushed past the geometry it would overlap - and
+closing it needs the corner's ring chain to own those neighbouring points, which is the patch's job.
+
+Coverage probe: `test/harness/rim_probe.js` (area sum, union, coverage histogram for the roof
+plane). Frame at the end of the run: `test/harness/shot.js`.
