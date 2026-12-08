@@ -823,10 +823,13 @@ function bar_(){
     if(lastSurf&&core){const sfc=surfaceFaces(lastSurf.face,surfDeg());selF.clear();sfc.forEach(f=>selF.add(f));paintSel();hud()}};
    r4.appendChild(sb)}
   {const cb=document.createElement('button');cb.id='ed-crease';cb.textContent='طيّة';
+   cb.title='Crease: ثقل 0..1 على الأضلاع المختارة. 1 = حد حاد بيفضل حاد بعد السبديفيجن، 0 = ناعم خالص';
+   const fmt=w=>w===0?'0':(w===1?'1':String(+w.toFixed(2)));
    cb.onclick=()=>{const v=pGet('crease');const r=creaseSel(v===null?1:v);
-    if(r){tip.textContent='طيّة '+r.w+' على '+r.n+' ضلع';tip.classList.add('on');setTimeout(()=>tip.classList.remove('on'),900)}
+    if(r){tip.textContent='طيّة '+fmt(r.w)+' على '+r.n+' ضلع';tip.classList.add('on');setTimeout(()=>tip.classList.remove('on'),1400)}
     hud()};
    r4.appendChild(cb)}
+ edHook('crease','طيّة',()=>{const v=pGet('crease');edApi.crease(v===null?1:v)});
   mkTog('ed-ieven','تساوي',  'insetEven',1);
   mkTog('ed-ieach','فردي',   'insetEach',0);
   mkTog('ed-mgconn','متصل',  'mergeConn',0);
@@ -2128,36 +2131,16 @@ function doLoopCut(t){
 }
 // ---- crease: a 0..1 weight on selected edges, read by the subdivision surface ----
 // Stored on the object as world-space segments, the same shape as edSeams, so the subd can keep
-// using them after every level. Edge mode uses the selected edges; face mode uses the boundary
-// of the selected region, which is the case a modeller wants (select a face, crease its rim).
+// using them after every level. Edge mode only: a crease is a weight on an edge, so the tool reads
+// the selected edges and refuses in point/face mode instead of guessing a rim for the user.
 function creaseSel(w){
  edNumShow('crease');
  if(!obj||!core){if(window.alert)alert('اختار مجسم الأول');return false}
+ if(mode!=='e'){if(window.alert)alert('الطيّة بتتحدد على الضلوع — حوّل لوضع «ضلع» واختار الأضلاع الأول');return false}
+ if(!selE.size){if(window.alert)alert('اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة');return false}
  const pairs=[];
- if(selE.size){
-  selE.forEach(ei=>{const e=core.E[ei];if(e)pairs.push([core.V[e.a].p,core.V[e.b].p])});
- }else if(selF.size){
-  const cnt=new Map();
-  selF.forEach(fi=>{const F=core.F[fi];if(!F)return;
-   F.t.forEach(ti=>{const t=core.T[ti];for(let k=0;k<3;k++){const a=t.v[k],b=t.v[(k+1)%3];
-    const kk=a<b?a+'_'+b:b+'_'+a;const r=cnt.get(kk)||{a,b,n:0};r.n++;cnt.set(kk,r)}})});
-  cnt.forEach(r=>{if(r.n===1)pairs.push([core.V[r.a].p,core.V[r.b].p])});
-  // a selection that covers the whole closed surface has no boundary - then every edge of it is
-  // the rim the modeller means (select all faces, crease 1, and the box stays a box)
-  if(!pairs.length){
-   // only real feature edges: a triangle diagonal inside a flat face is not a crease, or a
-   // closed selection would facet every smooth surface it touches
-   const fn=new Map();
-   core.T.forEach((t,ti)=>{const n=core.F[core.fOf[ti]]&&core.F[core.fOf[ti]].n;if(!n)return;
-    for(let k=0;k<3;k++){const a=t.v[k],b=t.v[(k+1)%3],kk=a<b?a+'_'+b:b+'_'+a;
-     const arr=fn.get(kk)||[];arr.push(n);fn.set(kk,arr)}});
-   cnt.forEach(r=>{const kk=r.a<r.b?r.a+'_'+r.b:r.b+'_'+r.a;
-    const ns=fn.get(kk)||[];
-    if(ns.length===2&&ns[0].dot(ns[1])>0.9995)return;
-    pairs.push([core.V[r.a].p,core.V[r.b].p])});
-  }
- }
- if(!pairs.length){if(window.alert)alert('اختار أضلاع (وضع الضلع) أو وش — الحدود هي اللي بتاخد الطيّة');return false}
+ selE.forEach(ei=>{const e=core.E[ei];if(e)pairs.push([core.V[e.a].p,core.V[e.b].p])});
+ if(!pairs.length){if(window.alert)alert('اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة');return false}
  const mm=core.meshes[0];if(!mm)return false;
  mm.updateWorldMatrix(true,false);
  const inv=new THREE.Matrix4().copy(mm.matrixWorld).invert();
@@ -2178,6 +2161,9 @@ function creaseSel(w){
  });
  obj.userData.edCreases=out;
  obj.userData.edited=true;
+ // the weight that was just used goes into the bar field, so a tap is never invisible and the
+ // next tap can drag it up or down from where it landed
+ pSet('crease',ww);edNumPaint();
  return {n:pairs.length,w:ww,total:out.length};
 }
 // ---- inset: shrink the selected faces and bridge the gap with a ring ----
