@@ -83,6 +83,7 @@ window.pcDump=function(o){const ms=meshList(o);return (o.userData.pieces||[]).ma
 try{if(!items.length&&window.getRoom&&!window.getRoom())addShape('مكعب')}catch(e){}
 window.shapeLoad=function(i){const G=addShape(i.shp,i.x,i.z,i.r,i.s,i.c);if(!G)return;const m=smesh(G);
  if(i.g&&i.g.p){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(i.g.p,3));if(i.g.i)g.setIndex(i.g.i);g.computeVertexNormals();g.computeBoundingBox();m.geometry.dispose();m.geometry=g;m.position.y=-g.boundingBox.min.y}
+ if(i.ax)G.userData.ax=i.ax.slice();
  G.rotation.x=i.rx||0;G.rotation.z=i.rz||0;
  if(i.pc)i.pc.forEach(r=>{const host=meshList(G)[r.h]||m;G.userData.pieces.push(addPiece(G,host,r.a,r.s,r.d))});
  refreshShadow(G)};
