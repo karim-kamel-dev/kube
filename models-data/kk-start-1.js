@@ -3841,13 +3841,16 @@ window.svInfo=()=>({skipped,cached:items.filter(o=>o.userData.bb).map(o=>(cache.
 ;;
 ;
 /* ==== models-data/md-glb.js ==== */
-// تصدير GLB (GLTFExporter بتتحمل من CDN أول مرة بس)
+// تصدير GLB (GLTFExporter محلي في models-data/md-glbex.js — من غير أي طلب شبكة)
 (function(){
 let EX=null;
-async function load(){if(EX)return EX;
- let s=await (await fetch('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/exporters/GLTFExporter.js')).text();
- s=s.replace(/import\s*\{([\s\S]*?)\}\s*from\s*'three';/,(m,a)=>'const {'+a+'}=window.THREE;').replace(/import\s*\{\s*decompress\s*\}[^;]*;/,'const decompress=null;');
- const u=URL.createObjectURL(new Blob([s],{type:'text/javascript'}));const m=await import(u);EX=m.GLTFExporter;return EX}
+function load(){if(EX)return Promise.resolve(EX);
+ return new Promise(function(res,rej){
+  if(window.GLTFExporter){EX=window.GLTFExporter;return res(EX)}
+  const s=document.createElement('script');s.src='models-data/md-glbex.js';
+  s.onload=function(){if(window.GLTFExporter){EX=window.GLTFExporter;res(EX)}else rej(new Error('md-glbex.js اتحمل بس GLTFExporter مش موجود'))};
+  s.onerror=function(){rej(new Error('md-glbex.js مش وصل'))};
+  document.body.appendChild(s)})}
 const note=t=>{let d=document.getElementById('glbNote');if(!d){d=document.createElement('div');d.id='glbNote';d.style.cssText='position:fixed;left:8px;right:8px;top:60px;z-index:99;background:#1f4f6f;color:#fff;border-radius:8px;padding:8px;font-size:12px';document.body.appendChild(d)}d.textContent=t;d.style.display='block';clearTimeout(d._t);d._t=setTimeout(()=>d.style.display='none',7000)};
 window.glbExport=async function(opts={}){
  const E=await load();const list=items.filter(o=>!o.userData.light&&!o.userData.bb&&o.visible!==false&&(!window.lyOk||1));

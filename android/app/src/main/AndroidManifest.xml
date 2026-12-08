@@ -2,6 +2,8 @@
 <!-- No INTERNET permission: the page ships inside the APK, so the app cannot reach the network
      even by accident. If a later feature needs it, add it deliberately. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- INTERNET is here because the user asked for it (2026-12-08). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="kube"
         android:allowBackup="true"
