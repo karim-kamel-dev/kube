@@ -3774,6 +3774,113 @@ function bevelSel(){
      }
     }
    }
+   // ===== two-edge corner: an n-by-n patch pushed through the same profile as the strips =====
+   // A corner with exactly TWO beveled edges (a box with only its four top edges beveled: every
+   // corner has two) owns a hole bounded by the two strip end columns, which share both ends. The
+   // n-gon cap below covers that lens with one flat ear-clipped face, so at a profile above 0 the
+   // strips' curvature stops dead at the corner: measured here, البروفايل 0 is clean and 0.5 shows a
+   // crease with a notch beside it, same vertex and triangle counts both ways. A ruled span between
+   // the two arcs renders pixel-identically to the cap - tested - because it still cannot curve in
+   // the second direction.
+   // So: an n-by-n grid over the lens, boundary rows kept exactly on the two arcs (they are shared
+   // with the strips), interior points projected onto the rounded surface the arcs themselves lie
+   // on, the same normalise-then-map-back the three-way grid fill uses below. For two edges there is
+   // no third axis to build its cube frame from, so the frame here is the least-squares sphere
+   // through the corner ring, and the projection is the same radial normalisation onProfile does.
+   // Only taken when the patch boundary is exactly the ring, edge for edge; otherwise rejected.
+   if(cols.length===2){
+    const A2c=cols[0],B2c=cols[1];
+    const n2=A2c.length;
+    const key2=q=>Math.round(q.x*1e4)+','+Math.round(q.y*1e4)+','+Math.round(q.z*1e4);
+    const near2=(p2,q2)=>p2.distanceToSquared(q2)<1e-18;
+    const nk2=(x2,y2)=>x2<y2?x2+'|'+y2:y2+'|'+x2;
+    if(n2>=3&&B2c.length===n2){
+     // pair the arcs level by level: the two ends of one strip edge belong together
+     const dsum=arr=>A2c.reduce((s2,q2,i2)=>s2+q2.distanceToSquared(arr[i2]),0);
+     const bF=B2c.slice(),bR=B2c.slice().reverse();
+     const bU=dsum(bF)<=dsum(bR)?bF:bR;
+     // least-squares sphere through the corner ring: 2*x.C + k = |x|^2, solved on the normal
+     // equations. The arcs and the strips' own profile points lie on this surface.
+     const C2=new THREE.Vector3();let rad2=0,fitOk=false;
+     if(ring.length>=4){
+      const rows=[],rhs=[];
+      ring.forEach(q2=>{rows.push([2*q2.x,2*q2.y,2*q2.z,1]);rhs.push(q2.x*q2.x+q2.y*q2.y+q2.z*q2.z)});
+      const N4=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],bb=[0,0,0,0];
+      for(let r2=0;r2<rows.length;r2++){
+       for(let i2=0;i2<4;i2++){for(let j2=0;j2<4;j2++)N4[i2][j2]+=rows[r2][i2]*rows[r2][j2];bb[i2]+=rows[r2][i2]*rhs[r2]}
+      }
+      const M4=N4.map((row,i2)=>row.concat([bb[i2]]));
+      let sing=false;
+      for(let c2=0;c2<4;c2++){
+       let pv2=c2;for(let r3=c2+1;r3<4;r3++)if(Math.abs(M4[r3][c2])>Math.abs(M4[pv2][c2]))pv2=r3;
+       if(Math.abs(M4[pv2][c2])<1e-12){sing=true;break}
+       const t2=M4[c2];M4[c2]=M4[pv2];M4[pv2]=t2;
+       for(let r3=0;r3<4;r3++){
+        if(r3===c2)continue;
+        const f2=M4[r3][c2]/M4[c2][c2];
+        for(let k2=c2;k2<5;k2++)M4[r3][k2]-=f2*M4[c2][k2];
+       }
+      }
+      if(!sing){
+       const sv=[0,1,2,3].map(i2=>M4[i2][4]/M4[i2][i2]);
+       C2.set(sv[0],sv[1],sv[2]);
+       const rr=sv[3]+C2.lengthSq();
+       if(rr>1e-12){rad2=Math.sqrt(rr);fitOk=true}
+      }
+     }
+     // the grid: u runs along the arcs, v crosses from one arc to the other. Both boundary rows stay
+     // exactly where the strips put them; only interior points move onto the rounded surface.
+     const G=[];
+     for(let u2=0;u2<n2;u2++){
+      const row=[];
+      for(let v2=0;v2<n2;v2++){
+       const t2=v2/(n2-1);
+       const q2=A2c[u2].clone().lerp(bU[u2],t2);
+       if(fitOk&&v2>0&&v2<n2-1){
+        const d2=q2.clone().sub(C2),L2=d2.length();
+        if(L2>1e-9)q2.copy(C2).addScaledVector(d2,rad2/L2);
+       }
+       row.push(q2);
+      }
+      G.push(row);
+     }
+     const cells=[];
+     for(let u2=0;u2<n2-1;u2++){
+      for(let v2=0;v2<n2-1;v2++){
+       const q2=[G[u2][v2],G[u2+1][v2],G[u2+1][v2+1],G[u2][v2+1]];
+       const u3=[];q2.forEach(p2=>{if(!u3.some(z=>near2(z,p2)))u3.push(p2)});
+       if(u3.length>=3)cells.push(u3);
+      }
+     }
+     // the boundary must be the ring, edge for edge
+     const redge2=new Set();
+     for(let i2=0;i2<ring.length;i2++)redge2.add(nk2(key2(ring[i2]),key2(ring[(i2+1)%ring.length])));
+     const cnt2=new Map();
+     cells.forEach(q2=>{for(let i2=0;i2<q2.length;i2++){const k3=nk2(key2(q2[i2]),key2(q2[(i2+1)%q2.length]));cnt2.set(k3,(cnt2.get(k3)||0)+1)}});
+     let ok2=cells.length>0&&fitOk;
+     const bad2=[];
+     cnt2.forEach((v3,k3)=>{if(v3===1&&!redge2.has(k3)){ok2=false;bad2.push(k3)}});
+     if(ok2){
+      // the ring's own points already have vertices; interior points are new
+      const idOf2=p2=>{const k3=ring.findIndex(z=>near2(z,p2));return k3>=0?ids[k3]:addV(mm,p2,gi)};
+      const out=[];
+      for(const q2 of cells){
+       const iq=q2.map(idOf2);
+       if(iq.some(x=>x<0)){ok2=false;bad2.push('noid');break}
+       const cr2=new THREE.Vector3().subVectors(q2[1],q2[0]).cross(new THREE.Vector3().subVectors(q2[2],q2[0]));
+       if(cr2.dot(n)<0)iq.reverse();
+       out.push(iq);
+      }
+      if(ok2){
+       out.forEach(iq=>{poly(rec,iq,mat,n,1);patchN++});
+       window.__grid2=(window.__grid2||0)+1;
+       return;
+      }
+     }
+     (window.__g2why=window.__g2why||[]).push({p:[+vp.x.toFixed(3),+vp.y.toFixed(3),+vp.z.toFixed(3)],n2,ring:ring.length,fit:fitOk,rad:+rad2.toFixed(4),cells:cells.length,bad:bad2.slice(0,2)});
+    }
+    window.__grid2skip=(window.__grid2skip||0)+1;
+   }
    // ===== corner patch: Blender's Grid Fill (vmesh_method ADJ) =====
    // Blender does not cover a corner with one n-gon above 1 segment. bmesh_bevel.cc:5082 adj_vmesh
    // hands a 3-way corner whose edges meet at right angles to tri_corner_adj_vmesh (4953): the
