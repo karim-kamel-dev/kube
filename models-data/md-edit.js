@@ -5399,7 +5399,9 @@ edHook('weld','لحام',()=>{const n=edApi.weld();if(!n&&window.alert)alert('م
 edHook('shsmooth','تنعيم',()=>edApi.shade('smooth'));
 edHook('shflat','تسطيح',()=>edApi.shade('flat'));
 edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
- edHook('shsmoothsel','نعّم للمحدد',()=>{if(!selF.size){if(window.alert)alert('اختار أوجه الأول (وضع الوجه) وبعدين نعّم للمحدد');return false}const r=edApi.shade('sel');try{if(r&&window.rsToast)window.rsToast('نعّم للمحدد · '+selF.size+' أوجه')}catch(e){}return r});
+ // the hook lives outside the editor's own scope, so it asks edApi for the selection: reaching for
+ // selF here threw a ReferenceError and the button did nothing at all
+ edHook('shsmoothsel','نعّم للمحدد',()=>{const st=edApi.state();if(!st.f){if(window.alert)alert('اختار أوجه الأول (وضع الوجه) وبعدين نعّم للمحدد');return false}const r=edApi.shade('sel');try{if(r&&window.rsToast)window.rsToast('نعّم للمحدد · '+st.f+' أوجه')}catch(e){}return r});
 
 // ---- cage debug view: draw the polygon cage the subdivision surface reads -------------------
 // Every stored ring (m.userData.edCage.rings) is drawn as a closed line in the mesh's own space,
