@@ -7,6 +7,11 @@
         'unhandledrejection', and anything the app logs through console.error before swallowing it;
      2. the button: he taps it when something looks wrong, and the report carries the last
         taps he made, the environment, the tool, the selection and the numbers at that moment.
+        A tap on a control that is supposed to change the scene, after which the scene, the
+        selection and the material are all identical, is logged as «مفيش تغيير» - that is the bug
+        class he actually hits, and the one a crash-only reporter never sees. Swallowed throws are
+        caught too: the app's tool paths try/catch and hand the error to console.warn, so a warn
+        that carries an Error is recorded as «مكتوم».
         What he types is kept: every note he adds stays in a list, one under the other, until he
         clears it - his words, first report: «المفروض يبقى في زرار يحفظ الاخطاء البكتبها عشان يترتبو
         تحت بعض». The list and the errors survive a reload.
@@ -88,9 +93,9 @@
   badge.textContent=n>99?'99+':String(n);
   badge.style.display=n?'block':'none';
  }
- function push(k,m,s,l,c,st){
+ function push(k,m,s,l,c,st,d){
   try{
-   var e={t:Date.now(),k:k,m:String(m==null?'':m).slice(0,400),s:String(s||''),l:l|0,c:c|0,st:String(st||'').slice(0,700),n:1};
+   var e={t:Date.now(),k:k,m:String(m==null?'':m).slice(0,400),s:String(s||''),l:l|0,c:c|0,st:String(st||'').slice(0,700),d:String(d||'').slice(0,700),n:1};
    // the same message twice in four seconds is one line with a counter, not two lines
    for(var i=errs.length-1;i>=0;i--){
     var p=errs[i];
@@ -141,11 +146,54 @@
   };
  }catch(e){}
 
+ // the app's own tool paths are wrapped in try/catch and hand the throw to console.warn
+ // ('[kk-toolstrip]', label, e), so a warn carrying an Error is an error that never reached the window
+ try{
+  var CW=console.warn;
+  console.warn=function(){
+   try{
+    var args=[].slice.call(arguments),er=null,txt=[];
+    for(var i=0;i<args.length;i++){
+     var v=args[i];
+     if(v instanceof Error){if(!er)er=v;txt.push(v.message)}
+     else if(typeof v==='string')txt.push(v);
+     else{try{txt.push(JSON.stringify(v))}catch(e2){txt.push(String(v))}}
+    }
+    if(er)push('مكتوم',txt.join(' ').slice(0,300),'',0,0,er.stack||'');
+   }catch(x){}
+   try{return CW.apply(console,arguments)}catch(x){}
+  };
+ }catch(e){}
+
  /* ---------- the trail of taps ---------- */
+ // one short name for the control: its aria-label or title, else the first text node of it,
+ // never the whole subtree glued together (a button with an icon and a close glyph inside it
+ // used to read «الإعدادات✕التنبيها»)
+ function ownText(el){
+  try{
+   var a=el.getAttribute&&(el.getAttribute('aria-label')||el.getAttribute('title'));
+   if(a&&a.replace(/\s+/g,' ').trim())return a.replace(/\s+/g,' ').trim().slice(0,24);
+   for(var i=0;i<el.childNodes.length;i++){
+    var n=el.childNodes[i];
+    if(n.nodeType===3){
+     var v=n.textContent.replace(/\s+/g,' ').trim();
+     if(v)return v.slice(0,24);
+    }
+   }
+   for(var j=0;j<el.children.length;j++){
+    var ch=el.children[j];
+    if(!ch.children.length){
+     var w=(ch.textContent||'').replace(/\s+/g,' ').trim();
+     if(w)return w.slice(0,24);
+    }
+   }
+   return '';
+  }catch(e){return ''}
+ }
  function labelOf(el){
   try{
    if(!el||el.nodeType!==1)return '';
-   var c=(el.closest&&el.closest('[id],button,[data-tool]'))||el;
+   var c=(el.closest&&el.closest('[id],button,[role=button],[data-tool]'))||el;
    var bits=[];
    if(c.id)bits.push('#'+c.id);
    else{
@@ -153,7 +201,9 @@
     if(host&&host.id)bits.push('#'+host.id);
    }
    if(c.dataset&&c.dataset.tool)bits.push('أداة '+c.dataset.tool);
-   var tx=((c.textContent||'').trim().replace(/\s+/g,' ')).slice(0,20);
+   // name the thing he actually touched; the container only supplies the #id
+   var tx=ownText(el);
+   if(!tx||el===c)tx=ownText(c);
    if(tx)bits.push(tx);
    if(c.id==='c'&&!tx)bits=['الكانفس'];
    return bits.join(' · ').slice(0,64);
@@ -169,6 +219,115 @@
     trail.push({t:Date.now(),l:lb});
     while(trail.length>TRAIL_CAP)trail.shift();
    }catch(x){}
+  },true);
+ }catch(e){}
+
+ /* ---------- a control that was supposed to change something and did not ----------
+   The signature is everything a modelling action can move: the renderer's counts, the selected
+   object's geometry, transform, material and child count, how many objects sit beside it, and the
+   app's own tool/mode/edit/box/sheet state. If every one of those is identical after the tap, the
+   tap changed nothing - that claim is only made on an exact match, never on a guess. */
+ function hashStr(s){
+  var h=2166136261;
+  for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=(h*16777619)>>>0}
+  return h.toString(16);
+ }
+ function sig(){
+  var o={};
+  try{
+   var r=window.__kubeRender&&__kubeRender.renderer;
+   if(r&&r.info){o.tri=r.info.render.triangles|0;o.geo=r.info.memory.geometries|0;o.calls=r.info.render.calls|0}
+  }catch(e){}
+  try{
+   var s=window.sel;
+   if(s&&s.parent){
+    o.sel=String(s.uuid||s.id||'').slice(0,6);
+    o.xf=[s.position.x,s.position.y,s.position.z,s.rotation.x,s.rotation.y,s.rotation.z,s.scale.x,s.scale.y,s.scale.z]
+     .map(function(v){return (+v).toFixed(2)}).join(',');
+    o.kids=s.children?s.children.length:0;
+    o.scene=s.parent.children?s.parent.children.length:0;
+    var v=0,f=0,mat='';
+    s.traverse(function(m){
+     if(!m.isMesh)return;
+     var g=m.geometry;
+     if(g&&g.attributes&&g.attributes.position)v+=g.attributes.position.count;
+     if(g&&g.index)f+=g.index.count/3;
+     else if(g&&g.attributes&&g.attributes.position)f+=g.attributes.position.count/3;
+     var mm=m.material;
+     if(Array.isArray(mm))mm.forEach(function(x){if(x)mat+=x.uuid+'|'+(x.color?x.color.getHex():'')+'|'+(x.map?String(x.map.uuid):'')+';'});
+     else if(mm)mat+=mm.uuid+'|'+(mm.color?mm.color.getHex():'')+'|'+(mm.map?String(mm.map.uuid):'')+';';
+    });
+    o.v=v;o.f=Math.round(f);o.mat=hashStr(mat);
+   }
+  }catch(e){}
+  try{
+   o.tool=(window.kkToolstrip&&kkToolstrip.current&&kkToolstrip.current())||'-';
+   o.mode=(window.edApi&&edApi.mode&&edApi.mode())||'-';
+   o.ed=window.__edOn?1:0;
+   var bx=document.getElementById('kk-box');
+   o.box=bx&&getComputedStyle(bx).display!=='none'?1:0;
+   var sh=document.getElementById('rs-sheet');
+   o.sheet=sh&&getComputedStyle(sh).display!=='none'?(sh.getAttribute('data-s')||'1'):'0';
+  }catch(e){}
+  return o;
+ }
+ function sigLine(o){
+  var p=[];
+  if(o.tri!==undefined)p.push('tri '+o.tri);
+  if(o.geo!==undefined)p.push('geo '+o.geo);
+  if(o.sel)p.push('sel '+o.sel);
+  if(o.xf)p.push('xf '+o.xf);
+  if(o.v!==undefined)p.push('v '+o.v+'/f '+o.f);
+  if(o.mat)p.push('mat '+o.mat);
+  if(o.scene!==undefined)p.push('scene '+o.scene);
+  p.push('أداة '+(o.tool||'-'));
+  p.push('وضع '+(o.mode||'-'));
+  p.push('تحرير '+(o.ed?'مفتوح':'مقفول'));
+  p.push('صندوق '+(o.box?'مفتوح':'مقفول'));
+  p.push('شيت '+(o.sheet||'-'));
+  return p.join(' · ');
+ }
+ // controls that are meant to be no-ops, or that only move the interface: never checked
+ var NOOP=/^(قفل|إغلاق|رجوع|إلغاء|تم|موافق|حفظ|فتح|مسح|مسح الكل|التالي|السابق|عرض|إخفاء|إظهار)$/;
+ function shouldChange(el){
+  try{
+   if(!el||el.nodeType!==1||!el.closest)return false;
+   if(el.closest('#kk-dg,#kk-dg-btn,#rs-modes,#rs-tabs,#rs-top,#ku-top,#rs-nav,#kk-box,#kk-load'))return false;
+   var c=el.closest('button,[role=button],[data-tool],canvas');
+   if(!c)return false;
+   if(c.closest('#kk-strip')){
+    var t=c.closest('[data-tool]');
+    return !!(t&&t.dataset.tool!=='free');       // the free-grab tile is a toggle, not an action
+   }
+   if(c.closest('[data-tool]'))return true;
+   if(c.closest('#mtp,#kk-chips,#ks-chips')){
+    var tx=(c.textContent||'').trim();
+    return !NOOP.test(tx);
+   }
+   return false;
+  }catch(e){return false}
+ }
+ var pendTap=null;
+ try{
+  document.addEventListener('pointerdown',function(ev){
+   try{
+    if(pendTap)return;
+    if(!shouldChange(ev.target))return;
+    pendTap={x:ev.clientX,y:ev.clientY,label:labelOf(ev.target),sig:sig()};
+   }catch(e){}
+  },true);
+  document.addEventListener('pointerup',function(ev){
+   try{
+    var p=pendTap;pendTap=null;
+    if(!p)return;
+    if(Math.abs(ev.clientX-p.x)>14||Math.abs(ev.clientY-p.y)>14)return;  // a drag on a control is not a tap
+    setTimeout(function(){
+     try{
+      var a=sigLine(p.sig),b=sigLine(sig());
+      if(a===b)push('مفيش تغيير','مفيش تغيير · '+p.label,'','','','','قبل: '+a+'\nبعد: '+b);
+     }catch(e){}
+    },420);
+   }catch(e){}
   },true);
  }catch(e){}
 
@@ -236,8 +395,8 @@
 
  function report(){
   var now=new Date(), L=[];
-  var real=[], con=[];
-  errs.forEach(function(e){(e.k==='كونسول'?con:real).push(e)});
+  var real=[], con=[], nch=[];
+  errs.forEach(function(e){(e.k==='كونسول'?con:(e.k==='مفيش تغيير'?nch:real)).push(e)});
   L.push('تقرير kube');
   L.push(ymd(now)+' · '+hhmmss(now.getTime())+' · '+(window.KKV||'')+' · ready-room-v2.html');
   var st=stamps();
@@ -266,6 +425,13 @@
    if(e.st){
     e.st.split('\n').slice(1,4).map(function(x){return x.trim()}).filter(Boolean).forEach(function(f){L.push('   '+f.slice(0,110))});
    }
+  });
+  L.push('');
+  L.push('— لمسات مفيش بعدها تغيير ('+nch.length+'):');
+  if(!nch.length)L.push('مفيش');
+  nch.forEach(function(e,i){
+   L.push((i+1)+') '+hhmmss(e.t)+(e.n>1?' ×'+e.n:'')+' · '+e.m);
+   (e.d||'').split('\n').forEach(function(x){if(x)L.push('   '+x.slice(0,150))});
   });
   if(con.length){
    L.push('');
