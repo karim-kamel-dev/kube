@@ -95,6 +95,12 @@ window.shapeLoad=function(i){const G=addShape(i.shp,i.x,i.z,i.r,i.s,i.c);if(!G)r
  refreshShadow(G)};
 function refreshShadow(G){G.children.filter(c=>c.userData.shadow).forEach(c=>G.remove(c));addShadow(G)}
 function snapY(G){const m=smesh(G);if(!G.rotation.x&&!G.rotation.z){m.geometry.computeBoundingBox();m.position.y=-m.geometry.boundingBox.min.y}}
+// set one axis to an exact size in metres: the current extent comes from the geometry, so the factor is
+// target/extent and the same axStep path does the work (it also keeps ax, the shadow and the fields in sync)
+function axSet(a,target){const G=sel;if(!G||!G.userData.shape)return false;const m=smesh(G);
+ m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox,ext=bb.max.getComponent(a)-bb.min.getComponent(a);
+ const t=+target;if(!isFinite(t)||t<0.05||t>20||ext<1e-6)return false;
+ axStep(a,t/ext);return true}
 function axStep(a,f){const G=sel;if(!G||!G.userData.shape)return;const m=smesh(G),p=m.geometry.attributes.position;
  m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox,ext=bb.max.getComponent(a)-bb.min.getComponent(a);
  if(ext*f<.05)return;const c=bb.getCenter(new THREE.Vector3());
@@ -138,9 +144,9 @@ function shapeReset(){const G=sel;if(!G||!G.userData.shape)return;const m=smesh(
 // panel
 const pd=document.createElement('div');pd.id='mdit';pd.style.cssText='display:none;position:fixed;bottom:190px;right:8px;left:auto;z-index:6;background:#161b24ee;border:1px solid #2a3550;border-radius:10px;padding:8px;flex-direction:column;gap:5px;color:#dde;font-size:13px;max-width:215px';
 pd.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><b>🧱 نمذجة: <span id="mdname"></span></b><button id="mdx" class="px">×</button></div>'
- +'<div style="display:flex;gap:3px;align-items:center">عرض X <button id="mxm">−</button><span id="mxv" style="min-width:34px;text-align:center">1</span><button id="mxp">+</button></div>'
- +'<div style="display:flex;gap:3px;align-items:center">طول Y <button id="mym">−</button><span id="myv" style="min-width:34px;text-align:center">1</span><button id="myp">+</button></div>'
- +'<div style="display:flex;gap:3px;align-items:center">عمق Z <button id="mzm">−</button><span id="mzv" style="min-width:34px;text-align:center">1</span><button id="mzp">+</button></div>'
+ +'<div style="display:flex;gap:3px;align-items:center">عرض X <button id="mxm">−</button><input id="mxv" type="number" inputmode="decimal" step="0.05" min="0.05" max="20" value="1" style="width:58px;text-align:center;padding:2px 4px;border-radius:6px;border:1px solid #2a3550;background:#0e131b;color:#dde;font:inherit"><button id="mxp">+</button></div>'
+ +'<div style="display:flex;gap:3px;align-items:center">طول Y <button id="mym">−</button><input id="myv" type="number" inputmode="decimal" step="0.05" min="0.05" max="20" value="1" style="width:58px;text-align:center;padding:2px 4px;border-radius:6px;border:1px solid #2a3550;background:#0e131b;color:#dde;font:inherit"><button id="myp">+</button></div>'
+ +'<div style="display:flex;gap:3px;align-items:center">عمق Z <button id="mzm">−</button><input id="mzv" type="number" inputmode="decimal" step="0.05" min="0.05" max="20" value="1" style="width:58px;text-align:center;padding:2px 4px;border-radius:6px;border:1px solid #2a3550;background:#0e131b;color:#dde;font:inherit"><button id="mzp">+</button></div>'
  +'<div style="display:flex;gap:3px;align-items:center">دوران X <button id="mrxm">−</button><button id="mrxp">+</button> Z <button id="mrzm">−</button><button id="mrzp">+</button></div>'
  +'<div style="display:flex;gap:3px;align-items:center"><button id="mxpck">👆 وجه</button><span id="mxfn" style="min-width:26px;text-align:center">—</span><button id="mxem">−</button><button id="mxep">+</button></div>'
  +'<div id="mdsegrow" style="display:none;gap:3px;align-items:center">أضلاع <input id="mdseg" type="number" inputmode="numeric" step="1" min="3" max="128" placeholder="تلقائي" style="width:58px;padding:2px 4px;border-radius:6px;border:1px solid #2a3550;background:#0e131b;color:#dde">'
@@ -148,7 +154,11 @@ pd.innerHTML='<div style="display:flex;align-items:center;justify-content:space-
  +'<button id="mxrs">استعادة الشكل الأصلي</button>';
 document.body.appendChild(pd);
 function mdUI(){const on=!!(sel&&sel.userData.shape);pd.style.display=on?'flex':'none';if(on){$('mdname').textContent=sel.userData.shape;mdUIv()}}
-function mdUIv(){if(!sel||!sel.userData.shape)return;const a=sel.userData.ax;$('mxv').textContent=a[0];$('myv').textContent=a[1];$('mzv').textContent=a[2];
+function mdUIv(){if(!sel||!sel.userData.shape)return;const a=sel.userData.ax;
+ // the three axis fields are metres you can type into, not labels: the +/- buttons scale by 15% a tap, so
+ // landing a real size (1.4 m for a TV body) was luck. The buttons stay as a coarse nudge around the typed value.
+ const axField=(id,v)=>{const e=document.getElementById(id);if(!e)return;if(e.tagName==='INPUT'){if(document.activeElement!==e)e.value=String(v)}else e.textContent=v};
+ axField('mxv',a[0]);axField('myv',a[1]);axField('mzv',a[2]);
  const rw=document.getElementById('mdsegrow');if(rw){const seg=SEGSH.has(sel.userData.shape);rw.style.display=seg?'flex':'none';
   if(seg){const inp=document.getElementById('mdseg');
    if(document.activeElement!==inp)inp.value=(sel.userData.__seg||'');
@@ -163,6 +173,10 @@ const _selM=select;select=function(o){_selM(o);mdUI()};
  if(sm)sm.onclick=()=>{const c=curSeg();if(c)window.mdSegApply(Math.max(3,c-1))};
  if(sp)sp.onclick=()=>{const c=curSeg();if(c)window.mdSegApply(Math.min(128,c+1))};
 }
+const axWire=(id,a)=>{const e=document.getElementById(id);if(!e)return;
+ e.onchange=()=>{if(e.value==='')return;if(!axSet(a,+e.value)){try{if(window.toast)toast('من 0.05 لـ 20 متر بس')}catch(_){}}mdUIv()};
+ e.addEventListener('focus',()=>{e.select&&e.select()})};
+axWire('mxv',0);axWire('myv',1);axWire('mzv',2);
 $('mxp').onclick=()=>axStep(0,1.15);$('mxm').onclick=()=>axStep(0,1/1.15);
 $('myp').onclick=()=>axStep(1,1.15);$('mym').onclick=()=>axStep(1,1/1.15);
 $('mzp').onclick=()=>axStep(2,1.15);$('mzm').onclick=()=>axStep(2,1/1.15);
