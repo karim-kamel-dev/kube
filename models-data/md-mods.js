@@ -843,12 +843,21 @@ function evaluate(o,ctx){
  return cache.ms;
 }
 function safeJson(x){try{return JSON.stringify(x)}catch(e){return ''}}
+// a modifier the engine does not know used to come back as the mesh it was given, with nothing on
+// screen: the stack showed a row, the model did not move, and the user had no way to tell whether the
+// modifier was working slowly or not at all. Said once per type, not once per evaluation.
+var unknownSaid={};
 function applyOne(type,pr,mesh,ctx){
  if(type==='mirror')return mirror(mesh,pr);
  if(type==='array')return array(mesh,pr);
  if(type==='solid'||type==='solidify')return solid(mesh,pr);
  if(type==='bevel')return bevel(mesh,pr,ctx);
  if(type==='subd'||type==='subdivision')return subd(mesh,pr,ctx);
+ if(!unknownSaid[type]){
+  unknownSaid[type]=1;
+  var m='المعدّل «'+type+'» مش مبني في المحرك — مفيش تغيير في الشبكة';
+  try{if(window.toast)window.toast(m);else if(window.alert)window.alert(m);else console.warn('[mods] '+m)}catch(e){}
+ }
  return mesh;
 }
 // apply means: everything up to and including modifier idx becomes the base. The mesh on screen does not
