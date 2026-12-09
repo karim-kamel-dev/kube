@@ -426,7 +426,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-rail .t[data-on="1"] .ic{background:transparent!important;color:#C9F58C!important;box-shadow:none!important}',
   /* generation 21: the name lives inside the armed row only, next to the icon. No text outside the rail. */
   '#kv-rail .t .nm{display:none!important}',
-  '#kv-rail.armed .t[data-on="1"]{justify-content:flex-start!important;padding:0 12px 0 0!important}',
+  '#kv-rail.armed .t[data-on="1"]{justify-content:flex-start!important;padding:0 4px 0 0!important;gap:4px!important}',
   '#kv-rail.armed .t[data-on="1"] .ic{transform:translateX(4px)!important;flex:0 0 48px}',
   '#kv-rail.armed .t[data-on="1"] .nm{display:block!important;position:static!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;padding:0!important;font:500 13px/19px '+FONT+'!important;color:#C9F58C!important;white-space:nowrap}',
   /* gen 48: the armed row wears the colour of the mode it is in. Green is the object mode's accent; in
@@ -584,7 +584,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var held=!!(v||(ctxGoneAt&&(now-ctxGoneAt)<120));
   if(held!==ctxHeld){ ctxHeld=held; applyRailWidth(); try{ if(rail) rail.classList.toggle('ctx',held) }catch(err){} }
  }
- function railWidth(){ if(dragging)return 180; try{ if(rail&&rail.classList.contains('ed'))return 48 }catch(err){} return (armed&&!ctxHeld)?104:48 }
+ function railWidth(){ if(dragging)return 180; try{ if(rail&&rail.classList.contains('ed'))return 48 }catch(err){} return (armed&&!ctxHeld)?98:48 }
  function applyRailWidth(){ if(rail) rail.style.setProperty('width', railWidth()+'px','important'); try{ anchorChip() }catch(e){} }
  /* the app writes top/bottom/height on #kv-rail as an inline !important style, which beats the stylesheet.
     Generation 21 anchors the rail at the bottom with seven rows (7*48 + 6*8 = 384), so the shell owns those

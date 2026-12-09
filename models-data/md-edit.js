@@ -1627,6 +1627,11 @@ function exit(){
  obj=mesh=core=null;meshes=[];
  try{if(window.__edGiz&&window.gizApi&&gizApi.set){gizApi.set(window.__edGiz)}window.__edGiz=null}catch(e){}
  const cv=document.getElementById('c');if(cv)cv.style.cursor='';
+ /* the page draws on demand: the overlay leaves the scene here, but the last edit frame - vertex dots,
+    the face tint, the 2px border - stays on the canvas until something asks for a frame. Ask on the way
+    out, and again on the next frame in case a rebuild lands after this one (measured on the published
+    page: 3090 purple samples still on screen after leaving edit, 0 once one frame was drawn). */
+ try{if(typeof draw==='function'){draw();requestAnimationFrame(function(){try{draw()}catch(e){}})}}catch(e){}
 }
 // ---- move tool: drag a selected vertex / edge / face ----
 let dragMv=null;
