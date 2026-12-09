@@ -570,7 +570,7 @@
     [].slice.call(mtp.querySelectorAll('button')).forEach(function(b){
      if(b.querySelector('canvas'))swBtns.push(b);
     });
-    var ssig=(window.__swPainted|0)+'|'+swBtns.length+'|'+swBtns.map(function(b){return (b.textContent||'').trim()}).join(',');
+    var ssig=swBtns.length+'|'+swBtns.map(function(b){return (b.textContent||'').trim()}).join(',');
     if(ssig!==sw.__sig){
      sw.innerHTML='';
      swBtns.forEach(function(src){
