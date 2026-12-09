@@ -2533,7 +2533,7 @@ window.Q=Q;window.applyQ=applyQ;
 (function(){
  if(window.__labRef)return; window.__labRef=1;
  var root=new THREE.Group(); root.name='refplane'; root.userData.hitfx=1; S.add(root);
- var mesh=null, st={w:2,h:1.5,x:0,y:0,z:0,rx:0,ry:0,rz:0,op:.5,lock:0,ratio:1,aspect:1,url:''};
+ var mesh=null, st={id:'',w:2,h:1.5,x:0,y:0,z:0,rx:0,ry:0,rz:0,op:.5,lock:0,ratio:1,aspect:1,url:''};
  function apply(){
   if(!mesh)return;
   mesh.scale.set(st.w,st.h,1);
@@ -2549,6 +2549,7 @@ window.Q=Q;window.applyQ=applyQ;
   var img=new Image();
   img.onload=function(){
     st.url=url; st.aspect=img.width/img.height;
+    if(!st.id) st.id='ref-'+Date.now().toString(36); put(st.id,url);
     if(!mesh){
       var m=new THREE.MeshBasicMaterial({map:null,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:st.op});
       mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m);
@@ -2631,8 +2632,18 @@ window.Q=Q;window.applyQ=applyQ;
   win.style.setProperty('bottom','12px','important');
   win.style.setProperty('top','auto','important');
  }
+ var DB=null;
+ function db(){return new Promise(function(res,rej){ if(DB)return res(DB); var r=indexedDB.open('kube-lab-refs',1); r.onupgradeneeded=function(){r.result.createObjectStore('img')}; r.onsuccess=function(){DB=r.result;res(DB)}; r.onerror=function(){rej(r.error)}; })}
+ function put(id,url){ try{ db().then(function(dd){ var t=dd.transaction('img','readwrite'); t.objectStore('img').put(url,id); }); }catch(e){} }
+ function get(id,cb){ try{ db().then(function(dd){ var t=dd.transaction('img','readonly'), q=t.objectStore('img').get(id); q.onsuccess=function(){cb(q.result||'')}; q.onerror=function(){cb('')}; }); }catch(e){ cb(''); } }
+ function record(){ if(!mesh||!st.url)return null; return {id:st.id,w:st.w,h:st.h,x:st.x,y:st.y,z:st.z,rx:st.rx,ry:st.ry,rz:st.rz,lock:st.lock,op:st.op}; }
+ function load(rec){ if(!rec||!rec.id)return false; get(rec.id,function(url){ if(!url)return; st.id=rec.id; setImg(url); setTimeout(function(){ Object.keys(rec).forEach(function(k){ if(k!=='id'&&k!=='aspect') st[k]=rec[k]; }); apply(); sync(); },80); }); return true; }
+ if(window.sceneData&&!window.__labRefSave){ window.__labRefSave=1;
+   var _sd=window.sceneData; window.sceneData=function(){ var dd=_sd.apply(this,arguments); try{ var r=record(); if(r) dd.ref=r; }catch(e){} return dd; };
+   var _lr=window.loadRoom; if(_lr){ window.loadRoom=function(dd){ var out=_lr.apply(this,arguments); try{ if(dd&&dd.ref) load(dd.ref); }catch(e){} return out; }; }
+ }
  window.__labRefOpen=function(){ if(!win.classList.contains('on')){place();build();} win.classList.toggle('on'); return win.classList.contains('on'); };
- window.__labRef={set:setImg,clear:clear,state:function(){return JSON.parse(JSON.stringify(st))},mesh:function(){return mesh},win:function(){return win.classList.contains('on')},setv:function(k,v){st[k]=v;if(k==='w'&&st.ratio)st.h=+(st.w/st.aspect).toFixed(3);apply();sync();}};
+ window.__labRef={set:setImg,clear:clear,record:record,load:load,state:function(){return JSON.parse(JSON.stringify(st))},mesh:function(){return mesh},win:function(){return win.classList.contains('on')},setv:function(k,v){st[k]=v;if(k==='w'&&st.ratio)st.h=+(st.w/st.aspect).toFixed(3);apply();sync();}};
 })();
 </script>
 </body></html>
