@@ -1192,6 +1192,10 @@ function bar_(){
 #ed-bar #sh-stack .sh-cl{height:26px;min-height:0;padding:0 8px;border-radius:8px;font:600 10px system-ui,sans-serif}`;
  document.head.appendChild(st);
  bar=document.createElement('div');bar.id='ed-bar';
+ /* Picking a control takes the bar away, so the model is back in view with edit mode still on.
+    Value steppers (.num) and the param cyclers/toggles keep the bar, because they get pressed more than once. */
+ const KEEPBAR=new Set(['ed-shape','ed-mvax','ed-softb','ed-undo','ed-redo','ed-bvcl','ed-bv']);
+ bar.addEventListener('click',e=>{const t=e.target;const b=t&&t.closest?t.closest('button'):null;if(!b||!bar.contains(b))return;if(b.closest('.num')||KEEPBAR.has(b.id))return;setTimeout(()=>{if(document.getElementById('ed-bar')===bar)leaveTool()},140)});
  const r1=document.createElement('div');r1.className='row';
  const IC={v:'<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".45"/><circle cx="8" cy="8" r="2.7" fill="currentColor"/></svg>',
   e:'<svg viewBox="0 0 16 16"><line x1="3.6" y1="12.4" x2="12.4" y2="3.6" stroke="currentColor" stroke-width="1.7"/><circle cx="3.6" cy="12.4" r="2" fill="currentColor"/><circle cx="12.4" cy="3.6" r="2" fill="currentColor"/></svg>',
@@ -1210,7 +1214,7 @@ function bar_(){
  auEl=au;r1.appendChild(au);
  document.body.appendChild(tip);
  const c=document.createElement('div');c.id='ed-cnt';r1.appendChild(c);
- const x=document.createElement('button');x.id='ed-x';x.textContent='✕ خروج';x.onclick=()=>exit();r1.appendChild(x);
+ const x=document.createElement('button');x.id='ed-x';x.textContent='✕ خروج';x.onclick=()=>leaveTool();r1.appendChild(x);
  const hu=document.createElement('button');hu.id='ed-undo';hu.textContent='↶';hu.title='تراجع';hu.onclick=()=>histUndo();
  const hr=document.createElement('button');hr.id='ed-redo';hr.textContent='↷';hr.title='إعادة';hr.onclick=()=>histRedo();
  hist.btnU=hu;hist.btnR=hr;r1.appendChild(hu);r1.appendChild(hr);
@@ -1612,6 +1616,23 @@ function enter(o,meshHint){
  edReserveSoon();edReserveTick(true);
  window.__edOn=true;try{const _sh=document.querySelector('#rs-sheet');if(_sh&&window.rsShell)window.rsShell.setState(+(_sh.dataset.s||0))}catch(e){}
  try{if(window.gizApi&&gizApi.set){window.__edGiz=gizApi.mode();if(window.__edGiz!=='none')gizApi.set('none')}}catch(e){}
+ return true;
+}
+/* The tool's own way out is not the way out of edit mode. Closing the control gives the model back
+   and leaves edit mode running: he is still on the mesh, can pick faces, and the tool is one tap away.
+   Leaving edit mode is its own act - the edit button in the strip - not a side effect of closing a tool. */
+function leaveTool(){
+ try{if(bar)bar.style.display='none'}catch(e){}
+ try{window.edInset=0;if(typeof size==='function')size()}catch(e){}
+ try{if(window.rsShell&&rsShell.setState)rsShell.setState(0)}catch(e){}
+ try{if(typeof draw==='function')draw()}catch(e){}
+ return true;
+}
+/* the control comes back without re-entering anything: same tool, same edit mode, same selection */
+function showTool(){
+ if(!on)return enter();
+ try{const b=bar_();b.style.display='flex';paintBar()}catch(e){}
+ try{if(window.rsShell&&rsShell.setState)rsShell.setState(0)}catch(e){}
  return true;
 }
 function exit(){
@@ -4168,7 +4189,9 @@ function histCommit(){
  hist.list.push(s);
  while(hist.list.length>hist.cap)hist.list.shift();
  hist.i=hist.list.length-1;
- histSave();histPaint();return true;
+ histSave();histPaint();
+ try{if(window.__edOpDone)window.__edOpDone()}catch(e){}
+ return true;
 }
 function histApply(s){
  if(!s)return false;
@@ -4364,7 +4387,7 @@ window.addEventListener('pointerup',e=>{
 const _sel=window.select;
 if(typeof _sel==='function')window.select=function(o){if(on&&o&&o!==obj)return;return _sel.apply(this,arguments)};
 // hidden trigger for the v2 shell
-{const b=document.createElement('button');b.id='edopen';b.style.display='none';const act=()=>{if(on)exit();else enter()};b.onclick=act;if(window.kkAct)window.kkAct['#edopen']=act;document.body.appendChild(b)}
+{const b=document.createElement('button');b.id='edopen';b.style.display='none';const act=()=>{showTool()};b.onclick=act;if(window.kkAct)window.kkAct['#edopen']=act;document.body.appendChild(b)}
 
 // ---- شطف (bevel): cut the selected edges. Work is per FACE (a merged coplanar face moves as one),
 //      and every corner becomes one point per adjacent face, so the chamfer closes instead of tearing.
@@ -7141,7 +7164,7 @@ function moveSelBy(dx,dy,dz,final){
  if(final){window.__edMoveBusy=0;try{hist.hold=false;histCommit()}catch(e){}}
  return idx.size;
 }
-window.edApi={pickAt,topo:topoAudit,enter,exit,moveSel:moveSelBy,decimate:decimateSel,
+window.edApi={pickAt,topo:topoAudit,enter,exit,showTool,leaveTool,moveSel:moveSelBy,decimate:decimateSel,
  // the pivot hook: set a point to scale (and rotate) about, or null to go back to the selection's
  // own centre. getPivot answers what is set now, as an array, or null.
  // arm a handle from outside: the tool name and the handle's own elements live in this closure, and the

@@ -145,7 +145,13 @@ const GI={
 let eb=null;
 function canEdit(){try{if(typeof sel==='undefined'||!sel||!sel.parent)return false;let ok=false;sel.traverse(m=>{if(ok)return;if(m.isMesh&&m.geometry&&m.geometry.attributes&&m.geometry.attributes.position&&m.geometry.attributes.position.count)ok=true});return ok}catch(e){return false}}
 function edPaint(){if(!eb)return;const on=!!window.__edOn;eb.classList.toggle('on',on);const ok=on||canEdit();eb.disabled=!ok;eb.style.opacity=ok?'1':'.38';eb.style.pointerEvents=ok?'auto':'none'}
-function edClick(){try{if(window.__edOn){if(window.edApi)edApi.exit()}else if(window.edApi)edApi.enter()}catch(e){}setTimeout(edPaint,60);edPaint()}
+function edClick(){try{if(window.__edOn){
+  // in edit mode this button brings the tool panel back when a control press has taken it away,
+  // and closes the tool (leaving edit mode) when the panel is already on screen
+  const be=document.getElementById('ed-bar');
+  if(be&&be.style.display==='none'&&window.edApi&&edApi.showTool)edApi.showTool();
+  else if(window.edApi)edApi.exit()}
+ else if(window.edApi)edApi.enter()}catch(e){}setTimeout(edPaint,60);edPaint()}
 let xb=null;
 function roomReady(){try{return !!(typeof room!=='undefined'&&room&&room.children&&room.children.length)}catch(e){return false}}
 function xoOn(){try{return !!(window.getOutside&&window.getOutside())}catch(e){return false}}

@@ -40,6 +40,10 @@
 /* kube shell v1: the regions the contract names, built from the design numbers.
    Owned regions here: kv-hud, kv-rail, kv-windows/kv-window-props. Nothing outside them. */
 (function(){
+ /* the kube shell owns the lab page. On any other page it used to run anyway and delete the
+    shell that page ships with (its panels went to data-kv-off), so ready-room-v2.html had no
+    interface at all. Gated here, the old shell on v2 is untouched. */
+ if(!/ready-room-lab\.html/.test(location.pathname))return;
  if(window.__kvShell)return; window.__kvShell=1;
  var d=document;
  /* the old panels the contract deletes */
