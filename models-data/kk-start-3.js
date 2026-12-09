@@ -2371,6 +2371,19 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
      it never flips against the Arabic word. */
   var label=(f>0?'الوش '+f:(n>0?'الرأس '+n:'الوش'));
   if(CTX.chip) CTX.chip.innerHTML=(f>0?'الوش <bdi>'+f+'</bdi>':(n>0?'الرأس <bdi>'+n+'</bdi>':'الوش'));
+  /* gen 61 places the counter 26 above the strip (654 on a 784-tall screen). That is a measured value, not a
+     constant: on 695 the strip starts at 591 and a fixed 654 would land on the dimension line, so the top is
+     re-derived from the strip every tick while it is up. The counter also steps aside while the row-name chip
+     is on screen, so the two never stack. */
+  if(CTX.shown&&CTX.el){
+   try{
+    var rt=CTX.el.getBoundingClientRect().top;
+    if(rt>0) CTX.chip.style.setProperty('top', Math.round(rt-26)+'px','important');
+    var nc=d.getElementById('kv-chip'), ncv=false;
+    if(nc){ var ns=getComputedStyle(nc); ncv=ns.display!=='none'&&parseFloat(ns.opacity||'0')>0.02 }
+    CTX.chip.style.setProperty('display', ncv?'none':'flex','important');
+   }catch(e){}
+  }
   /* a change of selection lifts the idle mute */
   if(CTX.lastKey!==label){ CTX.lastKey=label; CTX.mute=false }
   if(want){
