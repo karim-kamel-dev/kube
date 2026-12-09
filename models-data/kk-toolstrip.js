@@ -115,7 +115,11 @@
    // (m0 + ref*(dx/px)), so this keeps the pointerdown x and sends ev.clientX - startX on every move.
    // Sending only the slice of each move made the value reset to armed-plus-one-move each time.
    var sx=0;
-   inp.addEventListener('pointerdown',function(ev){pid=ev.pointerId;lx=ev.clientX;sx=ev.clientX;moved=false});
+   inp.addEventListener('pointerdown',function(ev){pid=ev.pointerId;lx=ev.clientX;sx=ev.clientX;moved=false;
+    // m32: a new gesture starts from the value the tool is showing now, not from the value it was
+    // armed with, so the second drag continues where the first one ended
+    try{if(window.edSlideBegin)window.edSlideBegin(t.settings.tool)}catch(_){}
+   });
    inp.addEventListener('pointermove',function(ev){
     if(pid==null||ev.pointerId!==pid)return;
     var dx=ev.clientX-sx;if(!dx)return;
