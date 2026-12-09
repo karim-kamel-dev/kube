@@ -79,7 +79,7 @@ body>.panel:not(#rs),body>.ku-card{opacity:0!important;pointer-events:none!impor
 .rs-pop>button{text-align:right;border-color:transparent!important}
 #rs-pop-more #kksvbar{position:static!important;display:flex!important;flex-wrap:wrap;gap:4px;max-width:none!important;width:auto!important;opacity:1!important;pointer-events:auto!important;background:transparent!important;border:0!important;padding:4px!important;transform:none!important;max-height:none!important}
 #rs-pop-more a{color:#8a8a92;font-size:12px;padding:8px;text-align:right}
-#rs-modes{position:fixed;left:0;right:0;top:auto;bottom:calc(58px + env(safe-area-inset-bottom));height:44px;display:flex;align-items:stretch;z-index:79;background:#050506d9;border-bottom:1px solid rgba(255,255,255,.08)}
+#rs-modes{position:fixed;left:0;right:0;top:calc(48px + env(safe-area-inset-top));height:44px;display:flex;align-items:stretch;z-index:79;background:#050506d9;border-bottom:1px solid rgba(255,255,255,.08)}
 #rs-modes button{flex:1;border:0!important;border-radius:0!important;min-height:44px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;color:#8a8a92!important;padding:0 4px}
 #rs-modes button svg{width:18px;height:18px}#rs-modes button span{white-space:nowrap}
 #rs-modes button.on{background:transparent!important;color:#fff!important;border:0!important;box-shadow:inset 0 -2px 0 #fff}
@@ -91,7 +91,7 @@ body>.panel:not(#rs),body>.ku-card{opacity:0!important;pointer-events:none!impor
 #rs-tabs{position:fixed;left:0;right:0;bottom:0;height:calc(58px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:flex;z-index:80;background:#050506;border-top:1px solid rgba(255,255,255,.1)}
 #rs-tabs button{flex:1;border:0!important;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;padding:0;min-height:58px;color:#8a8a92!important}
 #rs-tabs button.on{color:#fff!important;box-shadow:inset 0 2px 0 #fff}
-#rs-sheet{position:fixed;left:0;right:0;bottom:calc(146px + env(safe-area-inset-bottom));height:44px;z-index:70;background:#0b0b0d;border-top:1px solid rgba(255,255,255,.14);border-radius:16px 16px 0 0;display:flex;flex-direction:column;transition:height .22s ease;touch-action:none}
+#rs-sheet{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));height:44px;z-index:70;background:#0b0b0d;border-top:1px solid rgba(255,255,255,.14);border-radius:16px 16px 0 0;display:flex;flex-direction:column;transition:height .22s ease;touch-action:none}
 #rs-sheet.drag{transition:none}
 #rs-grab{flex:none;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;position:relative;cursor:grab}
 #rs-grab:before{content:"";position:absolute;top:7px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:rgba(255,255,255,.28)}
@@ -212,11 +212,11 @@ const body=$('div','rs-body',sheet);const grid=$('div','rs-grid',body);const ext
 const tabs=$('div','rs-tabs',R);const modesEl=$('div','rs-modes',R);const sug=$('div','rs-sug',R);
 let cur=null,state=0,curMode=null,toolIdx={},stM={};try{const m=JSON.parse(localStorage.getItem('rs_modes')||'{}');toolIdx=m.t||{};stM=m.s||{}}catch(e){}
 const saveM=()=>{try{localStorage.setItem('rs_modes',JSON.stringify({t:toolIdx,s:stM,m:curMode&&curMode.k}))}catch(e){}};
-const H=()=>{const mx=Math.round(innerHeight*.27),c=44+body.scrollHeight-(body.clientHeight>0&&state===0?0:0);return [44,Math.max(150,Math.min(mx,44+(body.firstElementChild?body.scrollHeight:60)+6)),innerHeight-146-56]};
+const H=()=>{const mx=Math.round(innerHeight*.27),c=44+body.scrollHeight-(body.clientHeight>0&&state===0?0:0);return [44,Math.max(150,Math.min(mx,44+(body.firstElementChild?body.scrollHeight:60)+6)),innerHeight-58-96-8]};
 let aoT=0;function autoOpen(){setTimeout(()=>{const t=cur;if(!t||t.all||t.room||t.edit||!t.items||t.items.length!==1||state<1||Date.now()-aoT<900||live.querySelector('.rs-cur'))return;aoT=Date.now();const b=grid.querySelector('button');if(b){b.click();setTimeout(()=>{if(state===1)setState(1)},250)}},120)}
 function setState(s,anim){state=Math.max(0,Math.min(2,s));let hh=H()[state];// in edit mode the bar sits on top of the sheet, so the sheet gives it the room the bar actually
  // needs: the old fixed 278 left the bevel row (now two lines) clipped off the top of the screen
- if(window.__edOn&&state>0){const be=document.getElementById('ed-bar');const bh=be?Math.max(211,be.scrollHeight||0):211;hh=Math.min(hh,innerHeight-bh-72)}try{document.documentElement.style.setProperty('--rsH',(146+hh+8)+'px')}catch(_){}sheet.dataset.s=state;if(state>0)autoOpen();sheet.classList.remove('drag');sheet.style.height=hh+'px';chev.innerHTML=state>0?IC.down:IC.up}
+ if(window.__edOn&&state>0){const be=document.getElementById('ed-bar');const bh=be?Math.max(211,be.scrollHeight||0):211;hh=Math.min(hh,innerHeight-bh-72)}try{document.documentElement.style.setProperty('--rsH',(58+hh+8)+'px')}catch(_){}sheet.dataset.s=state;if(state>0)autoOpen();sheet.classList.remove('drag');sheet.style.height=hh+'px';chev.innerHTML=state>0?IC.down:IC.up}
 function closeCards(){[...live.children].forEach(e=>{const open=e.classList.contains('rs-cur')||e.classList.contains('show')||e.style.display!=='none';if(!open)return;const x=e.querySelector('.ku-h button');if(x)try{x.click()}catch(_){}e.classList.remove('show');e.style.display='none';e.classList.remove('rs-cur');if(typeof seen!=='undefined')seen.delete(e)})}
 function hideCards(){[...live.children].forEach(e=>e.classList.remove('rs-cur'))}
 let want=0;
