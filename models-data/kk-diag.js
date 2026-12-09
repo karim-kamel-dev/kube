@@ -109,6 +109,41 @@
   }catch(x){}
  }
 
+ /* ---------- what to say about an error the browser refused to describe ----------
+   A cross-origin throw without CORS arrives as "Script error." with no file, no line and no stack.
+   The message stays empty, but the world around the event is readable: which cross-origin scripts
+   the page actually loaded, whether there is a frame on the page, and what started downloading in
+   the seconds just before it. That is enough to name a culprit instead of guessing. */
+ function maskedReport(ev){
+  var out=[];
+  try{
+   out.push('الحدث: msg='+JSON.stringify(String(ev.message||''))+' · file='+JSON.stringify(String(ev.filename||''))+' · سطر='+(ev.lineno|0)+' · عمود='+(ev.colno|0)+' · error='+(ev.error?'موجود':'مفيش'));
+  }catch(e){}
+  try{
+   var cs=[];
+   performance.getEntriesByType('resource').forEach(function(r){
+    if(r.initiatorType!=='script'&&r.initiatorType!=='link')return;
+    if(r.name.indexOf(location.origin)===0)return;
+    cs.push(r.initiatorType+':'+r.name.slice(0,120));
+   });
+   out.push('سكربتات من أصل تاني ('+cs.length+'): '+(cs.length?cs.join(' , '):'مفيش'));
+  }catch(e){}
+  try{
+   var fr=[];
+   document.querySelectorAll('iframe,frame').forEach(function(f){fr.push((f.src||'(بدون src)').slice(0,120))});
+   out.push('فريمات ('+fr.length+'): '+(fr.length?fr.join(' , '):'مفيش'));
+  }catch(e){}
+  try{
+   var now=performance.now(),recent=[];
+   performance.getEntriesByType('resource').forEach(function(r){
+    if(now-r.startTime>4000)return;
+    recent.push(r.initiatorType+':'+r.name.slice(0,90)+' @'+(Math.round(r.startTime))+'ms');
+   });
+   out.push('اتحمّل قبلها بـ4 ث ('+recent.length+'): '+(recent.length?recent.slice(-6).join(' , '):'مفيش'));
+  }catch(e){}
+  return out.join('\n');
+ }
+
  /* ---------- hooks, installed before the app's own scripts run ---------- */
  try{
   window.addEventListener('error',function(ev){
@@ -116,7 +151,12 @@
     var t=ev.target;
     if(t&&t!==window&&t.nodeType===1&&(t.src||t.href)){push('مورد','مش وصل: '+(t.src||t.href),'','','','');return}
     var er=ev.error||null;
-    push('خطأ',(er&&er.message)||ev.message||'خطأ',ev.filename||(er&&er.fileName)||'',ev.lineno||0,ev.colno||0,(er&&er.stack)||'');
+    var msg=(er&&er.message)||ev.message||'خطأ';
+    var file=ev.filename||(er&&er.fileName)||'';
+    var line=ev.lineno||0;
+    // the browser masks a cross-origin throw: keep the raw event and the surroundings instead
+    var masked=(/^Script error\.?$/i.test(String(msg))||(!er&&!file&&!line));
+    push('خطأ',msg,file,line,ev.colno||0,(er&&er.stack)||'',masked?maskedReport(ev):'');
    }catch(x){}
   },true);
  }catch(e){}
@@ -494,6 +534,7 @@
    if(e.st){
     e.st.split('\n').slice(1,4).map(function(x){return x.trim()}).filter(Boolean).forEach(function(f){L.push('   '+f.slice(0,110))});
    }
+   if(e.d)(e.d||'').split('\n').forEach(function(x){if(x)L.push('   '+x.slice(0,180))});
   });
   L.push('');
   L.push('— لمسات مفيش بعدها تغيير ('+nch.length+'):');
