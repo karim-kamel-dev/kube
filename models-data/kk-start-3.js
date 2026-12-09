@@ -1179,7 +1179,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  function pnlEl(){
   if(pnl&&pnl.parentNode)return pnl;
   pnl=d.createElement('div'); pnl.id='kv-editpanel';
-  pnl.style.cssText='position:fixed!important;left:6px!important;bottom:8px!important;width:240px!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;overflow:hidden!important;pointer-events:auto!important;direction:rtl;z-index:214!important';
+  pnl.style.cssText='position:fixed!important;left:62px!important;bottom:8px!important;width:240px!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;overflow:hidden!important;pointer-events:auto!important;direction:rtl;z-index:214!important';
   var hd=d.createElement('div'); hd.id='kv-pnl-hd';
   hd.style.cssText='height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 8px;box-sizing:border-box';
   var title=d.createElement('span'); title.id='kv-pnl-title'; title.textContent='التعديل';
@@ -1244,17 +1244,38 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   }
  }
  function pnlOpen(){ return !!(pnl&&pnl.style.display==='flex') }
+ var pnlRestore=null;
+ function pnlRestoreEl(){
+  if(pnlRestore&&pnlRestore.parentNode)return pnlRestore;
+  pnlRestore=d.createElement('button'); pnlRestore.id='kv-pnl-restore';
+  pnlRestore.style.cssText='position:fixed!important;left:66px!important;top:318px!important;width:44px!important;height:44px!important;box-sizing:border-box!important;display:none;align-items:center;justify-content:center;border:0!important;border-radius:12px!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;color:#C9A0F0;padding:0;pointer-events:auto!important;z-index:215!important';
+  pnlRestore.onclick=function(){ pnlHidden=false; paintPanel() };
+  (d.getElementById('kv-windows')||d.body).appendChild(pnlRestore);
+  return pnlRestore;
+ }
  function pnlClose(){ pnlHidden=false; if(pnl) pnl.style.display='none'; paintLcol() }
  function paintPanel(){
   var e=edOn(), armed=lcolArmed;
   /* the panel takes the column's place at left 6: while it is open the column is display:none, not covered */
   var colHide=function(){ try{ if(lcol) lcol.style.display='none' }catch(err){} };
   var colShow=function(){ try{ if(lcol&&edOn()) lcol.style.display='flex' }catch(err){} };
-  if(!e){ if(pnl){ pnl.style.display='none' } return }
+  if(!e){ if(pnl){ pnl.style.display='none' } if(pnlRestore) pnlRestore.style.display='none'; return }
   var el=pnlEl();
-  if(!armed){ pnlHidden=false; el.style.display='none'; colShow(); return }
-  if(pnlHidden){ el.style.display='none'; colShow(); return }
-  el.style.display='flex'; colHide();
+  if(!armed){ pnlHidden=false; el.style.display='none'; if(pnlRestore) pnlRestore.style.display='none'; return }
+  if(pnlHidden){
+   /* the restore button lands exactly on the hide button's rect: measure it while the panel is still shown */
+   var hb=null; try{ hb=el.querySelector('#kv-pnl-hide').getBoundingClientRect() }catch(err){}
+   el.style.display='none';
+   var rb=pnlRestoreEl(); rb.style.display='flex';
+   if(hb&&hb.width){
+    rb.style.setProperty('left',Math.round(hb.x)+'px','important');
+    rb.style.setProperty('top',Math.round(hb.y)+'px','important'); }
+   var svg=''; LCOL.forEach(function(c){ if(c[0]===armed) svg=c[2] });
+   rb.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+svg+'</svg><span style="position:absolute;right:4px;top:4px;width:12px;height:12px;border-radius:6px;background:#C9A0F0"></span>';
+   rb.style.position='fixed';
+   return }
+  if(pnlRestore) pnlRestore.style.display='none';
+  el.style.display='flex';
   el.style.setProperty('height',(armed?460:430)+'px','important');
   var mode=''; try{ mode=window.edApi&&edApi.mode?edApi.mode():'' }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-modes button'),function(b){
