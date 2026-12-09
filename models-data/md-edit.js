@@ -6412,6 +6412,54 @@ function joinObjects(tol,list,target){
  window.__joinAudit={parts:g.length,tol:th,verts:V.length,tris:T2.length,dupTri:dupTri,wallTri:wallTri,ringsIn:rings.length,ringsOut:rings2.length,removed:removed.length,obj:A};
  return {parts:g.length,tol:th,verts:V.length,tris:T2.length,dupTri:dupTri,wallTri:wallTri,rings:rings2.length,removed:removed.length,obj:A};
 }
+// ---- a join that loses faces is refused ----
+// Measured: joining a plane that has a hole in it into another object reported 33 vertices and 32
+// triangles, both correct, and turned the plane's twelve quads into a single 16-sided face with 25
+// orphan vertices. The numbers a join reports are about vertices and triangles, so nothing in the old
+// path could notice the faces going. The parts' faces are counted before, the result's after, and a
+// drop puts the old geometry and the removed objects back, with a sentence.
+{const _join0=joinObjects;
+ const _facesOf=o=>{
+  try{
+   const ms=[];
+   o.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&x.geometry&&x.geometry.attributes&&x.geometry.attributes.position&&x.geometry.attributes.position.count)ms.push(x)});
+   if(!ms.length)return 0;
+   const c=buildCore(ms);
+   return c&&c.F?c.F.length:0;
+  }catch(e){return 0}
+ };
+ joinObjects=function(tol,list,target){
+  let parts=(Array.isArray(list)?list.slice():[]);
+  if(!parts.length){try{parts=(typeof opsGroup==='function'?opsGroup():[]).slice()}catch(e){}}
+  parts=parts.filter(o=>o&&o.isObject3D&&o.visible&&!o.userData.light);
+  if(parts.length<2)return _join0.apply(this,arguments);
+  let want=0;
+  parts.forEach(o=>{want+=_facesOf(o)});
+  let A=(target&&parts.indexOf(target)>=0)?target:null;
+  if(!A){try{if(typeof sel!=='undefined'&&sel&&parts.indexOf(sel)>=0)A=sel}catch(e){}}
+  if(!A)A=parts[0];
+  let mesh=null;
+  try{A.traverse(x=>{if(!mesh&&x.isMesh&&!x.userData.shadow&&x.geometry&&x.geometry.attributes.position)mesh=x})}catch(e){}
+  if(!mesh||!want)return _join0.apply(this,arguments);
+  const snap=mesh.geometry.clone();
+  const kept=parts.filter(o=>o!==A).map(o=>({o,p:o.parent,ix:o.parent?o.parent.children.indexOf(o):-1,ii:items.indexOf(o)}));
+  const r=_join0.apply(this,arguments);
+  if(!r)return r;
+  const got=_facesOf(A);
+  if(got<want){
+   try{mesh.geometry.dispose()}catch(e){}
+   mesh.geometry=snap;
+   kept.forEach(k=>{
+    if(!k.o.parent&&k.p){try{k.p.add(k.o)}catch(e){}}
+    if(items.indexOf(k.o)<0&&k.ii>=0){try{items.splice(Math.min(k.ii,items.length),0,k.o)}catch(e){}}
+   });
+   try{if(typeof select==='function')select(A)}catch(e){}
+   try{if(window.toast)toast('الضم ده بياكل وشوش ('+want+' وش قبل، '+got+' بعده)، اترجع زي ما كان')}catch(e){}
+   return null;
+  }
+  return r;
+ };
+}
 window.edApi={enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:()=>lastSurf,mark:surfMark,knife:knifeCut,knifepath:knifePath,kpts:()=>kpPts.map(p=>p.map(v=>+v.toFixed(4))),karm:(v)=>{if(v===true){kpArm=true;kpPts=[];kpPaint()}else if(v===false)kpOff();return {arm:kpArm,n:kpPts.length}},spin:spinSel,cur:()=>obj,mode:()=>mode,setMode,tapAt,extrude:extrudeSel,extrudeslide:extrudeSlide,extrudenorm:extrudeNormalSel,extrudeindiv:extrudeIndivSel,inset:insetSel,subdivide:subdivideSel,bridge:bridgeSel,symmetrize:symmetrizeSel,inseteach:insetEach,insetregion:insetRegion,merge:mergeByDistance,shade:shadeSel,weld:weldTJunctions,crease:creaseSel,del:deleteSel,dissolve:dissolveFaces,fill:fillSel,insetslide:insetSlide,bevel:bevelSel,loopcut:loopCutSel,loopslide:loopSlide,lock:(a)=>{lockAxis=a||null;paintBar();return lockAxis},lockAxis:()=>lockAxis,screen:()=>core?core.V.map(v=>{const s=scr(v.p);return [Math.round(s.x),Math.round(s.y)]}):[],pts:()=>selVerts().map(i=>({i,p:core.V[i].p.toArray().map(v=>+v.toFixed(3))})),moves:()=>window.__edMoves||0,tj:()=>{if(!core)return 0;let n=0;const ab=new THREE.Vector3(),ap=new THREE.Vector3();core.E.forEach(e=>{const A=core.V[e.a].p,B=core.V[e.b].p;ab.subVectors(B,A);const L2=ab.lengthSq();if(L2<1e-12)return;core.V.forEach((v,i)=>{if(i===e.a||i===e.b)return;const t=ap.subVectors(v.p,A).dot(ab)/L2;if(t<=.02||t>=.98)return;const q=A.clone().addScaledVector(ab,t);if(q.distanceTo(v.p)<1.5e-3)n++})});return n},dragpx:()=>({loop:(lcSnap&&lcSnap.px)||0,inset:(inSnap&&inSnap.px)||0}),faces:()=>core?core.F.map((f,i)=>({i,n:f.n.toArray().map(v=>+v.toFixed(2))})):[],fcent:()=>core?core.F.map(F=>{const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));return k?[+(c.x/k).toFixed(3),+(c.y/k).toFixed(3),+(c.z/k).toFixed(3)]:null}):[],selVset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.V[i]);if(L.length&&mode!=='v')setMode('v');selV.clear();L.forEach(i=>selV.add(i));paintSel();hud();return selV.size},selFset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.F[i]);if(L.length&&mode!=='f')setMode('f');selF.clear();L.forEach(i=>selF.add(i));paintSel();hud();return selF.size},selEset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.E[i]);if(L.length&&mode!=='e')setMode('e');selE.clear();L.forEach(i=>selE.add(i));paintSel();hud();return selE.size},faceLoop:(fi)=>{if(!core)return null;const l=core.loopOf(fi);return l?l.slice():null},join:joinObjects,joinAudit:()=>window.__joinAudit||null,faceUnion:(fi)=>{if(!core||!core.F[fi])return null;return core.unionLoops(core.F[fi].t)},mergeAudit:()=>{window.__mergeAudit=[];return true},merged:()=>window.__mergeAudit||[],cageSrc:()=>{if(!core)return null;const out=[];core.meshes.forEach(m=>{const rr=(m.userData&&m.userData.edCage&&m.userData.edCage.rings)||[];rr.forEach((x,i)=>{if(x&&x.src)out.push({ring:i,n:x.v.length,src:x.src.length})})});return out},faceLoops:()=>core?core.F.map((f,i)=>core.loopOf(i)||[]):[],edges:()=>core?core.E.map(e=>({a:e.a,b:e.b,t:(e.t||[]).length,pa:core.V[e.a].p.toArray().map(v=>+v.toFixed(4)),pb:core.V[e.b].p.toArray().map(v=>+v.toFixed(4))})):[],state:()=>({on,mode,obj:obj&&obj.userData&&obj.userData.name,v:selV.size,e:selE.size,f:selF.size,V:core?core.V.length:0,E:core?core.E.length:0,F:core?core.F.length:0,T:core?core.T.length:0}),
  // the osh layer's own numbers, for the tests: edge face counts, twin symmetry, ring closure, and the
  // ring's area against the area of the triangles the face was built from
