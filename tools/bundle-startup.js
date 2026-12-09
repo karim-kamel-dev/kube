@@ -80,7 +80,9 @@ const bundles = PARTS.map((names, idx) => {
 // Nobody types this number: a build that changes any module changes it, and a page that carries an old
 // one is reported stale instead of served against a warm cache for ever.
 const crypto = require("crypto");
-const PAGES = [path.join(ROOT, "ready-room-lab.html"), path.join(ROOT, "ready-room-v2.html")];
+// ready-room-v2.html is off limits: the owner said it is not to be touched without his word, and
+// restamping its ?v= on every build is a touch. The lab page is the only page this tool writes.
+const PAGES = [path.join(ROOT, "ready-room-lab.html")];
 const norm = (t) => t
   .replace(/window\.KKV\s*=\s*'[^']*'/g, "window.KKV='V'")
   .replace(/(models-data\/[A-Za-z0-9_.-]+)\?v=[^"'&]*/g, "$1?v=V");
