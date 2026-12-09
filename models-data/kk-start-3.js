@@ -657,6 +657,80 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   crawlAnimate(0,180);
   setTimeout(function(){ try{ window.kvView&&kvView.crawlEnd&&kvView.crawlEnd() }catch(e){} },200);
  }
+ /* ---- the four rail windows: library, add, layers, export. One window at a time, 240 wide, a 44 header
+    and 48 rows, opened above the row that asked for it (generation 21). */
+ var WINS={}, WIN_OPEN=null;
+ function winBox(k,title){
+  if(WINS[k])return WINS[k];
+  var el=d.createElement('section'); el.className='kv-win'; el.dataset.k=k;
+  el.style.cssText='position:fixed;left:12px;bottom:392px;width:240px;display:none;flex-direction:column;background:rgba(11,14,18,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid #1d2735;border-radius:16px;overflow:hidden;pointer-events:auto;direction:rtl';
+  var tb=d.createElement('div'); tb.style.cssText='height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 0 0 12px;border-bottom:1px solid #1a2432;font:600 14px/20px '+FONT+';color:#dbe6f2';
+  var t=d.createElement('span'); t.textContent=title; tb.appendChild(t);
+  var x=d.createElement('button'); x.textContent='✕'; x.style.cssText='margin-inline-start:auto;width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px';
+  x.onclick=function(){ closeWin() }; tb.appendChild(x);
+  var bd=d.createElement('div'); bd.style.cssText='display:flex;flex-direction:column;overflow-y:auto;max-height:calc(100vh - 120px)';
+  el.appendChild(tb); el.appendChild(bd);
+  var host=d.getElementById('kv-windows')||d.body; host.appendChild(el);
+  WINS[k]={el:el,body:bd}; return WINS[k];
+ }
+ function winRow(label,fn){
+  var b=d.createElement('button'); b.textContent=label;
+  b.style.cssText='height:48px;min-height:48px;flex:0 0 auto;width:100%;border:0;border-bottom:1px solid rgba(255,255,255,.05);background:transparent;color:#dbe6f2;font:500 13px/19px '+FONT+';text-align:right;padding:0 12px';
+  b.addEventListener('click',function(){ fn() });
+  return b;
+ }
+ function fillWin(k){
+  var w=winBox(k,''), bd=w.body; bd.innerHTML='';
+  if(k==='library'){
+   [['شخصيات',function(){ kvApi.showMessage('الشخصيات هتيجي في المكتبة'); closeWin() }],
+    ['UV',function(){ kvApi.showMessage('UV هتيجي في المكتبة'); closeWin() }],
+    ['قياس',function(){ kvApi.showMessage('القياس بقى أرقام حيّة في سطر الأبعاد'); closeWin() }],
+    ['عرض',function(){ kvApi.showMessage('العرض دخل نافذة الرندر'); closeWin() }]
+   ].forEach(function(r){ bd.appendChild(winRow(r[0],r[1])) });
+  }
+  if(k==='add'){
+   ['مكعب','كورة','أسطوانة','مستوى'].forEach(function(n){
+    bd.appendChild(winRow(n,function(){
+     try{ if(window.addShape) window.addShape(n) }catch(e){}
+     closeWin();
+    }));
+   });
+  }
+  if(k==='layers'){
+   var list=[]; try{ list=furn.children.filter(function(o){return o.visible}) }catch(e){}
+   if(!list.length) bd.appendChild(winRow('مفيش عناصر',function(){}));
+   list.slice(0,14).forEach(function(o){
+    var nm=(o.userData&&o.userData.name)||o.name||'عنصر';
+    bd.appendChild(winRow(nm,function(){ try{ window.select&&window.select(o) }catch(e){} closeWin() }));
+   });
+  }
+  if(k==='export'){
+   bd.appendChild(winRow('حفظ المشهد (JSON)',function(){
+    try{
+     var data=window.sceneData?window.sceneData():null;
+     var a=d.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+     a.download='scene.json'; a.click();
+    }catch(e){}
+    closeWin();
+   }));
+  }
+ }
+ function closeWin(){
+  if(!WIN_OPEN)return;
+  var w=WINS[WIN_OPEN]; if(w)w.el.style.display='none';
+  WIN_OPEN=null; crawlClose();
+ }
+ window.kvOpenWin=function(k){
+  if(['library','add','layers','export'].indexOf(k)<0)return false;
+  var w=winBox(k,{library:'المكتبة',add:'إضافة',layers:'طبقات',export:'تصدير'}[k]);
+  if(WIN_OPEN&&WIN_OPEN!==k){ var o=WINS[WIN_OPEN]; if(o)o.el.style.display='none' }
+  fillWin(k);
+  var rowEl=rows[k]?rows[k].getBoundingClientRect():null;
+  w.el.style.bottom=rowEl?Math.max(8,Math.round(784-rowEl.top+8))+'px':'392px';
+  w.el.style.display='flex'; WIN_OPEN=k;
+  crawlOpen();
+  return true;
+ };
  function openProps(on){
   if(!pw)return;
   if(on) pw.dataset.on='1'; else delete pw.dataset.on;
