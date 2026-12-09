@@ -390,7 +390,7 @@
   });
   var moreBtn=mk('button','',meshRow,'ks-more');moreBtn.type='button';moreBtn.title='باقي الإعدادات';moreBtn.textContent='⋯';
   moreBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();meshMore=true;paint()});
-  var meshMore=false,matMore=false,lightMore=false,lmir=null,qmir=null,qualOpen=false,qualMore=false,pmir=null,perfOpen=false,perfMore=false,qualWas=false,perfWas=false;
+  var meshMore=false,matMore=false,lightMore=false,lmir=null,mmir=null,qmir=null,qualOpen=false,qualMore=false,pmir=null,perfOpen=false,perfMore=false,qualWas=false,perfWas=false;
   var listMore=mk('button','ks-listmore',step);listMore.type='button';listMore.textContent='⋯';listMore.title='باقي الإعدادات';
   listMore.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
@@ -468,29 +468,68 @@
    if(!matOpen)matMore=false;
    if(!(openEl&&openEl.id==='lp'))lightMore=false;
    var lightOpen=!!(openEl&&openEl.id==='lp');
-   var want=[];
-   try{
-    if(matOpen&&mtp){
-     var catBox=null,swBox=null;
-     [...mtp.children].forEach(function(c){
-      if(c.tagName!=='DIV')return;
-      if(c.querySelector('canvas'))swBox=c;
-      else if(c.querySelectorAll('button').length>2)catBox=c;
+   /* الخامات: mirrors, like lighting. The panel stays exactly where the app put it and is never
+      rearranged - on the current base, moving its children into the strip leaves the sheet empty and
+      strips the rest of its content. The step row carries its categories, the strip carries its
+      swatches, and every one of them presses the panel's own button. The swatch chips are drawn by
+      me from the panel's own canvases (a copy, not a move). */
+   if(!mmir){
+    mmir=mk('div','ks-lmir',cats);
+    mmir.style.cssText='display:none;flex:1 1 auto;align-items:center;gap:6px;min-width:0';
+   }
+   if(matOpen&&mtp){
+    var catBtns=[];
+    [].slice.call(mtp.children).forEach(function(c){
+     if(c.tagName!=='DIV')return;
+     if(c.querySelector('canvas'))return;
+     var bs=[].slice.call(c.querySelectorAll('button'));
+     if(bs.length>2)catBtns=bs;
+    });
+    var sig=catBtns.map(function(b){return (b.textContent||'').trim()+(b.className||'')}).join('|');
+    if(sig!==mmir.__sig){
+     mmir.innerHTML='';
+     catBtns.forEach(function(src){
+      var m=mk('button','ks-lbtn',mmir);m.type='button';
+      m.textContent=(src.textContent||'').trim();
+      m.classList.toggle('on',/(^|\s)(on|active|sel)(\s|$)/.test(src.className||''));
+      m.addEventListener('click',function(ev){
+       ev.preventDefault();ev.stopPropagation();
+       try{src.click()}catch(e){}
+       setTimeout(paint,90);
+      });
      });
-     if(catBox)want.push({node:catBox,to:cats});
-     if(swBox)want.push({node:swBox,to:sw});
+     mmir.__sig=sig;
     }
-    want.forEach(function(w){
-     if(!w.node.__home)w.node.__home=w.node.parentElement;
-     if(w.node.parentElement!==w.to)w.to.appendChild(w.node);
+    var swBtns=[];
+    [].slice.call(mtp.querySelectorAll('button')).forEach(function(b){
+     if(b.querySelector('canvas'))swBtns.push(b);
     });
-    [cats,sw].forEach(function(box){
-     [...box.children].forEach(function(ch){
-      if(want.some(function(w){return w.node===ch}))return;
-      if(ch.__home)ch.__home.appendChild(ch);
+    var ssig=swBtns.length+'|'+swBtns.map(function(b){return (b.textContent||'').trim()}).join(',');
+    if(ssig!==sw.__sig){
+     sw.innerHTML='';
+     swBtns.forEach(function(src){
+      var b=mk('button','',sw);b.type='button';
+      var srcCv=src.querySelector('canvas');
+      var cv=document.createElement('canvas');cv.width=48;cv.height=48;
+      cv.style.cssText='width:24px;height:24px;border-radius:7px;display:block';
+      try{var cx2=cv.getContext('2d');if(cx2&&srcCv)cx2.drawImage(srcCv,0,0,48,48)}catch(e){}
+      b.appendChild(cv);
+      var nm=(src.textContent||'').trim();
+      if(nm)b.title=nm;
+      b.classList.toggle('on',/(^|\s)(on|active|sel)(\s|$)/.test(src.className||''));
+      b.addEventListener('click',function(ev){
+       ev.preventDefault();ev.stopPropagation();
+       try{src.click()}catch(e){}
+       setTimeout(paint,90);
+      });
      });
-    });
-   }catch(e){}
+     sw.__sig=ssig;
+    }
+   }else{
+    if(mmir.__sig){mmir.__sig='';mmir.innerHTML=''}
+    if(sw.__sig){sw.__sig='';sw.innerHTML=''}
+   }
+   mmir.style.display=(matOpen&&mtp)?'flex':'none';
    /* الإضاءة keeps its own panel intact and gets mirrors in the step row instead: moving #lp's
       children around shifts the indexes the app's own lighting code walks, which crashed the page.
       Each mirror is a thin button that presses the panel's real one, so the app stays the owner. */
