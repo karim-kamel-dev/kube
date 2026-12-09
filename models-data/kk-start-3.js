@@ -659,8 +659,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   /* the chip is for the collapsed row (48, icon only): an armed row carries its name inside */
   if(b.dataset.on==='1'){ e.style.display='none'; return }
   chipRow=b; chipName=name;
-  var mname=''; try{ mname=({v:'رأس',e:'ضلع',f:'وش'})[edApi.mode()]||'' }catch(err){}
-  e.textContent=mname||name; e.style.display='flex';
+  e.textContent=name; e.style.display='flex';
   var w=e.getBoundingClientRect().width||120;
   var rr=rail?rail.getBoundingClientRect():null, br=b.getBoundingClientRect();
   /* chip.right === rail.left - 8, centred on the row */
