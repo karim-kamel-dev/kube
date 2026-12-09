@@ -2115,13 +2115,28 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   CTX.el=el; CTX.chip=chip; CTX.row=row;
   return el;
  }
+ /* gen 44: while the strip is up the left column steps back - opacity 0 and no pointer events, 120ms
+    each way - so the two rectangles never overlap on screen */
+ function ctxColumn(on){
+  try{
+   var lc=d.getElementById('kv-lcol'); if(!lc)return;
+   lc.style.setProperty('transition','opacity 120ms linear','important');
+   lc.style.setProperty('opacity', on?'0':'1','important');
+   lc.style.setProperty('pointer-events', on?'none':'auto','important');
+  }catch(e){}
+ }
  function ctxIdle(){
   clearTimeout(CTX.idle);
-  CTX.idle=setTimeout(function(){ ctxHide() },4000);
+  CTX.idle=setTimeout(function(){
+   /* four seconds without a touch: the strip goes and stays down until the selection changes or the
+      canvas is touched again, so it does not pop straight back on the next tick */
+   CTX.mute=true; ctxHide();
+  },4000);
  }
  function ctxHide(){
   if(!CTX.el)return;
   CTX.shown=false;
+  ctxColumn(false);
   CTX.el.style.setProperty('opacity','0','important');
   CTX.el.style.setProperty('transform','translateY(8px)','important');
   CTX.el.style.setProperty('display','none','important');
@@ -2135,6 +2150,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   CTX.guard=CTX.at+200;
   CTX.el.style.setProperty('display','flex','important');
   CTX.chip.style.setProperty('display','flex','important');
+  ctxColumn(true);
   setTimeout(function(){
    if(!CTX.shown)return;
    CTX.el.style.setProperty('opacity','1','important');
@@ -2146,9 +2162,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var st=null; try{ st=window.edApi&&edApi.state?edApi.state():null }catch(e){}
   var f=st?st.f:0, n=st?st.v:0;
   /* a card above the strip hides it (the props card reaches down to 776 and would sit over it) */
-  var want=!!(st&&st.on&&(f>0||n>0)&&!WIN_OPEN&&!propsOpen());
+  var want=!!(st&&st.on&&(f>0||n>0)&&!WIN_OPEN&&!propsOpen()&&!CTX.mute);
   var label=(f>0?'الوش · '+f:'الرأس · '+n);
   if(CTX.chip) CTX.chip.textContent=label;
+  /* a change of selection lifts the idle mute */
+  if(CTX.lastKey!==label){ CTX.lastKey=label; CTX.mute=false }
   if(want){
    /* one pending timer, not one per tick: the tick runs every 120ms and would keep restarting it */
    if(!CTX.shown && !CTX.pend) CTX.pend=setTimeout(function(){ CTX.pend=0; ctxShow() },120);
