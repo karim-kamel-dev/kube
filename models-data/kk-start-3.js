@@ -332,5 +332,10 @@ window.rsShell={setState,renderTab,MODES,setMode,live,suggest,toast};window.rsTo
 {const m=document.createElement('script');m.src='models-data/md-pie.js?v='+(window.KKV||Date.now());document.body.appendChild(m)}
 {const m=document.createElement('script');m.src='models-data/md-gizmo.js?v='+(window.KKV||Date.now());document.body.appendChild(m)}
 {const m=document.createElement('script');m.src='models-data/md-edit.js?v='+(window.KKV||Date.now());document.body.appendChild(m)}
+// the tool library window reads its mode list and its runner from here, and both live in this file's
+// scope: published under the names it asks for, from inside it. Appending them after the closing
+// brace left them outside the closure, where the try/catch swallowed the ReferenceError and the
+// window got undefined - measured, window.kkModes was undefined until this moved inside.
+try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
 })();
 ;
