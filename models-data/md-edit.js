@@ -592,6 +592,7 @@ const SEL_MENU={
  f:[['سحب',()=>{hndTool='extrude';hndPend='extrude';hist.hold=true;return extrudeSel()}],['سحب ⊥',()=>extrudeNormalSel()],['سحب فردي',()=>extrudeIndivSel()],
     ['إنسِت',()=>{hndTool='inset';return insetSel()}],
     ['حجم',()=>{hndTool='scale';hndPend='scale';hist.hold=true;pSet('hndscale',1);pSync();edNumShow('hndscale');edNumPaint();return true}],['إنسِت منطقة',()=>insetRegion()],['إنسِت فردي',()=>insetEach()],
+    ['شطف',()=>{hndTool='bevel';hndPend='bevel';hist.hold=true;return hndBvTap?hndBvTap():false}],
     ['دوبان',()=>dissolveFaces()],['حذف وش',()=>deleteSel('f')],['تقسيم',()=>subdivideSel()]],
  e:[['شطف',()=>{hndTool='bevel';hndPend='bevel';hist.hold=true;return hndBvTap?hndBvTap():false}],['حلقة',()=>loopCutSel()],['سلايد الحلقة',()=>loopSlide()],
     ['طيّة',()=>creaseSel()],['حذف ضلع',()=>deleteSel('e')],['تقسيم',()=>subdivideSel()]],
