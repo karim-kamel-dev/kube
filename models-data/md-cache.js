@@ -50,10 +50,12 @@ const cadd=document.getElementById('cadd');if(cadd){const after=()=>{const end=b
  // a click runs this capture listener first, then the button's own handler; the action does both
  if(window.kkAct&&window.kkAct['#cadd']){const first=window.kkAct['#cadd'];window.kkAct['#cadd']=()=>{after();first()}}}
 // ---- background preload: libs, mannequin, then the dressed characters, one file at a time ----
-function preload(){const c=navigator.connection;if(c&&(c.saveData||/2g/.test(c.effectiveType||'')))return;
+function preload(){const c=navigator.connection;if(c&&(c.saveData||/2g|3g/.test(c.effectiveType||'')))return;
+ // kept for callers that want to warm one file; nothing calls it in the background any more
  const list=['models-data/md-a0-0.js','models-data/md-a0-1.js','models-data/md-a1-0.js','models-data/md-a1-1.js'].concat(mannequin);
- for(let i=0;i<16;i++)Object.keys(SIZES).filter(u=>u.startsWith('models-data/md-p'+i+'-')).forEach(u=>list.push(u));
  let k=0;(function next(){if(k>=list.length)return;warm(list[k++]).then(()=>setTimeout(next,60))})()}
 window.kkModelCache={warm,done,loaded};
-setTimeout(preload,2500);
+// no background preload: on a metered phone connection 5 MB of model packs is a cost the user did
+// not ask for. Every pack still comes through the cache on demand, with the progress bar that
+// already exists for a character add, and a second visit reads it back from Cache Storage.
 })();
