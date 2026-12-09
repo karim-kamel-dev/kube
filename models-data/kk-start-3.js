@@ -655,10 +655,12 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  var chipRow=null, chipName='';
  function showChip(b,name){
   var e=chipEl(); if(!e||!b)return;
+  if(pnlOpen())return;
   /* the chip is for the collapsed row (48, icon only): an armed row carries its name inside */
   if(b.dataset.on==='1'){ e.style.display='none'; return }
   chipRow=b; chipName=name;
-  e.textContent=name; e.style.display='flex';
+  var mname=''; try{ mname=({v:'رأس',e:'ضلع',f:'وش'})[edApi.mode()]||'' }catch(err){}
+  e.textContent=mname||name; e.style.display='flex';
   var w=e.getBoundingClientRect().width||120;
   var rr=rail?rail.getBoundingClientRect():null, br=b.getBoundingClientRect();
   /* chip.right === rail.left - 8, centred on the row */
@@ -1232,7 +1234,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  function pnlInputs(){ var bar=d.getElementById('ed-bar'); if(!bar)return [];
   return [].slice.call(bar.querySelectorAll('input[type=number]')).slice(0,3) }
  /* the document asks for the profile as a percentage: 50, not 0.50 */
- function pnlFmt(i,v){ var n=parseFloat(v); if(!isFinite(n))return '\u2014';
+ function pnlFmt(i,v){ var n=parseFloat(v); if(!isFinite(n))return '0.00';
   if(i===2) return String(Math.round(n*100));
   return String(+(+n).toFixed(3)) }
  function pnlNudge(i,dir){
@@ -1278,10 +1280,14 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  /* while the panel is open the app's own bar (and the body menu that rides on the touch) are hidden, and put
     back exactly as they were the moment the panel closes - nothing is lost, they are one tap away */
  function pnlAppHide(){
-  ['ed-bar','ed-selm','ed-tip'].forEach(function(id){
-   var x=d.getElementById(id); if(!x)return;
+  /* every app surface whose id starts with ed-: the bar, the body menu, the tooltip and any help line */
+  var L=d.querySelectorAll('[id^="ed-"]');
+  for(var i=0;i<L.length;i++){ var x=L[i], id=x.id; if(!id)continue;
    if(!(id in pnlSaved)) pnlSaved[id]=x.style.display||'';
-   x.style.setProperty('display','none','important') }) }
+   x.style.setProperty('display','none','important') }
+  var ch=d.getElementById('kv-chip');
+  if(ch){ if(!('kv-chip' in pnlSaved)) pnlSaved['kv-chip']=ch.style.display||'';
+   ch.style.setProperty('display','none','important') } }
  function pnlAppShow(){
   Object.keys(pnlSaved).forEach(function(id){
    var x=d.getElementById(id); if(!x)return;
@@ -1331,12 +1337,12 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   el.style.setProperty('height',(armed?460:430)+'px','important');
   var mode=''; try{ mode=window.edApi&&edApi.mode?edApi.mode():'' }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-modes button'),function(b){
-   if(b.dataset.m===mode){ b.style.background='rgba(201,160,240,.2)'; b.style.borderColor='rgba(201,160,240,.55)'; b.style.color='#C9A0F0' }
-   else { b.style.background='transparent'; b.style.borderColor='rgba(255,255,255,.08)'; b.style.color='#9BA7B7' }
+   if(b.dataset.m===mode){ b.style.background='rgba(201,160,240,.2)'; b.style.border='0'; b.style.color='#C9A0F0' }
+   else { b.style.background='transparent'; b.style.border='1px solid rgba(255,255,255,.08)'; b.style.color='#9BA7B7' }
   });
   var tcs=el.querySelector('#kv-pnl-toolchip');
   if(tcs){ var nm=''; LCOL.forEach(function(c){ if(c[0]===armed) nm=c[1] });
-   if(nm){ tcs.textContent=nm; tcs.style.display='flex' } else { tcs.style.display='none' } }
+   tcs.textContent=nm; tcs.style.display='none' }
   if(armed!==pnlTool){ pnlTool=armed; pnlParams(armed) }
   try{ pnlSyncParams(); if(!pnlTimer) pnlTimer=setInterval(pnlSyncParams,300) }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-grid button'),function(b){
