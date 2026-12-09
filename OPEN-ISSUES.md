@@ -225,7 +225,12 @@ Measured after the fix:
 
 `test/cc/mod-test.js`: 70 passed, 0 failed.
 
-Found while measuring, not fixed: a shape reloads 2 cm lower than it was. `shapeLoad` sets
+Found while measuring, fixed too: a shape reloaded 2 cm lower than it was. `shapeLoad` set
 `m.position.y = -boundingBox.min.y` (0.50 for a unit cylinder) while `addShape` leaves the mesh at
-0.52, and the mesh's own y is not in the save. `geoDump` also rounds every position to three
-decimals, so an edited shape comes back up to half a millimetre off.
+0.52, and the mesh's own height was not in the save. `geoDump` writes `y` now and `shapeLoad` uses it
+when it is there: a fresh cylinder and a cube come back at meshY 0.52 and world y [0.02, 1.02],
+exactly where they were, and the cut cylinder keeps 74V/120E/50F/144T across the trip.
+
+Known and left alone on purpose: `geoDump` rounds every position to three decimals, so an edited
+shape comes back up to half a millimetre off. What depended on that precision - matching a saved
+point to a vertex - now rides on vertex indices instead, and the owner is on a metered plan.
