@@ -350,7 +350,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  if (window.__labShell3) return; window.__labShell3 = 1;
  if (!/ready-room-lab\.html/.test(location.pathname) && !window.__labShell) return;
  /* the build fingerprint the hud shows for three seconds on load: the short commit that carries this file */
- window.__SHELL_BUILD = '008a7c8';
+ window.__SHELL_BUILD = 'd349b67';
  var d = document;
  /* the page sets these before boot; set them here too so a regenerated page still gets them */
  ['Lib','ModsWin','Props','Rail','Ref','RefSave','ShareCap','StackEye','SvToast'].forEach(function(k){
