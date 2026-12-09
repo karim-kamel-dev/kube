@@ -125,7 +125,7 @@
   '#kv-window-props .tb button.hd{width:44px;height:44px;flex:0 0 44px;border:0;background:transparent;color:#8fa0b6;border-radius:10px;display:flex;align-items:center;justify-content:center}',
   '#kv-window-props .tb button.hd[data-on="1"]{color:#C9F58C}',
   /* generation 21/23: the dimension line, 240x44 at left 12 / top 578 */
-  '#kv-dim{position:fixed;left:12px;top:578px;width:240px;height:44px;box-sizing:border-box;display:none;align-items:center;gap:8px;padding:0 12px;background:rgba(20,22,26,.94);backdrop-filter:none;border:1px solid #1d2735;border-radius:12px;direction:rtl;pointer-events:none;z-index:215;color:#dbe6f2}',
+  '#kv-dim{position:fixed;left:12px;top:578px;width:240px;height:44px;box-sizing:border-box;display:none;align-items:center;gap:8px;padding:0 12px;background:rgba(20,22,26,.94);backdrop-filter:none;border:1px solid #1d2735;border-radius:12px;direction:rtl;pointer-events:auto;cursor:pointer;z-index:215;color:#dbe6f2}',
   '#kv-dim[data-on="1"]{display:flex}',
   '#kv-dim{flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:0!important;padding:0 12px!important}',
   '#kv-dim .l1{display:flex;align-items:center;gap:8px}',
@@ -486,6 +486,8 @@
  function dimEl(){
   if(dimEl0&&dimEl0.parentNode)return dimEl0;
   dimEl0=d.createElement('div'); dimEl0.id='kv-dim';
+  /* the document: a tap on the dimensions line opens the object card */
+  dimEl0.addEventListener('click',function(){ try{ if(SEL) openProps(true) }catch(e){} });
   dimEl0.style.pointerEvents='auto';
   dimEl0.addEventListener('pointerup',function(){ if(SEL) openProps(true) });
   (d.getElementById('kv-windows')||d.body).appendChild(dimEl0);
@@ -496,10 +498,15 @@
   var anyWin=false; try{ anyWin=!!WIN_OPEN||propsOpen()||!!(pnl&&pnl.style.display==='flex') }catch(err){}
   if(!SEL||anyWin){ delete e.dataset.on; return }
   var w=0,h=0,dd=0;
+  /* gen 36: the size is the world-space box of the selection itself, not a local geometry box: the app
+     selects a group for a model, and a group has no geometry of its own (that read as 0.00 x 0.00 x 0.00) */
   try{
-   var g=SEL.geometry;
-   if(g){ if(!g.boundingBox)g.computeBoundingBox(); var bb=g.boundingBox;
-    if(bb){ w=(bb.max.x-bb.min.x)*SEL.scale.x; h=(bb.max.y-bb.min.y)*SEL.scale.y; dd=(bb.max.z-bb.min.z)*SEL.scale.z } }
+   /* meshes only: the app hangs the selection outline (a LineSegments) and other helpers off the object,
+      and setFromObject(SEL) would include them - a 1m cube read 1.40 with its outline */
+   var box=new THREE.Box3(), tmp=new THREE.Box3(), any=false, sz=new THREE.Vector3();
+   SEL.traverse(function(o){ if(!o.isMesh||(o.userData&&o.userData.marker))return; tmp.setFromObject(o); box.union(tmp); any=true });
+   if(!any)box.setFromObject(SEL);
+   if(isFinite(box.min.x)&&isFinite(box.max.x)){ box.getSize(sz); w=sz.x; h=sz.y; dd=sz.z }
   }catch(err){}
   /* generation 25: two lines in 44px - the dimensions at 15px and the topology at 11px */
   var tp=null;
@@ -638,11 +645,10 @@
    });
   }
   if(k==='add'){
+   /* gen 36: the shape asks for its value first, in a second step inside the same window - a 220 wide
+      row of 44 + 132 + 44 (minus, value, plus) and a green create button, 224x44. */
    ['مكعب','كورة','أسطوانة','مستوى'].forEach(function(n){
-    bd.appendChild(winRow(n,function(){
-     try{ if(window.addShape) window.addShape(n) }catch(e){}
-     closeWin();
-    }));
+    bd.appendChild(winRow(n,function(){ addStep(n) }));
    });
   }
   if(k==='layers'){
@@ -663,6 +669,37 @@
     closeWin();
    }));
   }
+ }
+ /* gen 36: the creation step. 44 + 132 + 44 = 220 (the window minus its 8+8 padding), the value in the
+    middle, and a 224x44 create button in the mode's green. 24 sides is the document's default. */
+ function addStep(name){
+  var w=WINS.add; if(!w)return;
+  var bd=w.body; bd.innerHTML='';
+  var st={n:24};
+  var t=d.createElement('div'); t.textContent=name;
+  t.style.cssText='height:32px;flex:0 0 32px;display:flex;align-items:center;padding:0 12px;font:600 13px/19px '+FONT+';color:#9BA7B7;box-sizing:border-box';
+  bd.appendChild(t);
+  var row=d.createElement('div');
+  row.style.cssText='display:flex;gap:0;width:220px;height:44px;flex:0 0 44px;align-items:center;justify-content:space-between;box-sizing:border-box;direction:ltr';
+  function mkBtn(txt,delta){
+   var b=d.createElement('button'); b.textContent=txt;
+   b.style.cssText='width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 17px/20px '+FONT+';padding:0';
+   b.onclick=function(){ st.n=Math.max(3,Math.min(128,st.n+delta)); val.textContent=String(st.n) };
+   return b;
+  }
+  var val=d.createElement('div'); val.textContent=String(st.n);
+  val.style.cssText='width:132px;height:44px;flex:0 0 132px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid rgba(168,224,99,.42);background:rgba(168,224,99,.14);color:#C9F58C;font:600 15px/20px '+FONT+';font-variant-numeric:tabular-nums;direction:ltr';
+  row.appendChild(mkBtn('−',-1)); row.appendChild(val); row.appendChild(mkBtn('+',1));
+  bd.appendChild(row);
+  var cw=d.createElement('div');
+  cw.style.cssText='display:flex;width:224px;flex:0 0 auto;margin-top:8px';
+  var go=d.createElement('button'); go.textContent='إنشاء';
+  go.style.cssText='width:224px;height:44px;flex:0 0 44px;box-sizing:border-box;border:0;border-radius:12px;background:#A8E063;color:#0E1408;font:600 13px/19px '+FONT+';padding:0';
+  go.onclick=function(){
+   try{ if(window.addShape) window.addShape(name,st.n) }catch(e){}
+   closeWin();
+  };
+  cw.appendChild(go); bd.appendChild(cw);
  }
  function closeWin(){
   if(!WIN_OPEN)return;
