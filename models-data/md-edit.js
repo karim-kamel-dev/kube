@@ -6412,6 +6412,148 @@ function joinObjects(tol,list,target){
  window.__joinAudit={parts:g.length,tol:th,verts:V.length,tris:T2.length,dupTri:dupTri,wallTri:wallTri,ringsIn:rings.length,ringsOut:rings2.length,removed:removed.length,obj:A};
  return {parts:g.length,tol:th,verts:V.length,tris:T2.length,dupTri:dupTri,wallTri:wallTri,rings:rings2.length,removed:removed.length,obj:A};
 }
+// ---- حفرة: بلوك وشوش مختار -> حفرة مستديرة بحلقة دعم، كله كوادس، من غير أي ضم ----
+// The topology of a hole is fixed whatever the shape: one boundary loop, then N rings, then the rim of
+// the circle. Two loops make quads only when they hold the same number of edges, so the block's
+// boundary must have exactly the segment count; when it does not, the tool names the count that works
+// instead of guessing. The rings are written straight into the mesh - no second object, no join - so
+// the join's own weakness cannot reach it, and the whole thing is one history step.
+function ringHole(segments,diameter,loops){
+ if(!core||!on)return null;
+ const say=m=>{try{if(window.toast)toast(m)}catch(e){}};
+ if(!selF.size){say('اختار بلوك وشوش الأول');return false}
+ const S=Math.max(4,Math.min(64,Math.round(+segments||8)));
+ const L=Math.max(0,Math.min(3,(loops===undefined||loops===null)?1:Math.round(+loops)));
+ const inR=ti=>{const fi=core.fOf[ti];return fi!==undefined&&selF.has(fi)};
+ const bE=[];
+ core.E.forEach((e,i)=>{if(!e.t||!e.t.length)return;const ins=e.t.map(inR);
+  if(ins.some(Boolean)&&!ins.every(Boolean))bE.push(i)});
+ if(!bE.length){say('مفيش حدود للاختيار');return false}
+ const adj=new Map();
+ bE.forEach(ei=>{const e=core.E[ei];[e.a,e.b].forEach(v=>{const a=adj.get(v)||[];a.push(ei);adj.set(v,a)})});
+ if([...adj.values()].some(a=>a.length!==2)){say('الحدود مش حلقة واحدة مقفولة');return false}
+ if(bE.length!==S){say('حدود الاختيار '+bE.length+' ضلع، والدايرة محتاجة '+S+' — اختار مربع حدوده '+S+' ضلع');return false}
+ const loop=[];
+ {const it=adj.keys().next();let v=it.value,ei=adj.get(v)[0];const used=new Set();
+  for(let g=0;g<=bE.length;g++){
+   used.add(ei);loop.push(v);
+   const e=core.E[ei],nv=e.a===v?e.b:e.a;
+   if(nv===it.value)break;
+   v=nv;
+   const nx=(adj.get(v)||[]).filter(x=>!used.has(x));
+   if(nx.length!==1)break;
+   ei=nx[0];
+  }}
+ if(loop.length!==S){say('الحلقة مش مقفولة ('+loop.length+' ضلع)');return false}
+ const c=new THREE.Vector3();let kk=0;
+ loop.forEach(vi=>{c.add(core.V[vi].p);kk++});c.multiplyScalar(1/kk);
+ const nrm=new THREE.Vector3();
+ selF.forEach(fi=>{if(core.F[fi])nrm.add(core.F[fi].n)});
+ if(nrm.lengthSq()<1e-12){say('الاختيار مش على سطح واحد');return false}
+ nrm.normalize();
+ let minHole=1e9;
+ loop.forEach(vi=>{const d=core.V[vi].p.distanceTo(c);if(d<minHole)minHole=d});
+ const rad=Math.max(0.002,(+diameter||0.3)/2);
+ if(rad>=minHole*0.99){say('القطر أكبر من الفتحة: أقصى نصف قطر '+minHole.toFixed(3)+' م');return false}
+ const U=new THREE.Vector3(1,0,0);
+ if(Math.abs(U.dot(nrm))>0.9)U.set(0,1,0);
+ U.addScaledVector(nrm,-U.dot(nrm)).normalize();
+ const Vv=new THREE.Vector3().crossVectors(nrm,U).normalize();
+ // the mesh the block lives on; anything else is copied through untouched
+ let m0=null;
+ try{const rf=(core.V[loop[0]].refs||[])[0];m0=rf?rf.m:null}catch(e){}
+ if(!m0){say('مقدرتش ألاقي الشبكة');return false}
+ const recs=new Map(),tops=[];
+ core.meshes.forEach(m=>recs.set(m,{verts:[],tris:[],polys:[],vmap:new Map(),inv:new THREE.Matrix4().copy(m.matrixWorld).invert(),skip:new Set()}));
+ const giOf=(vi,m)=>{const rf=core.V[vi].refs||[];for(const r of rf){if(r.m===m)return r.gi}return -1};
+ const rec0=recs.get(m0);
+ // the write replaces the mesh's faces, so every triangle the mesh already carries is skipped: without
+ // this the old triangles stay under the new faces and the same quads exist twice
+ {const g=m0.geometry;
+  const n=(g.index?g.index.array.length:g.attributes.position.count)/3;
+  for(let i=0;i<n;i++)rec0.skip.add(i)}
+ const newVert=wp=>{
+  const k=Math.round(wp.x*1e4)+','+Math.round(wp.y*1e4)+','+Math.round(wp.z*1e4);
+  const hit=rec0.vmap.get(k);if(hit!==undefined)return hit;
+  const lp=wp.clone().applyMatrix4(rec0.inv);
+  rec0.verts.push({p:[lp.x,lp.y,lp.z],uv:[0,0],n:[nrm.x,nrm.y,nrm.z]});
+  const id=-rec0.verts.length;
+  rec0.vmap.set(k,id);
+  return id;
+ };
+ // 1. every face that is not in the block goes through as it is
+ core.F.forEach((F,fi)=>{
+  if(selF.has(fi))return;
+  const l=core.loopOf(fi);if(!l||l.length<3)return;
+  let m=m0;
+  try{const rf=(core.V[l[0]].refs||[])[0];if(rf)m=rf.m}catch(e){}
+  const rec=recs.get(m);if(!rec)return;
+  const ids=l.map(vi=>giOf(vi,m));
+  if(ids.some(x=>x<0))return;
+  rec.polys.push({v:ids,mat:0,top:0,nrm:[F.n.x,F.n.y,F.n.z]});
+ });
+ // 2. the rings, outside in: the block's own boundary, then the support rings, then the rim.
+ // The rings have to run the same way round as the boundary. They did not: the block's loop comes
+ // clockwise in the plane and the ring was laid out counter-clockwise, so every quad of the first
+ // band was a bowtie - its two boundary corners on one side and its two ring corners on the other -
+ // and the merge read that as one 7-gon, one 3-gon, ten orphan points and eight edges held once.
+ // The boundary's own winding is measured in the plane's basis and the ring follows it, starting at
+ // the first boundary point's angle so the first quad is not sheared across half the circle.
+ let sa=0;
+ {const P=loop.map(vi=>core.V[vi].p);
+  for(let i=0;i<P.length;i++){
+   const a=P[i].clone().sub(c),b=P[(i+1)%P.length].clone().sub(c);
+   sa+=a.dot(U)*b.dot(Vv)-b.dot(U)*a.dot(Vv);
+  }}
+ // Every ring point sits on the line from the centre through the boundary point it will be stitched to.
+ // Uniform angles were tried first and they fought the boundary: the first band's corners then lean one
+ // way while its ring corners lean another, the repair pass finds points lying on those leaning edges and
+ // splits the rings, and the face build folds them. Following the boundary's own directions makes each
+ // band quad a plain trapezoid - its two radial edges are the lines the boundary already has - and the
+ // rim stays a true circle because every point of it is the same distance from the centre.
+ const dirs=loop.map(vi=>{const d=core.V[vi].p.clone().sub(c);d.addScaledVector(nrm,-d.dot(nrm));return d.lengthSq()<1e-12?U.clone():d.normalize()});
+ const rings=[loop.slice()];
+ for(let k=0;k<=L;k++){
+  const rr=rad*(1+0.35*(L-k));
+  const ids=dirs.map(d=>newVert(c.clone().addScaledVector(d,rr)));
+  rings.push(ids);
+ }
+ const n2=new THREE.Vector3(),tA=new THREE.Vector3(),tB=new THREE.Vector3();
+ for(let k=0;k<rings.length-1;k++){
+  const A1=rings[k],B1=rings[k+1];
+  for(let i=0;i<S;i++){
+   const j=(i+1)%S;
+   const ia=A1[i],ib=A1[j],ic=B1[j],id=B1[i];
+   const pA=ia<0?new THREE.Vector3().fromArray(rec0.verts[-ia-1].p):core.V[ia].p.clone();
+   const pB=ib<0?new THREE.Vector3().fromArray(rec0.verts[-ib-1].p):core.V[ib].p.clone();
+   const pC=ic<0?new THREE.Vector3().fromArray(rec0.verts[-ic-1].p):core.V[ic].p.clone();
+   tA.subVectors(pB,pA);tB.subVectors(pC,pA);n2.crossVectors(tA,tB);
+   const quad=n2.dot(nrm)>=0?[ia,ib,ic,id]:[ia,id,ic,ib];
+   rec0.polys.push({v:quad,mat:0,top:0,nrm:[nrm.x,nrm.y,nrm.z]});
+  }
+ }
+ // 3. write every mesh back, then rebuild the core
+ let wrote=0;
+ recs.forEach((rec,m)=>{
+  if(!rec.polys.length)return;
+  writeBack(rec,m,tops);
+  wrote++;
+ });
+ if(!wrote){say('مفيش حاجة اتكتبت');return false}
+ // The face layer has to come from the polygons this op wrote. Measured on a 4x4 plane with a 2x2
+ // block, 8 segments and one support ring: with the coplanar merge alone the same 28 written polygons
+ // come back as 15 faces, one of them a 9-gon over the whole first band; reading the polygons the write
+ // left on the mesh (the flag below) gives 28 four-sided faces, no orphans, no bad twins. The rings are
+ // the op's own output, so the op is the one place that has to read them.
+ try{window.OSH_FACES=1}catch(e){}
+ core=buildCore(core.meshes);
+ paintBase();
+ selF.clear();selE.clear();selV.clear();
+ paintSel();hud();
+ try{histCommit()}catch(e){}
+ return {segments:S,loops:L,rings:rings.length-1,radius:+rad.toFixed(4)};
+}
+try{window.__holeTool=ringHole}catch(e){}
 // ---- a join that loses faces is refused ----
 // Measured: joining a plane that has a hole in it into another object reported 33 vertices and 32
 // triangles, both correct, and turned the plane's twelve quads into a single 16-sided face with 25
@@ -6894,6 +7036,7 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
 // why instead of doing nothing.
 (function(){
  if(!window.edApi)return;
+ try{if(window.__holeTool)window.edApi.hole=window.__holeTool}catch(e){}
  const wreck=function(){
   try{
    const s=window.edApi.state(),o=window.edApi.oshCheck();
