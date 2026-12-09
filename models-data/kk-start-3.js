@@ -1921,6 +1921,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   }catch(e){}
   var dlg2=d.getElementById('kv-dialog');
   if(dlg2) dlg2.style.setProperty('display', dlg2.children.length? 'block':'none','important');
+  /* the 48% scrim leaves with the prompt: when the dialog is gone the screen goes back to the canvas */
+  try{
+   var sc2=d.getElementById('kv-scrim');
+   if(sc2) sc2.style.setProperty('display', (dlg2&&getComputedStyle(dlg2).display!=='none')? 'block':'none','important');
+  }catch(e){}
   var hud2=d.getElementById('kv-hud');
   if(hud2) hud2.style.setProperty('height','0px','important');
  }
