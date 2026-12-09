@@ -1342,7 +1342,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   });
   var tcs=el.querySelector('#kv-pnl-toolchip');
   if(tcs){ var nm=''; LCOL.forEach(function(c){ if(c[0]===armed) nm=c[1] });
-   tcs.textContent=nm; tcs.style.display='none' }
+   /* the document keeps the armed tool's chip inside the panel: 13px, 24 high, in the mode's accent */
+   tcs.textContent=nm; tcs.style.display=nm?'flex':'none';
+   tcs.style.height='24px'; tcs.style.font='600 13px/24px '+FONT; tcs.style.color='#C9A0F0' }
   if(armed!==pnlTool){ pnlTool=armed; pnlParams(armed) }
   try{ pnlSyncParams(); if(!pnlTimer) pnlTimer=setInterval(pnlSyncParams,300) }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-grid button'),function(b){
