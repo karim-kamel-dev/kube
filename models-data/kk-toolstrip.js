@@ -399,7 +399,10 @@
  // line did; the only thing swapped is the projection, which widens each segment in screen space
  function selLineMat(col){
   var mat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.95,depthWrite:false,
-   side:THREE.DoubleSide,toneMapped:false});
+   side:THREE.DoubleSide,toneMapped:false,
+   /* double-sided + transparent sends three down its two-pass path, which flips side and bumps
+      material.version twice on every single frame; one pass is what a flat ribbon needs */
+   forceSinglePass:true});
   mat.onBeforeCompile=function(sh){
    sh.uniforms.uRes=SELRES;sh.uniforms.uW={value:SEL_LW};sh.uniforms.uB=SELBIAS;
    sh.vertexShader='attribute vec3 aOther;\nattribute float aSide;\nuniform vec2 uRes;\nuniform float uW;\nuniform float uB;\n'+

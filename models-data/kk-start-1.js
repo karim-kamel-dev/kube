@@ -2029,19 +2029,30 @@ function apply(o){const mt=o.userData.mt;if(!ok(o))return;
     mats[1..]=one clone per pushed face). The object's own material belongs to the base entry, so
     resolve that instead of returning: skipping the array left every face frozen after the first
     per-face material was pushed. */
- meshesOf(o).forEach(m=>{const mat=Array.isArray(m.material)?(m.userData._fmbase||m.material[0]):m.material;if(!mat)return;
+ meshesOf(o).forEach(m=>{if(m.userData.s||m.userData.shadow)return;
+  /* the app's own selection overlay (outline, tint, glow) and the shadow catcher are not material
+     targets: painting them hands a bumpMap to a MeshBasicMaterial (three throws on the missing
+     uniform) and a map to the outline, which makes the solid-mode grey swap two-pass it every frame */
+  const mat=Array.isArray(m.material)?(m.userData._fmbase||m.material[0]):m.material;if(!mat)return;
   if(!m.userData._o)m.userData._o={color:mat.color.getHex(),map:mat.map,bump:mat.bumpMap,bs:mat.bumpScale,ro:mat.roughness,me:mat.metalness,tr:mat.transparent,op:mat.opacity};
   let ev=0;try{ev=S.environment?1:0}catch(e){}const sig=JSON.stringify(mt)+(m.geometry.uuid)+ev;if(m.userData._ms===sig)return;
   const g=G.find(x=>x.k===mt.k);if(!g)return;boxUV(m.geometry);
   const T=tex(g);
   if(m.userData._mk!==mt.k||!m.userData._tm){m.userData._tm=T.c?mkT(T.c,true):null;m.userData._tb=T.h?mkT(T.h,false):null;m.userData._mk=mt.k}
   [m.userData._tm,m.userData._tb].forEach(t=>{if(t){t.repeat.set(mt.t,mt.t);t.center.set(.5,.5);t.rotation=mt.r*Math.PI/180;t.needsUpdate=true}});
-  mat.map=m.userData._tm;mat.bumpMap=m.userData._tb;mat.bumpScale=mt.b*2;mat.roughness=mt.ro;let env=false;try{env=!!S.environment}catch(e){}mat.metalness=env?mt.me:mt.me*.2;
+  mat.map=m.userData._tm;
+  /* a MeshBasicMaterial part (the object's shell, its selection tint, its outline ribbon) has no
+     bump/roughness/metalness slot. Handing it a bumpMap makes the renderer write a uniform the
+     program never declares - three throws inside refreshMaterialUniforms and the frame dies. */
+  if('bumpMap' in mat){mat.bumpMap=m.userData._tb;mat.bumpScale=mt.b*2}
+  if('roughness' in mat)mat.roughness=mt.ro;
+  let env=false;try{env=!!S.environment}catch(e){}
+  if('metalness' in mat)mat.metalness=env?mt.me:mt.me*.2;
   mat.color.set(mt.c||'#ffffff');if(g.op){mat.transparent=true;mat.opacity=g.op}else{mat.transparent=m.userData._o.tr;mat.opacity=m.userData._o.op}
   mat.needsUpdate=true;m.userData._ms=sig});
  try{if(window.healUVsOf)window.healUVsOf(o)}catch(e){} // a legacy face gets its mapping back once the object has a texture
 }
-function reset(o){delete o.userData.mt;meshesOf(o).forEach(m=>{const s=m.userData._o,mat=Array.isArray(m.material)?(m.userData._fmbase||m.material[0]):m.material;if(s&&mat){mat.color.setHex(s.color);mat.map=s.map;mat.bumpMap=s.bump;mat.bumpScale=s.bs;mat.roughness=s.ro;mat.metalness=s.me;mat.transparent=s.tr;mat.opacity=s.op;mat.needsUpdate=true}delete m.userData._ms;delete m.userData._tm;delete m.userData._tb;delete m.userData._mk})}
+function reset(o){delete o.userData.mt;meshesOf(o).forEach(m=>{const s=m.userData._o,mat=Array.isArray(m.material)?(m.userData._fmbase||m.material[0]):m.material;if(s&&mat){mat.color.setHex(s.color);mat.map=s.map;if('bumpMap' in mat){mat.bumpMap=s.bump;mat.bumpScale=s.bs}if('roughness' in mat)mat.roughness=s.ro;if('metalness' in mat)mat.metalness=s.me;mat.transparent=s.tr;mat.opacity=s.op;mat.needsUpdate=true}delete m.userData._ms;delete m.userData._tm;delete m.userData._tb;delete m.userData._mk})}
 setInterval(()=>{try{items.forEach(o=>{if(o.userData.mt)apply(o)})}catch(e){}},500);
 // panel
 const pd=document.createElement('div');pd.id='mtp';
