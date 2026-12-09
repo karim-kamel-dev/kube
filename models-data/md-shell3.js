@@ -610,6 +610,12 @@
   if(edOn()) return {fill:ACC_ED, ink:'#0B0E12'};
   return {fill:'#A8E063', ink:'#0E1408'};
  }
+ /* gen 43: a selected chip is a 20% wash of the mode's colour with the number in its light tint, and no
+    border at all - in object mode it was coming out purple */
+ function modeTint(){
+  if(edOn()) return {bg:'rgba(201,160,240,.20)', ink:ACC_ED};
+  return {bg:'rgba(168,224,99,.20)', ink:'#C9F58C'};
+ }
  function winBox(k,title){
   if(WINS[k])return WINS[k];
   var el=d.createElement('section'); el.className='kv-win'; el.dataset.k=k;
@@ -776,10 +782,12 @@
    [16,24,32].forEach(function(n){
     var c=d.createElement('button'); c.textContent=String(n);
     c.style.cssText='width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 13px/19px '+FONT+';padding:0;font-variant-numeric:tabular-nums';
-    if(n===st.n){ c.style.borderColor='rgba(201,160,240,.42)'; c.style.background='rgba(201,160,240,.14)'; c.style.color='#C9A0F0' }
+    var t0=modeTint();
+    if(n===st.n){ c.style.borderColor='transparent'; c.style.borderWidth='0'; c.style.background=t0.bg; c.style.color=t0.ink }
     c.onclick=function(){ st.n=n; val.textContent=String(n);
-     Array.prototype.forEach.call(chips.children,function(o){ o.style.borderColor='rgba(255,255,255,.07)'; o.style.background='rgba(0,0,0,.26)'; o.style.color='#dbe6f2' });
-     c.style.borderColor='rgba(201,160,240,.42)'; c.style.background='rgba(201,160,240,.14)'; c.style.color='#C9A0F0' };
+     var t=modeTint();
+     Array.prototype.forEach.call(chips.children,function(o){ o.style.border='1px solid rgba(255,255,255,.07)'; o.style.background='rgba(0,0,0,.26)'; o.style.color='#dbe6f2' });
+     c.style.border='0'; c.style.background=t.bg; c.style.color=t.ink };
     chips.appendChild(c);
    });
    bd.appendChild(chips);
@@ -1484,6 +1492,15 @@
      finger, so the first key press within the same gesture is ignored */
   INPUT.openedAt=performance.now();
   if(!pw.querySelector('.in')) pw.appendChild(keypadEl());
+  /* «تطبيق» carries the mode's fill, solid, with the dark ink - not the 20% wash the chip uses */
+  try{
+   var apk=pw.querySelector('#kv-props-apply');
+   if(apk){ var ink=modeInk();
+    apk.style.setProperty('background',ink.fill,'important');
+    apk.style.setProperty('color',ink.ink,'important');
+    apk.style.setProperty('border','0','important');
+   }
+  }catch(e){}
   pw.dataset.in='1';
   paintKeypad();
   cardCrawl();
