@@ -4130,7 +4130,26 @@ function bevelSel(){
  // width that really lands. Say so when the typed number did not survive, instead of quietly
  // applying a different one.
  const land=CLAMP?Math.min(D,minAll*0.5):D;
- if(asked>land*1.001){try{if(window.toast)toast('العرض اتقص لـ'+land.toFixed(2)+' (أقصى حاجة الوش بيسمح بيها)')}catch(e){}}
+ // A width the geometry will not take is the one message a person has to read before the next thing they
+ // do, and the bar's toast is the wrong place for it: it is replaced by the next toast and it clears itself
+ // after 2.6 s (md-shell.js:218). Measured on the dense cabin rim, where every typed width above 0.03 lands
+ // at 0.03: with the toast, the number was gone before a second look. This note is its own element, it says
+ // both numbers, and it stays 9 s or until the next bevel replaces it.
+ function bvNote(m){
+  try{
+   let t=document.getElementById('ed-bvnote');
+   if(!t){t=document.createElement('div');t.id='ed-bvnote';
+    t.style.cssText='position:fixed;left:50%;top:104px;transform:translateX(-50%);background:#161b24ee;color:#ffd9a0;border:1px solid #4a3a1c;border-radius:8px;padding:8px 14px;font-size:14px;line-height:1.5;z-index:40;max-width:88vw;text-align:center;pointer-events:none';
+    document.body.appendChild(t)}
+   t.textContent=m;t.style.display='block';
+   clearTimeout(bvNote.t);bvNote.t=setTimeout(function(){t.style.display='none'},9000);
+  }catch(e){}
+ }
+ // the numbers are cut the way the bar's own field cuts them (two decimals, truncated, not rounded):
+ // measured, the field showed 0.06 while the note said 0.07 for the same 0.0652, which is exactly the
+ // mismatch this note exists to remove
+ const cut2=v=>(Math.floor(v*100)/100).toFixed(2);
+ if(asked>land*1.001){bvNote('العرض اتقص من '+cut2(+asked)+' لـ'+cut2(land)+' — أقصى عرض الوش بيسمح بيه')}
  window.__vmD=D;   // the width this bevel used, so the drag can start from it
  // write the width that landed into the bar's field: "تلقائي" with no number was the complaint, and
  // the user can still type over it or clear it back to automatic

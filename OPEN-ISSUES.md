@@ -11,8 +11,8 @@ measurements alone.
 |---|---|---|
 | `window.SUBD_CELLS` | on | the kept-n-gon path hands the cage the cell rings of the triangles it merges; `=0` restores the old merged boundary ring |
 | `window.BEVEL_GRIDFILL` | on | the 2- and 3-segment Grid Fill corner patch; `=0` restores the single n-gon |
-| `window.BEVEL_CLAMP` | off | the overlap clamp; `=1` turns it on, the تداخل button still toggles it |
-| `window.OSH_FACES` | off | the face layer built from the polygons the operations wrote; `=1` turns it on |
+| `window.BEVEL_CLAMP` | on | the overlap clamp; `=0` turns it off for a test, the تداخل button still toggles it |
+| `window.OSH_FACES` | on | the face layer built from the polygons the operations wrote; `=0` turns it off |
 
 ## 1. What the bevel leaves along the cabin roof rim
 
@@ -42,6 +42,26 @@ reproduces Blender's result. Three corner-side hypotheses were measured and drop
 extra ring point, a pipe cover, and collapsing a collinear pair; the last was implemented and
 reverted, leaving the four loops untouched and opening eight new 5-edge holes at world y = 0.202. A
 reviewer should start at the rim.
+
+Status, measured after this entry was written (commit 2d3ab42): the recorded scene is not reproducible
+from the harness in this repo. Rebuilding it from `test/harness/car_tear4.js` - cube 1.6 x 0.5 x 1.05,
+subdivide every edge twice, extrude the top 0.20, subdivide the new top, extrude 0.20 again - gives 202
+verts and 400 tris before the bevel, and 238 verts / 472 tris after it at 0.12 with the clamp off, 0 open
+edges; the top rim of that build is at y = 0.65, where this entry records the loops at y = 1.276. A denser
+build (three subdivisions, extrudes of 0.513, 690 verts / 1376 tris before the bevel) does tear, and the
+sweep on it, every edge beveled, clamp off:
+| width | verts | edges | faces | tris | open |
+|---|---|---|---|---|---|
+| 0.04 | 742 | 660 | 195 | 1480 | 0 |
+| 0.06 | 742 | 660 | 195 | 1480 | 0 |
+| 0.08 | 742 | 578 | 107 | 1450 | 34 |
+| 0.10 | 742 | 610 | 107 | 1438 | 74 |
+| 0.12 | 742 | 590 | 113 | 1420 | 68 |
+| 0.20 | 670 | 556 | 116 | 1384 | 44 |
+The count is not monotonic in the width, the tear starts just past the width the clamp allows, and from
+0.08 up the bevel also writes faces with no sides. With the clamp on, the same scene at 0.04, 0.12 and
+0.20 all land at the clamped 0.03: 742 verts, 632 edges, 167 faces, 1480 tris, 0 open. The clamp is now on
+by default for that reason, and where it reduces a typed width the bar says both numbers.
 
 ## 2. The OSH_FACES face layer is in, behind a flag, off by default
 
