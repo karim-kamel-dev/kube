@@ -110,8 +110,40 @@ setInterval(()=>{try{items.forEach(o=>{if(o.userData.mt)apply(o)})}catch(e){}},5
 const pd=document.createElement('div');pd.id='mtp';
 pd.style.cssText='display:none;position:fixed;top:120px;right:8px;z-index:7;background:#161b24ee;border:1px solid #2a3550;border-radius:10px;padding:8px;flex-direction:column;gap:5px;color:#dde;font-size:13px;width:225px;max-height:70vh;overflow-y:auto';
 document.body.appendChild(pd);
+// scrolling the grid paints the swatches that come into view, so the whole set is never built at once
+pd.addEventListener('scroll',function(){clearTimeout(pd._swT);pd._swT=setTimeout(paintInView,60)},{passive:true});
 let dr=null,cur=null;
-const sw={};const swOf=g=>{if(!sw[g.k]){const c=document.createElement('canvas');c.width=c.height=44;c.getContext('2d').drawImage(tex(g).c,0,0,44,44);sw[g.k]=c}return sw[g.k]};
+const sw={};
+// 45 thumbnails used to be painted on the main thread the moment the panel opened: each one called
+// tex(g), which paints a full 256x256 procedural texture to fill a 44x44 box. On a phone that is
+// seconds of frozen UI before he has even chosen anything. Paint them when they come into view.
+function paintSwatch(q){
+ if(!q||q.dataset.painted)return;
+ const g=G.find(x=>x.k===q.dataset.k);if(!g)return;
+ q.dataset.painted='1';
+ try{const x=q.getContext('2d');x.clearRect(0,0,44,44);x.drawImage(swOf(g),0,0)}catch(e){}
+ window.__swPainted=(window.__swPainted|0)+1;   // the step strip watches this to refresh its copies
+}
+// A couple of thumbnails per tick, never all of them at once: the strip that shows them copies the
+// pixels out of these canvases, so they do have to be painted - just not in one blocking burst.
+function paintInView(){
+ try{
+  const p=pd;if(!p)return;
+  var left=2;
+  p.querySelectorAll('canvas[data-k]').forEach(function(q){
+   if(left<=0||q.dataset.painted)return;
+   left--;
+   paintSwatch(q);
+  });
+  if(p.querySelector('canvas[data-k]:not([data-painted])'))setTimeout(paintInView,16);
+ }catch(e){}
+}
+let swTick=0;
+function lazySwatches(){
+ clearTimeout(swTick);
+ swTick=setTimeout(paintInView,0);
+}
+const swOf=g=>{if(!sw[g.k]){const c=document.createElement('canvas');c.width=c.height=44;c.getContext('2d').drawImage(tex(g).c,0,0,44,44);sw[g.k]=c}return sw[g.k]};
 function cfg(){const o=sel;if(!ok(o))return null;return o.userData.mt}
 function setMt(p){const o=sel;if(!ok(o))return;const g=p.k?G.find(x=>x.k===p.k):null;
  if(g&&(!o.userData.mt||o.userData.mt.k!==p.k)){o.userData.mt={k:g.k,t:g.t,r:0,b:g.bp,ro:g.ro,me:g.me,c:'#ffffff'}}
@@ -130,14 +162,14 @@ function render(){pd.innerHTML='';
  const c=cfg();
  const gr=document.createElement('div');gr.style.cssText='display:grid;grid-template-columns:repeat(4,1fr);gap:4px';
  const cb=document.createElement('div');cb.style.cssText='display:flex;flex-wrap:wrap;gap:3px';CATS.forEach(n=>{const b=document.createElement('button');b.textContent=n;b.style.cssText='font-size:11px;padding:3px 6px;'+(n===catSel?'background:#3d7bff':'');b.onclick=()=>{catSel=n;render()};cb.appendChild(b)});pd.appendChild(cb);
- G.filter(g=>catSel==='الكل'||g.cat===catSel).forEach(g=>{const b=document.createElement('button');b.style.cssText='padding:2px;display:flex;flex-direction:column;align-items:center;font-size:10px;'+(c&&c.k===g.k?'outline:2px solid #3d7bff':'');b.append((()=>{const q=document.createElement('canvas');q.width=q.height=44;q.getContext('2d').drawImage(swOf(g),0,0);return q})(),g.n);b.onclick=()=>setMt({k:g.k});gr.appendChild(b)});pd.appendChild(gr);
+ G.filter(g=>catSel==='الكل'||g.cat===catSel).forEach(g=>{const b=document.createElement('button');b.style.cssText='padding:2px;display:flex;flex-direction:column;align-items:center;font-size:10px;'+(c&&c.k===g.k?'outline:2px solid #3d7bff':'');b.append((()=>{const q=document.createElement('canvas');q.width=q.height=44;q.style.cssText='display:block;width:44px;height:44px';q.dataset.k=g.k;const x=q.getContext('2d');x.fillStyle='#232a36';x.fillRect(0,0,44,44);return q})(),g.n);b.onclick=()=>setMt({k:g.k});gr.appendChild(b)});pd.appendChild(gr);lazySwatches(gr);
  if(!c)return;
  const sl=(lab,key,mn,mx,st)=>{const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:4px;justify-content:space-between';const l=document.createElement('span');l.textContent=lab;const i=document.createElement('input');i.type='range';i.min=mn;i.max=mx;i.step=st;i.value=c[key];i.style.width='130px';i.oninput=()=>{c[key]=+i.value;apply(sel)};r.append(l,i);pd.appendChild(r)};
  sl('تكرار','t',.25,8,.05);sl('دوران','r',0,360,1);sl('بروز','b',0,3,.05);sl('خشونة','ro',0,1,.01);sl('معدنية','me',0,1,.01);
  const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:6px;justify-content:space-between';const l=document.createElement('span');l.textContent='لون';const ci=document.createElement('input');ci.type='color';ci.value=c.c;ci.oninput=()=>{c.c=ci.value;apply(sel)};r.append(l,ci);pd.appendChild(r);
  const rb=document.createElement('button');rb.textContent='↩ رجوع للخامة الأصلية';rb.onclick=()=>{reset(sel);render()};pd.appendChild(rb)}
 const b=document.createElement('button');b.id='mtopen';b.textContent='🎨 خامات';const dl=$('del');dl.parentNode.insertBefore(b,dl);
-const actP=()=>{if(pd.style.display==='flex')pd.style.display='none';else{render();pd.style.display='flex'}};
+const actP=()=>{if(pd.style.display==='flex')pd.style.display='none';else{render();pd.style.display='flex';lazySwatches()}};
 if(window.kkAct)window.kkAct['#mtopen']=actP;b.onclick=actP;
 const _s=select;select=function(o){_s(o);if(pd.style.display==='flex')render()};
 // save / load
