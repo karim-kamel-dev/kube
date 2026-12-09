@@ -792,8 +792,17 @@ const edNumShow=k=>{if(k&&PDEF[k]){edNumKey=k;edNumPaint()}};
 // An automatic tool value has to fit the model in front of the user: 0.22 m is a nick on a 2 m wall
 // and eats a 30 cm prop. Every automatic number below is a fraction of the selection's own shortest
 // side, in metres, so the same tap reads the same on a phone-sized prop and on a room.
-let edAutoMT=null,edAutoM=null;   // set for the length of one automatic run, null the rest of the time
 let bevWin=null,bvTyping=false;   // the bar's bevel width input, and whether the user is in it
+// the selection's own size, used only to turn a pointer's pixel travel into metres: the drag used to send a
+// fraction and let the extrude multiply it by the diagonal, which is how two conventions got into the tree
+function edSelDiag(){try{let lo=new THREE.Vector3(1e9,1e9,1e9),hi=new THREE.Vector3(-1e9,-1e9,-1e9);
+ selF.forEach(fi=>{const F=core.F[fi];if(!F)return;F.t.forEach(ti=>{const t=core.T[ti];if(!t)return;t.v.forEach(vi=>{const q=core.V[vi].p;lo.min(q);hi.max(q)})})});
+ const d=lo.distanceTo(hi);return isFinite(d)&&d>1e-6?d:1}catch(e){return 1}}
+function edSelAvgEdge(){try{let sum=0,n=0;const seen=new Set();
+ selF.forEach(fi=>{const F=core.F[fi];if(!F)return;F.t.forEach(ti=>{const t=core.T[ti];if(!t)return;
+  for(let k=0;k<3;k++){const a=t.v[k],b=t.v[(k+1)%3];const key=a<b?a+'_'+b:b+'_'+a;if(seen.has(key))continue;seen.add(key);
+   const L=core.V[a].p.distanceTo(core.V[b].p);if(L>1e-9){sum+=L;n++}}})});
+ return n&&sum/n>1e-6?sum/n:1}catch(e){return 1}}
 const edAutoMeters=(frac,floor)=>{
  try{
   const lo=new THREE.Vector3(1e9,1e9,1e9),hi=new THREE.Vector3(-1e9,-1e9,-1e9);let n=0;
@@ -981,7 +990,7 @@ function bar_(){
  ex.addEventListener('pointerdown',ev=>{epr=false;extrudeSel();epr=true;epx=ev.clientX;epd=false;try{ex.setPointerCapture(ev.pointerId)}catch(e){}});
  ex.addEventListener('pointermove',ev=>{if(epx===null)return;const dx=ev.clientX-epx;
   if(Math.abs(dx)>4)epd=true;
-  if(epd){if(pGet('extrude')!==null){pSet('extrude',null);pSync()}const f=Math.max(.01,Math.min(.9,.12+dx/Math.max(40,(exSnap&&exSnap.px)||180)));extrudeSlide(f)}});
+  if(epd){if(pGet('extrude')!==null){pSet('extrude',null);pSync()}const f=Math.max(.01,Math.min(.9,.12+dx/Math.max(40,(exSnap&&exSnap.px)||180)));extrudeSlide(edSelDiag()*f)}});
  ex.addEventListener('pointerup',()=>{if(epx===null)return;const mv=epd;epx=null;epd=false;if(!mv&&!epr)extrudeSel()});
  ex.addEventListener('pointercancel',()=>{epx=null;epd=false});
  r2.appendChild(ex);
@@ -996,7 +1005,7 @@ function bar_(){
  ins.addEventListener('pointerdown',ev=>{ipr=false;if(!inSnap||inObj!==obj){insetSel();ipr=true}ipx=ev.clientX;ipd=false;try{ins.setPointerCapture(ev.pointerId)}catch(e){}});
  ins.addEventListener('pointermove',ev=>{if(ipx===null)return;const dx=ev.clientX-ipx;
   if(Math.abs(dx)>4)ipd=true;
-  if(ipd){if(pGet('inset')!==null){pSet('inset',null);pSync()}const f=Math.max(.05,Math.min(.6,.24+dx/Math.max(40,(inSnap&&inSnap.px)||180)));insetSlide(f)}});
+  if(ipd){if(pGet('inset')!==null){pSet('inset',null);pSync()}const f=Math.max(.05,Math.min(.6,.24+dx/Math.max(40,(inSnap&&inSnap.px)||180)));insetSlide(edSelAvgEdge()*f)}});
  ins.addEventListener('pointerup',()=>{if(ipx===null)return;const mv=ipd;ipx=null;ipd=false;if(!mv&&!ipr)insetSel()});
  ins.addEventListener('pointercancel',()=>{ipx=null;ipd=false});
  r2.appendChild(ins);
@@ -1877,13 +1886,11 @@ function extrudeSel(f){
 }
 // the automatic extrude is 10% of the selection's shortest side (1 cm floor). The old automatic was
 // 12% of the selection's diagonal, which on a wide face is a jump, and nothing said what it used.
-function extrudeAuto(f,mode){
- const auto=(f===undefined)&&pGet('extrude')===null;
- const m=auto?edAutoMeters(0.10,0.01):null;
- edAutoM=m;
- let out=false;
- try{out=doExtrude(f===undefined?.12:f,mode)}finally{edAutoM=null}
- if(out&&auto&&m){pSet('extrude',m);edNumShow('extrude');edNumPaint();edSay('سحب',m)}
+function extrudeAuto(meters,mode){
+ const auto=(meters===undefined||meters===null);
+ const m=auto?edAutoMeters(0.10,0.01):+meters;
+ const out=doExtrude(m,mode);
+ if(out&&auto){pSet('extrude',m);edNumShow('extrude');edNumPaint();edSay('سحب',m)}
  return out;
 }
 // Blender's "Extrude Faces Along Normals": the region extrude, then every new vert moves along its
@@ -1900,7 +1907,6 @@ function extrudeIndivSel(f){
  return extrudeAuto(f,'indiv');
 }
 function extrudeSlide(f){
- edAutoM=null;   // a drag carries its own distance; the automatic one is only for the first tap
  if(!exSnap||exObj!==obj||!on)return false;
  try{exSnap.g.forEach(sn=>{try{sn.m.geometry.dispose()}catch(e){}sn.m.geometry=sn.g.clone()})}catch(e){return false}
  seams.clear();exSnap.seams.forEach(k=>seams.add(k));
@@ -1910,7 +1916,7 @@ function extrudeSlide(f){
  paintSel();hud();
  return doExtrude(f);
 }
-function doExtrude(frac,mode,normFall){
+function doExtrude(meters,mode,normFall){
  if(!selF.size){if(window.alert)alert('اختار وش الأول (وضع الوش) وبعدين سحب');return false}
  const sel0=new Set(selF);
  // a room wall is stored twice (inner + outer copy of the same surface): extrude both so the wall moves as one slab
@@ -1936,7 +1942,7 @@ function doExtrude(frac,mode,normFall){
  if(dir.lengthSq()<1e-12&&mode!=='normal'){
   // a closed band has no region normal to move along, so there is nothing to translate: grow it along
   // the band's own normals instead. Only where the direction genuinely cancels does this take over.
-  if(!normFall)return doExtrude(frac,'normal',true);
+  if(!normFall)return doExtrude(meters,'normal',true);
   const tp=document.querySelector('#ed-tip');
   if(tp){tp.textContent='مفيش اتجاه للسحب';tp.classList.add('on');setTimeout(()=>tp.classList.remove('on'),1400)}
   return false;
@@ -1946,9 +1952,14 @@ function doExtrude(frac,mode,normFall){
  selTri.forEach(ti=>core.T[ti].v.forEach(vi=>{const p=core.V[vi].p;lo.min(p);hi.max(p)}));
  // keep the sign: a negative fraction has to pull the face inward, and clamping it to .01 made
  // an inward extrude impossible
- const f0=(frac===undefined||frac===null)?.12:(frac<0?-1:1)*Math.max(.01,Math.min(.9,Math.abs(frac)));
- const MT=pGet('extrude');
- const step=MT!==null?MT:(edAutoM!==null?(f0<0?-1:1)*Math.abs(edAutoM):(f0<0?-1:1)*Math.max(.01,lo.distanceTo(hi)*Math.abs(f0)));
+ // ONE UNIT END TO END: this takes METRES. It used to take a fraction of the selection's diagonal and then
+ // let the bar's stored metres win over it, so the same call could mean two different distances and a caller
+ // could not ask for 5 cm and get 5 cm. Every caller now speaks metres; the pointer drag converts its pixel
+ // travel through edSelDiag() before it gets here.
+ const mRaw=(meters===undefined||meters===null||!isFinite(+meters))
+  ?(pGet('extrude')!==null?+pGet('extrude'):edAutoMeters(0.10,0.01))
+  :+meters;
+ const step=(mRaw<0?-1:1)*Math.max(1e-4,Math.abs(mRaw));
  const off=dir.clone().multiplyScalar(step);
  // Along normals: each vert leaves along its own vertex normal instead of the region direction, so
  // a cylinder thickens evenly and a beveled corner opens instead of shearing. Blender's extrude
@@ -2632,15 +2643,19 @@ function insetGo(kind,f){
  // the automatic inset is 8% of the selection's shortest side (5 mm floor): on the 1.4 m TV body
  // that is 11 cm, a ring you can see, where a fraction of the average edge was a guess that only
  // fitted a 1 m cube
- if(kind!=='each'&&f===undefined&&pGet('inset')===null){
-  const m=edAutoMeters(0.08,0.005);
-  edAutoMT=m;
-  let out=false;
-  try{out=insetRegion(f)}finally{edAutoMT=null}
-  if(out){pSet('inset',m);edNumShow('inset');edNumPaint();edSay('إنسِت',m)}
-  return out;
+ // metres, like the bar's field. The public inset used to take a fraction and then let the bar's stored
+ // metres win, the same split the extrude had: ask for 3 cm and get 2.6 because the automatic value from the
+ // previous tap was still sitting in the bar. The 'each' path keeps its internal fraction, and the metres it
+ // is given here are converted through the selection's average edge before they reach it.
+ if(kind==='each'){
+  const mm=(f===undefined||f===null)?edAutoMeters(0.08,0.005):+f;
+  return doInset(Math.max(.05,Math.min(.6,Math.abs(mm)/edSelAvgEdge())));
  }
- return kind==='each'?doInset(f===undefined?.24:f):insetRegion(f===undefined?.24:f);
+ const auto=(f===undefined||f===null)&&pGet('inset')===null;
+ const m=auto?edAutoMeters(0.08,0.005):((f===undefined||f===null)?+pGet('inset'):+f);
+ const out=insetRegion(m);
+ if(out&&auto){pSet('inset',m);edNumShow('inset');edNumPaint();edSay('إنسِت',m)}
+ return out;
 }
 function insetSel(f){return insetGo(pFlag('insetEach',0)?'each':'region',f)}
 function insetEach(f){return insetGo('each',f)}
@@ -2657,8 +2672,8 @@ function insetSlide(f){
 // ---- region inset: one inner ring around the whole selection ----
 function insetRegion(fct){
  if(!selF.size){if(window.alert)alert('اختار وش أو أكتر (وضع الوش) وبعدين إنسِت منطقة');return false}
- const MT=(edAutoMT!==null?edAutoMT:pGet('inset'));
- const F=Math.max(.05,Math.min(.6,(fct===undefined||fct===null)?.24:fct));
+ // the ring width in metres: from the caller, else the bar's field, else the automatic 8% of the shortest side
+ const MT=(fct===undefined||fct===null)?(pGet('inset')!==null?+pGet('inset'):edAutoMeters(0.08,0.005)):+fct;
  const BK=(a,b)=>a<b?a+'_'+b:b+'_'+a;
  core.meshes.forEach(m=>m.updateWorldMatrix(true,false));
  const perMesh=new Map();
@@ -2719,7 +2734,7 @@ function insetRegion(fct){
   // even offset: the move runs along the bisector, so the border it makes is sin(half angle) of
   // the move - scale it back up so the number typed is the border width
   const kEven=(MT!==null&&pFlag('insetEven',1))?2/Math.max(0.7,m0):1;
-  const pIn=p.add(dir.multiplyScalar(MT!==null?Math.max(1e-4,MT*kEven):F*avg));
+  const pIn=p.add(dir.multiplyScalar(Math.max(1e-4,MT*kEven)));
   const DEPR=pGet('insdepth');
   if(DEPR!==null&&n0)pIn.addScaledVector(n0,DEPR);   // depth: raise or lower the inset face
   inner.set(v,pIn);
