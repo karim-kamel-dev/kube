@@ -2594,6 +2594,10 @@ window.Q=Q;window.applyQ=applyQ;
     var mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:st.op,toneMapped:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide});
     mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.userData.hitfx=1; mesh.userData.refplane=1; mesh.raycast=function(){}; mesh.renderOrder=2;
+    /* the viewport's grey mode swaps every textured material for a flat one for the length of each
+       render; a reference image is the one thing that has to keep its own pixels, so it is marked to
+       be skipped by that swap (md-vmode.js skips userData.lit). */
+    mesh.userData.lit=1;
     root.add(mesh);
     st.h=+(st.w/st.aspect).toFixed(4); apply(); sync(); return true;
   };
