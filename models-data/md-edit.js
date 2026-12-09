@@ -6618,6 +6618,20 @@ function ringHole(segments,diameter,loops){
    return false;
   }
  }catch(e){}
+ // A band is only clean where the block's boundary points sit at an even distance from the centre. On
+ // the app's own 4x4 plane they do not - the corners are 0.354 away and the mid-sides 0.25 - and the
+ // band comes out with three faces inside out. Rather than ship that quietly, the op measures its own
+ // result and names the grid that works. Measured: 8 segments on a 2x2 block of the 4x4 plane, 3 of 28
+ // faces at (0,0,-1) and two rings split by the T-junction repair; the same hole on the 8x8 grid, 0 of 79.
+ try{
+  let bad=0;
+  core.F.forEach(F=>{if(F.n&&F.n.dot(nrm)<0.5)bad++});
+  if(bad){
+   try{window.edApi.undo()}catch(e){}
+   say('الشبكة دي خشنة على الفتحة دي: '+bad+' وش بيطلع مقلوب. قسّم الشبكة مرة (تقسيم) وبعدين اعمل الفتحة');
+   return false;
+  }
+ }catch(e){}
  return {segments:S,loops:L,rings:rings.length-1,radius:+rad.toFixed(4)};
 }
 try{window.__holeTool=ringHole}catch(e){}
