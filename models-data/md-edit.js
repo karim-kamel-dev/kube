@@ -3794,6 +3794,31 @@ function bevelSel(){
   if(selE.size){fromFace=true;if(!bb.isEmpty())faceDiag=bb.getSize(new THREE.Vector3()).length();paintSel()}
  }
  if(!selE.size){if(window.alert)alert('اختار ضلع أو أكتر (وضع الضلع) وبعدها شطف');return false}
+ // an edge whose two faces are coplanar has no corner to chamfer. The engine used to drop that edge
+ // and one of the faces and still return success: data loss with no message, found on the TV's screen
+ // lip (inset leaves the ring and the inner face in one plane). Refuse the whole selection when every
+ // edge in it is flat, and skip the flat ones when the selection also has real corners to bevel.
+ const _triFace=new Map();
+ core.F.forEach((F,fi)=>{if(F&&F.t)F.t.forEach(ti=>_triFace.set(ti,fi))});
+ const _flatEdge=ei=>{
+  const e=core.E[ei];if(!e)return false;
+  const fs=new Set();
+  (e.t||[]).forEach(ti=>{const fi=_triFace.get(ti);if(fi!==undefined)fs.add(fi)});
+  if(fs.size!==2)return false;
+  const arr=[...fs];const f1=core.F[arr[0]],f2=core.F[arr[1]];
+  if(!f1||!f2||!f1.n||!f2.n)return false;
+  return Math.abs(f1.n.dot(f2.n))>0.99999;
+ };
+ const _flat=[...selE].filter(ei=>_flatEdge(ei));
+ if(_flat.length){
+  if(_flat.length===selE.size){
+   try{if(window.toast)toast('الشطف محتاج زاوية: الضلع بين وشّين في نفس المستوى، والشطف عليه بيشيل الوش')}catch(e){}
+   return false;
+  }
+  _flat.forEach(ei=>selE.delete(ei));
+  paintSel();
+  try{if(window.toast)toast('اتخطّى '+_flat.length+' ضلع مسطّح (مفيش زاوية يتشطف عليها)')}catch(e){}
+ }
  const BK=(a,b)=>a<b?a+'_'+b:b+'_'+a;
  const bev=new Set();let sum=0,cnt=0,minL=1e9;
  selE.forEach(ei=>{const e=core.E[ei];if(!e)return;bev.add(BK(e.a,e.b));const L=core.V[e.a].p.distanceTo(core.V[e.b].p);sum+=L;cnt++;if(L<minL)minL=L});
