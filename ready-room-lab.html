@@ -2310,7 +2310,7 @@ window.Q=Q;window.applyQ=applyQ;
   +'<div class="madd">'
   +'<button data-t="mirror">+ مرآة</button><button data-t="array">+ مصفوفة</button>'
   +'<button data-t="solid" style="display:none">+ Solidify</button><button data-t="bool" style="display:none">+ Boolean</button>'
-  +'<button data-t="bevel" style="display:none">+ شطف</button><button data-t="subd" style="display:none">+ Subdivision</button>'
+  +'<button data-t="bevel">+ شطف</button><button data-t="subd">+ Subdivision</button>'
   +'</div>';
  document.documentElement.appendChild(win);
 
@@ -2512,6 +2512,7 @@ window.Q=Q;window.applyQ=applyQ;
         (type==='solid'?{thick:0.05,offset:-1}:
         (type==='bevel'?{w:0.05,seg:1,limit:30}:
         (type==='subd'?{level:1}:{count:2,dx:1,dy:0,dz:0})));
+  if(typeof Mods!=='undefined'&&Mods.add){ try{ var mi=Mods.add(SEL,type,p); schedule(); return mi }catch(e){} }
   modsOf(SEL).push({type:type,p:p});
   schedule();return modsOf(SEL).length-1;
  }
