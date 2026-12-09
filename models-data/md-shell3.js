@@ -265,6 +265,11 @@
   GZ.el=el; GZ.built=true; return el;
  }
  function gzPaint(){
+  /* generation 35: one gizmo on screen, and it is the app's. The shell's own three dots are gone: the
+     app already draws arrows for move, rings for rotate and handles for scale, and its gizmo owns the
+     drag gesture for all three modes. */
+  if(GZ.el)GZ.el.style.display='none';
+  return;
   var el=gzBuild();
   var show=false; try{ show=(armed==='transform') }catch(e){}
   var c=show?gzCentre():null, p=c?gzScreen(c):null;
