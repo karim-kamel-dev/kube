@@ -3366,6 +3366,42 @@ function dissolveGroup(selG,perMesh){
 
 // ---- weld T-junctions: a vertex standing in the middle of an edge gets that edge
 // split on BOTH sides at once, so the shell is welded instead of just touching ----
+// ---- topology audit: the four numbers a mesh has to keep before and after any operation ----
+// open = boundary edges (one triangle), non-manifold = more than two, flipped = an edge whose two
+// triangles walk it the same way (the faces disagree about which side is out), ngons = faces the
+// face layer carries with more than four sides. Cheap enough to call after every op.
+function topoAudit(){
+ if(!core)return null;
+ const dirOf=(ti,a,b)=>{const t=core.T[ti];if(!t)return 0;
+  for(let k=0;k<3;k++){const u=t.v[k],w=t.v[(k+1)%3];
+   if(u===a&&w===b)return 1;if(u===b&&w===a)return -1}
+  return 0};
+ let open=0,nonmanifold=0;
+ const flipE=[],flipT=new Set();
+ core.E.forEach(e=>{
+  const c=e.t?e.t.length:0;
+  if(c===1)open++;
+  else if(c>2)nonmanifold++;
+  if(c===2){
+   const d0=dirOf(e.t[0],e.a,e.b),d1=dirOf(e.t[1],e.a,e.b);
+   if(d0&&d1&&d0===d1){flipE.push([e.a,e.b]);flipT.add(e.t[0]);flipT.add(e.t[1])}
+  }
+ });
+ let ngons=0;
+ if(core.F)core.F.forEach(F=>{if(F.t&&F.t.length>4)ngons++});
+ // duplicate triangles: the same three vertices twice. buildCore welds vertices by position, so two
+ // coincident triangles land on the same triple and show up here rather than as a closed surface.
+ const seen=new Map();let dupTris=0,zeroTris=0;
+ core.T.forEach(t=>{const k=[t.v[0],t.v[1],t.v[2]].sort((a,b)=>a-b).join('_');
+  if(seen.has(k))dupTris++;else seen.set(k,1);
+  const A=core.V[t.v[0]].p,B=core.V[t.v[1]].p,C=core.V[t.v[2]].p;
+  const ab=new THREE.Vector3().subVectors(B,A),ac=new THREE.Vector3().subVectors(C,A);
+  if(new THREE.Vector3().crossVectors(ab,ac).lengthSq()<1e-14)zeroTris++;});
+ return {tris:core.T.length,verts:core.V.length,edges:core.E.length,
+  open,nonmanifold,flippedEdges:flipE.length,flippedTris:flipT.size,
+  flippedFaces:(function(){const f=new Set();flipT.forEach(ti=>{const fi=core.fOf?core.fOf[ti]:-1;if(fi>=0)f.add(fi)});return f.size})(),
+  ngons,dupTris,zeroTris};
+}
 function weldTJunctions(tol){
  if(!core)return 0;
  const th=(tol===undefined||tol===null)?0.0015:tol;
@@ -6750,7 +6786,7 @@ try{window.__holeTool=ringHole}catch(e){}
   return r;
  };
 }
-window.edApi={enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:()=>lastSurf,mark:surfMark,knife:knifeCut,knifepath:knifePath,kpts:()=>kpPts.map(p=>p.map(v=>+v.toFixed(4))),karm:(v)=>{if(v===true){kpArm=true;kpPts=[];kpPaint()}else if(v===false)kpOff();return {arm:kpArm,n:kpPts.length}},spin:spinSel,cur:()=>obj,mode:()=>mode,setMode,tapAt,extrude:extrudeSel,extrudeslide:extrudeSlide,extrudenorm:extrudeNormalSel,extrudeindiv:extrudeIndivSel,inset:insetSel,subdivide:subdivideSel,bridge:bridgeSel,symmetrize:symmetrizeSel,inseteach:insetEach,insetregion:insetRegion,holeauto:holeSel,merge:mergeByDistance,shade:shadeSel,weld:weldTJunctions,crease:creaseSel,del:deleteSel,dissolve:dissolveFaces,fill:fillSel,insetslide:insetSlide,bevel:bevelSel,loopcut:loopCutSel,loopslide:loopSlide,lock:(a)=>{lockAxis=a||null;paintBar();return lockAxis},lockAxis:()=>lockAxis,screen:()=>core?core.V.map(v=>{const s=scr(v.p);return [Math.round(s.x),Math.round(s.y)]}):[],pts:()=>selVerts().map(i=>({i,p:core.V[i].p.toArray().map(v=>+v.toFixed(3))})),moves:()=>window.__edMoves||0,tj:()=>{if(!core)return 0;let n=0;const ab=new THREE.Vector3(),ap=new THREE.Vector3();core.E.forEach(e=>{const A=core.V[e.a].p,B=core.V[e.b].p;ab.subVectors(B,A);const L2=ab.lengthSq();if(L2<1e-12)return;core.V.forEach((v,i)=>{if(i===e.a||i===e.b)return;const t=ap.subVectors(v.p,A).dot(ab)/L2;if(t<=.02||t>=.98)return;const q=A.clone().addScaledVector(ab,t);if(q.distanceTo(v.p)<1.5e-3)n++})});return n},dragpx:()=>({loop:(lcSnap&&lcSnap.px)||0,inset:(inSnap&&inSnap.px)||0}),faces:()=>core?core.F.map((f,i)=>({i,n:f.n.toArray().map(v=>+v.toFixed(2))})):[],fcent:()=>core?core.F.map(F=>{const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));return k?[+(c.x/k).toFixed(3),+(c.y/k).toFixed(3),+(c.z/k).toFixed(3)]:null}):[],selVset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.V[i]);if(L.length&&mode!=='v')setMode('v');selV.clear();L.forEach(i=>selV.add(i));paintSel();hud();return selV.size},selFset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.F[i]);if(L.length&&mode!=='f')setMode('f');selF.clear();L.forEach(i=>selF.add(i));paintSel();hud();return selF.size},selEset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.E[i]);if(L.length&&mode!=='e')setMode('e');selE.clear();L.forEach(i=>selE.add(i));paintSel();hud();return selE.size},faceLoop:(fi)=>{if(!core)return null;const l=core.loopOf(fi);return l?l.slice():null},join:joinObjects,joinAudit:()=>window.__joinAudit||null,faceUnion:(fi)=>{if(!core||!core.F[fi])return null;return core.unionLoops(core.F[fi].t)},mergeAudit:()=>{window.__mergeAudit=[];return true},merged:()=>window.__mergeAudit||[],cageSrc:()=>{if(!core)return null;const out=[];core.meshes.forEach(m=>{const rr=(m.userData&&m.userData.edCage&&m.userData.edCage.rings)||[];rr.forEach((x,i)=>{if(x&&x.src)out.push({ring:i,n:x.v.length,src:x.src.length})})});return out},faceLoops:()=>core?core.F.map((f,i)=>core.loopOf(i)||[]):[],edges:()=>core?core.E.map(e=>({a:e.a,b:e.b,t:(e.t||[]).length,pa:core.V[e.a].p.toArray().map(v=>+v.toFixed(4)),pb:core.V[e.b].p.toArray().map(v=>+v.toFixed(4))})):[],state:()=>({on,mode,obj:obj&&obj.userData&&obj.userData.name,v:selV.size,e:selE.size,f:selF.size,V:core?core.V.length:0,E:core?core.E.length:0,F:core?core.F.length:0,T:core?core.T.length:0}),
+window.edApi={topo:topoAudit,enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:()=>lastSurf,mark:surfMark,knife:knifeCut,knifepath:knifePath,kpts:()=>kpPts.map(p=>p.map(v=>+v.toFixed(4))),karm:(v)=>{if(v===true){kpArm=true;kpPts=[];kpPaint()}else if(v===false)kpOff();return {arm:kpArm,n:kpPts.length}},spin:spinSel,cur:()=>obj,mode:()=>mode,setMode,tapAt,extrude:extrudeSel,extrudeslide:extrudeSlide,extrudenorm:extrudeNormalSel,extrudeindiv:extrudeIndivSel,inset:insetSel,subdivide:subdivideSel,bridge:bridgeSel,symmetrize:symmetrizeSel,inseteach:insetEach,insetregion:insetRegion,holeauto:holeSel,merge:mergeByDistance,shade:shadeSel,weld:weldTJunctions,crease:creaseSel,del:deleteSel,dissolve:dissolveFaces,fill:fillSel,insetslide:insetSlide,bevel:bevelSel,loopcut:loopCutSel,loopslide:loopSlide,lock:(a)=>{lockAxis=a||null;paintBar();return lockAxis},lockAxis:()=>lockAxis,screen:()=>core?core.V.map(v=>{const s=scr(v.p);return [Math.round(s.x),Math.round(s.y)]}):[],pts:()=>selVerts().map(i=>({i,p:core.V[i].p.toArray().map(v=>+v.toFixed(3))})),moves:()=>window.__edMoves||0,tj:()=>{if(!core)return 0;let n=0;const ab=new THREE.Vector3(),ap=new THREE.Vector3();core.E.forEach(e=>{const A=core.V[e.a].p,B=core.V[e.b].p;ab.subVectors(B,A);const L2=ab.lengthSq();if(L2<1e-12)return;core.V.forEach((v,i)=>{if(i===e.a||i===e.b)return;const t=ap.subVectors(v.p,A).dot(ab)/L2;if(t<=.02||t>=.98)return;const q=A.clone().addScaledVector(ab,t);if(q.distanceTo(v.p)<1.5e-3)n++})});return n},dragpx:()=>({loop:(lcSnap&&lcSnap.px)||0,inset:(inSnap&&inSnap.px)||0}),faces:()=>core?core.F.map((f,i)=>({i,n:f.n.toArray().map(v=>+v.toFixed(2))})):[],fcent:()=>core?core.F.map(F=>{const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));return k?[+(c.x/k).toFixed(3),+(c.y/k).toFixed(3),+(c.z/k).toFixed(3)]:null}):[],selVset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.V[i]);if(L.length&&mode!=='v')setMode('v');selV.clear();L.forEach(i=>selV.add(i));paintSel();hud();return selV.size},selFset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.F[i]);if(L.length&&mode!=='f')setMode('f');selF.clear();L.forEach(i=>selF.add(i));paintSel();hud();return selF.size},selEset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.E[i]);if(L.length&&mode!=='e')setMode('e');selE.clear();L.forEach(i=>selE.add(i));paintSel();hud();return selE.size},faceLoop:(fi)=>{if(!core)return null;const l=core.loopOf(fi);return l?l.slice():null},join:joinObjects,joinAudit:()=>window.__joinAudit||null,faceUnion:(fi)=>{if(!core||!core.F[fi])return null;return core.unionLoops(core.F[fi].t)},mergeAudit:()=>{window.__mergeAudit=[];return true},merged:()=>window.__mergeAudit||[],cageSrc:()=>{if(!core)return null;const out=[];core.meshes.forEach(m=>{const rr=(m.userData&&m.userData.edCage&&m.userData.edCage.rings)||[];rr.forEach((x,i)=>{if(x&&x.src)out.push({ring:i,n:x.v.length,src:x.src.length})})});return out},faceLoops:()=>core?core.F.map((f,i)=>core.loopOf(i)||[]):[],edges:()=>core?core.E.map(e=>({a:e.a,b:e.b,t:(e.t||[]).length,pa:core.V[e.a].p.toArray().map(v=>+v.toFixed(4)),pb:core.V[e.b].p.toArray().map(v=>+v.toFixed(4))})):[],state:()=>({on,mode,obj:obj&&obj.userData&&obj.userData.name,v:selV.size,e:selE.size,f:selF.size,V:core?core.V.length:0,E:core?core.E.length:0,F:core?core.F.length:0,T:core?core.T.length:0}),
  // the osh layer's own numbers, for the tests: edge face counts, twin symmetry, ring closure, and the
  // ring's area against the area of the triangles the face was built from
  osh:()=>core&&core.osh?{V:core.osh.V.length,E:core.osh.E.length,F:core.osh.F.length,HE:core.osh.HE.length,orphan:core.osh.orphan.length}:null,
