@@ -422,18 +422,36 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:220!important;pointer-events:none!important}',
   /* generation 23: the object card is properties + delete only: 240 x 270 = 48 header + 168 (3x56 rows) + 4 + 44 delete + 6 */
-  '#kv-window-props{position:fixed!important;left:12px!important;bottom:8px!important;width:240px!important;height:270px!important;max-height:none!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(11,14,18,.60)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;border:1px solid #1d2735!important;border-radius:16px!important;box-shadow:0 12px 32px rgba(0,0,0,.5)!important;pointer-events:auto!important;overflow:hidden!important;direction:rtl}',
+  '#kv-window-props{position:fixed!important;left:12px!important;bottom:8px!important;width:240px!important;height:270px!important;max-height:none!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.88)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;pointer-events:auto!important;overflow:hidden!important;direction:rtl}',
   '#kv-window-props[data-on="1"]{display:flex!important}',
   '#kv-window-props .tb{height:48px!important;flex:0 0 48px!important;display:flex;align-items:center;gap:8px;padding:0 12px 0 0;border-bottom:0;font:600 14px/20px '+FONT+';color:#dbe6f2;direction:rtl}',
   '#kv-window-props .tb .x{margin-inline-start:auto;width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px}',
   '#kv-window-props .tb #kv-props-title{font:600 14px/20px '+FONT+'!important;white-space:nowrap}',
-  '#kv-window-props .bd{display:flex!important;flex-direction:column!important;padding:0 7px 4px!important;box-sizing:border-box!important;overflow:hidden!important;width:100%!important;gap:0!important;direction:rtl}',
+  '#kv-window-props .bd{display:flex!important;flex-direction:column!important;padding:0 8px 6px!important;box-sizing:border-box!important;overflow:hidden!important;width:100%!important;gap:0!important;direction:rtl}',
   '#kv-window-props .row{display:flex;align-items:center;gap:4px;width:224px;height:56px;flex:0 0 56px;box-sizing:border-box;min-width:0}',
   '#kv-window-props .row .lb{flex:0 0 56px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right;white-space:nowrap}',
   '#kv-window-props .row .u{flex:0 0 20px;background:none!important;border:0!important;font:400 11px/16px '+FONT+';color:#9BA7B7;text-align:center;direction:ltr}',
   '#kv-window-props .cell{flex:0 0 44px;width:44px;height:44px;box-sizing:border-box;border-radius:12px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;touch-action:none;cursor:ew-resize}',
   '#kv-window-props .cell .ax{font:600 10px/12px '+FONT+';color:#9BA7B7}',
   '#kv-window-props .cell .v{font:500 13px/16px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}',
+  /* generation 22: the numeric keypad, 4x4 = 16 keys 52x44 in 220x188, inside the 352-tall input state */
+  '#kv-window-props[data-in="1"]{height:352px!important}',
+  '#kv-window-props .in{display:none;flex-direction:column;flex:0 0 auto;width:100%;box-sizing:border-box;padding:0 8px;direction:rtl}',
+  '#kv-window-props[data-in="1"] .in{display:flex}',
+  '#kv-window-props[data-in="1"] .bd{display:none!important}',
+  '#kv-window-props .in .vrow{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:8px;width:224px;box-sizing:border-box}',
+  '#kv-window-props .in .vrow .l{font:500 13px/19px '+FONT+';color:#c7d2e0}',
+  '#kv-window-props .in .vrow .u{font:400 11px/16px '+FONT+';color:#9BA7B7}',
+  '#kv-window-props .in .vrow .b{margin-inline-start:auto;font:600 17px/24px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}',
+  '#kv-window-props .kpad{height:196px;flex:0 0 196px;display:flex;flex-direction:column;gap:4px;padding:4px 0;box-sizing:border-box;align-items:flex-start}',
+  '#kv-window-props .krow{display:flex;gap:4px;width:220px;height:44px;flex:0 0 44px;flex-direction:row-reverse}',
+  '#kv-window-props .krow button{width:52px;height:44px;flex:0 0 52px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 15px/20px '+FONT+';padding:0}',
+  '#kv-window-props .krow button.fn{color:#9BA7B7}',
+  '#kv-window-props .ftr{height:52px;flex:0 0 52px;display:flex;align-items:center;gap:8px;width:224px;box-sizing:border-box}',
+  '#kv-window-props .ftr button{height:44px;flex:1 1 0;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(0,0,0,.26);color:#dbe6f2;font:600 13px/19px '+FONT+'}',
+  '#kv-window-props .ftr button#kv-props-apply{background:rgba(168,224,99,.15);border-color:rgba(168,224,99,.42);color:#C9F58C}',
+  '#kv-window-props .ftr button#kv-props-apply[disabled]{opacity:.4}',
+  '#kv-window-props .row.flash{background:rgba(168,224,99,.15);border-radius:12px}',
   '#kv-window-props .del{flex:0 0 44px;width:224px;height:44px;margin-top:4px;border:0;border-radius:12px;background:#E06A61;color:#fff;font:600 13px/19px '+FONT+';display:flex;align-items:center;justify-content:center;gap:6px}',
   /* generation 21/23: the dimension line, 240x44 at left 12 / top 578 */
   '#kv-dim{position:fixed;left:12px;top:578px;width:240px;height:44px;box-sizing:border-box;display:none;align-items:center;gap:8px;padding:0 12px;background:rgba(11,14,18,.60);backdrop-filter:blur(12px);border:1px solid #1d2735;border-radius:12px;direction:rtl;pointer-events:none;z-index:215;color:#dbe6f2}',
@@ -620,6 +638,8 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  var chipRow=null, chipName='';
  function showChip(b,name){
   var e=chipEl(); if(!e||!b)return;
+  /* the chip is for the collapsed row (48, icon only): an armed row carries its name inside */
+  if(b.dataset.on==='1'){ e.style.display='none'; return }
   chipRow=b; chipName=name;
   e.textContent=name; e.style.display='flex';
   var w=e.getBoundingClientRect().width||120;
@@ -665,6 +685,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    b.style.width = (armed?railWidth():48)+'px';
   });
   if(rail) rail.classList.toggle('armed', !!armed);
+  if(chip&&chipRow&&chip.style.display!=='none'&&chipRow.dataset.on==='1'){ chip.style.display='none'; if(chipT){clearTimeout(chipT);chipT=0} }
  }
 
 /* ---- kv-window-props: generation 23, properties + delete, no command buttons ---- */
@@ -742,12 +763,12 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  function winBox(k,title){
   if(WINS[k])return WINS[k];
   var el=d.createElement('section'); el.className='kv-win'; el.dataset.k=k;
-  el.style.cssText='position:fixed;left:12px;bottom:392px;width:240px;display:none;flex-direction:column;background:rgba(11,14,18,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid #1d2735;border-radius:16px;overflow:hidden;pointer-events:auto;direction:rtl';
+  el.style.cssText='position:fixed;left:12px;bottom:392px;width:240px;display:none;flex-direction:column;background:rgba(20,22,26,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:0;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden;pointer-events:auto;direction:rtl';
   var tb=d.createElement('div'); tb.style.cssText='height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 0 0 12px;border-bottom:1px solid #1a2432;font:600 14px/20px '+FONT+';color:#dbe6f2';
   var t=d.createElement('span'); t.textContent=title; tb.appendChild(t);
   var x=d.createElement('button'); x.textContent='✕'; x.style.cssText='margin-inline-start:auto;width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px';
   x.onclick=function(){ closeWin() }; tb.appendChild(x);
-  var bd=d.createElement('div'); bd.style.cssText='display:flex;flex-direction:column;overflow-y:auto;max-height:calc(100vh - 120px)';
+  var bd=d.createElement('div'); bd.style.cssText='display:flex;flex-direction:column;overflow-y:auto;max-height:calc(100vh - 120px);padding:0 8px;box-sizing:border-box';
   el.appendChild(tb); el.appendChild(bd);
   var host=d.getElementById('kv-windows')||d.body; host.appendChild(el);
   WINS[k]={el:el,body:bd}; return WINS[k];
@@ -911,20 +932,24 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  }
  function wireCell(cell,g,idx){
   /* generation 23: a horizontal drag of 8px is one step (0.001 m / 1 deg / 0.01 scale), and a drag does not
-     change the selection */
-  var x0=0,base=0,on=false;
+     change the selection. A tap under 8px opens the numeric keypad on that cell. */
+  var x0=0,base=0,on=false,moved=0;
   cell.addEventListener('pointerdown',function(ev){
    if(!SEL)return; ev.preventDefault();
-   on=true; x0=ev.clientX; base=curVal(g,idx);
+   on=true; moved=0; x0=ev.clientX; base=curVal(g,idx);
    try{ cell.setPointerCapture(ev.pointerId) }catch(e){}
   });
   cell.addEventListener('pointermove',function(ev){
    if(!on)return;
+   moved=Math.max(moved,Math.abs(ev.clientX-x0));
    var steps=Math.round((ev.clientX-x0)/8);
    applyVal(g,idx,base+steps*STEP[g]);
    paintProps();
   });
-  ['pointerup','pointercancel'].forEach(function(e){ cell.addEventListener(e,function(){ on=false }) });
+  ['pointerup','pointercancel'].forEach(function(e){ cell.addEventListener(e,function(ev){
+   var was=on; on=false;
+   if(was&&e==='pointerup'&&moved<8) openKeypad(g,idx,cell);
+  }) });
  }
  function buildProps(){
   if(!pw||pw.dataset.built)return; pw.dataset.built='1';
@@ -965,6 +990,85 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    });
   });
  }
+
+ /* ---- generation 22: the numeric keypad in the card. 4x4 = 16 keys 52x44 in 220x188, the card 240x352
+    (48 header + 56 value row + 196 keypad + 52 footer). Digits read left to right, the numbers are LTR. ---- */
+ var INPUT={on:false,g:'pos',idx:0,buf:'0',base:0,rowEl:null};
+ function keypadEl(){
+  var wrap=d.createElement('div'); wrap.className='in';
+  var vr=d.createElement('div'); vr.className='vrow';
+  var l=d.createElement('span'); l.className='l'; l.id='kv-kp-l';
+  var u=d.createElement('span'); u.className='u'; u.id='kv-kp-u';
+  var b=d.createElement('span'); b.className='b'; b.id='kv-kp-b'; b.textContent='0';
+  vr.appendChild(l); vr.appendChild(u); vr.appendChild(b); wrap.appendChild(vr);
+  var kp=d.createElement('div'); kp.className='kpad';
+  var KEYS=['1','2','3','⌫','4','5','6','C','7','8','9','−','.','0','±','+'];
+  for(var r=0;r<4;r++){
+   var row=d.createElement('div'); row.className='krow';
+   for(var c=0;c<4;c++){
+    var k=KEYS[r*4+c];
+    var bt=d.createElement('button'); bt.textContent=k; bt.dataset.k=k;
+    if('⌫C−±+'.indexOf(k)>=0) bt.className='fn';
+    (function(kk){ bt.addEventListener('click',function(){ keyPress(kk) }) })(k);
+    row.appendChild(bt);
+   }
+   kp.appendChild(row);
+  }
+  wrap.appendChild(kp);
+  var ftr=d.createElement('div'); ftr.className='ftr';
+  var cn=d.createElement('button'); cn.textContent='إلغاء'; cn.onclick=function(){ closeKeypad(false) };
+  var ap=d.createElement('button'); ap.id='kv-props-apply'; ap.textContent='تطبيق'; ap.onclick=function(){ closeKeypad(true) };
+  ftr.appendChild(cn); ftr.appendChild(ap); wrap.appendChild(ftr);
+  return wrap;
+ }
+ function openKeypad(g,idx,cell){
+  if(!pw||!SEL)return;
+  INPUT.on=true; INPUT.g=g; INPUT.idx=idx; INPUT.rowEl=cell?cell.parentNode:null;
+  INPUT.base=curVal(g,idx);
+  INPUT.buf = (g==='rot')? INPUT.base.toFixed(1) : INPUT.base.toFixed(3);
+  if(!pw.querySelector('.in')) pw.appendChild(keypadEl());
+  pw.dataset.in='1';
+  paintKeypad();
+ }
+ function keyPress(k){
+  var g=INPUT.g;
+  if(k==='C'){ INPUT.buf='0' }
+  else if(k==='⌫'){ INPUT.buf = INPUT.buf.length>1? INPUT.buf.slice(0,-1) : '0' }
+  else if(k==='±'){ INPUT.buf = INPUT.buf.charAt(0)==='-'? INPUT.buf.slice(1) : '-'+INPUT.buf }
+  else if(k==='−'){ INPUT.buf=String(+(((parseFloat(INPUT.buf)||0)-STEP[g]).toFixed(4))) }
+  else if(k==='+'){ INPUT.buf=String(+(((parseFloat(INPUT.buf)||0)+STEP[g]).toFixed(4))) }
+  else if(k==='.'){ if(INPUT.buf.indexOf('.')<0) INPUT.buf+='.' }
+  else {
+   var dot=INPUT.buf.indexOf('.');
+   if(dot>=0 && INPUT.buf.length-dot-1>=3){ paintKeypad(); return }
+   INPUT.buf = (INPUT.buf==='0')? k : INPUT.buf+k;
+  }
+  paintKeypad();
+ }
+ function paintKeypad(){
+  var b=d.getElementById('kv-kp-b'), ap=d.getElementById('kv-props-apply');
+  var l=d.getElementById('kv-kp-l'), u=d.getElementById('kv-kp-u');
+  if(l) l.textContent = INPUT.g==='pos'?'الموضع':(INPUT.g==='rot'?'الدوران':'الحجم');
+  if(u) u.textContent = INPUT.g==='pos'?'م':(INPUT.g==='rot'?'°':'×');
+  if(b) b.textContent = INPUT.buf;
+  /* «.» on its own is not a value: تطبيق stays disabled until a digit follows it */
+  var ok = /^-?\d+(\.\d{1,3})?$/.test(INPUT.buf);
+  if(ap) ap.disabled = !ok;
+ }
+ function closeKeypad(apply){
+  if(!INPUT.on)return;
+  if(apply){
+   var v=parseFloat(INPUT.buf);
+   if(isFinite(v)){
+    applyVal(INPUT.g,INPUT.idx,v);
+    var r=INPUT.rowEl;
+    if(r){ r.classList.add('flash'); setTimeout(function(){ r.classList.remove('flash') },600) }
+   }
+  }
+  INPUT.on=false; if(pw) delete pw.dataset.in;
+  paintProps(); paintDim();
+ }
+ window.__kvKeypad={open:openKeypad,press:keyPress,close:closeKeypad,state:function(){return {on:INPUT.on,g:INPUT.g,idx:INPUT.idx,buf:INPUT.buf}}};
 
  /* ---- the regions are the shell's own; the old shell adopts body children into #rs-live and hides
     them, so every region is held at the document root with inline geometry no stylesheet can take back ---- */
@@ -1077,6 +1181,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   }
   c.addEventListener('pointerdown',function(ev){
    if(ev.isPrimary===false)return; cancel(); x0=ev.clientX; y0=ev.clientY;
+   try{ if(INPUT.on) closeKeypad(false) }catch(e){}
    t=setTimeout(function(){ t=0;
     var o=pick(x0,y0);
     if(o){ try{ window.select(o) }catch(e){}; openProps(true) }
