@@ -1782,7 +1782,8 @@
  function ctxTick(){
   var st=null; try{ st=window.edApi&&edApi.state?edApi.state():null }catch(e){}
   var f=st?st.f:0, n=st?st.v:0;
-  var want=!!(st&&st.on&&(f>0||n>0)&&!WIN_OPEN);
+  /* a card above the strip hides it (the props card reaches down to 776 and would sit over it) */
+  var want=!!(st&&st.on&&(f>0||n>0)&&!WIN_OPEN&&!propsOpen());
   var label=(f>0?'الوش · '+f:'الرأس · '+n);
   if(CTX.chip) CTX.chip.textContent=label;
   if(want){
