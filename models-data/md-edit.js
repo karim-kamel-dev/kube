@@ -1545,13 +1545,13 @@ function paintBar(){paintSnap();
 function setMode(m){mode=m;paintBar();
  if(m==='v'){selE.clear();selF.clear()}else if(m==='e'){selV.clear();selF.clear()}else{selV.clear();selE.clear()}
  paintSel();hud();}
-function firstMesh(o){let m=null;o.traverse(x=>{if(!m&&x.isMesh&&!x.userData.shadow)m=x});return m}
-function bigMesh(o){let best=null,bt=-1;o.traverse(x=>{if(!x.isMesh||x.userData.shadow)return;
+function firstMesh(o){let m=null;o.traverse(x=>{if(!m&&x.isMesh&&!x.userData.shadow&&!x.userData.s)m=x});return m}
+function bigMesh(o){let best=null,bt=-1;o.traverse(x=>{if(!x.isMesh||x.userData.shadow||x.userData.s)return;
  const g=x.geometry;if(!g||!g.attributes||!g.attributes.position)return;
  const n=g.index?g.index.count:g.attributes.position.count;if(n>bt){bt=n;best=x}});return best}
 let lastTap=null;
 let selAuto=true,auEl=null,smEl=null;
-function meshesOf(o){const out=[];o.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&x.geometry&&x.geometry.attributes&&x.geometry.attributes.position&&x.geometry.attributes.position.count)out.push(x)});return out}
+function meshesOf(o){const out=[];o.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&!x.userData.s&&x.geometry&&x.geometry.attributes&&x.geometry.attributes.position&&x.geometry.attributes.position.count)out.push(x)});return out}
 // the bar used to float over the canvas and swallow taps meant for the mesh: a tap on a face landed
 // on the bar's own param row instead of the model. The canvas now ends where the bar begins, so
 // every pixel above the bar belongs to the model, and picking (which measures against the canvas
@@ -4294,7 +4294,7 @@ window.addEventListener('pointerdown',e=>{
  d0={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
  // a press on an already-selected face arms a drag but runs nothing: the press has to stay a tap,
  // because tapping that face again is what steps the surface down to the single face
- if(selAuto&&core&&selF.size){
+ if(core&&selF.size&&(selAuto||mode==='f')){
   try{
    const fi=pickFace(e.clientX,e.clientY);
    if(fi>=0&&selF.has(fi)){
@@ -7176,7 +7176,9 @@ function moveSelBy(dx,dy,dz,final){
  if(final){window.__edMoveBusy=0;try{hist.hold=false;histCommit()}catch(e){}}
  return idx.size;
 }
-window.edApi={pickAt,topo:topoAudit,enter,exit,showTool,leaveTool,moveSel:moveSelBy,decimate:decimateSel,
+window.edApi={pickAt,topo:topoAudit,
+ auto:(v)=>{selAuto=v!==false;try{if(auEl)auEl.classList.toggle('on',selAuto)}catch(e){};
+  if(selAuto){selV.clear();selE.clear();selF.clear();paintSel();hud()}else hideSelMenu();return selAuto},enter,exit,showTool,leaveTool,moveSel:moveSelBy,decimate:decimateSel,
  // the pivot hook: set a point to scale (and rotate) about, or null to go back to the selection's
  // own centre. getPivot answers what is set now, as an array, or null.
  // arm a handle from outside: the tool name and the handle's own elements live in this closure, and the

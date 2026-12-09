@@ -238,6 +238,7 @@
     var ok=edApi.enter();
     if(!ok){paintModes();return}
    }
+   try{if(edApi.auto)edApi.auto(false)}catch(e){}
    edApi.setMode(id);
   }catch(e){try{console.warn('[kk-toolstrip] mode',id,e)}catch(_){}}
   paintModes();
