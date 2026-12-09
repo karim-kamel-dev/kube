@@ -3400,8 +3400,11 @@ function deleteSel(kind){
 }
 
 // ---- dissolve: fold the selected faces into one face ----
-function dissolveFaces(){
+function dissolveFaces(tolDot){
  if(!selF.size){if(window.alert)alert('اختار وش الأول (وضع الوش) وبعدين حل');return false}
+ // how parallel two faces have to be to be dissolved together. 0.9995 is "the same plane" for the
+ // plain tool; decimate passes cos(angle) so it can also take a face that is a few degrees off.
+ const DOT=(tolDot===undefined||tolDot===null)?0.9995:+tolDot;
  const groups=[];
  const vset=fi=>{const q=new Set();core.F[fi].t.forEach(ti=>core.T[ti].v.forEach(v=>q.add(v)));return q};
  const used=new Set();
@@ -3413,7 +3416,7 @@ function dissolveFaces(){
   while(grew){grew=false;
    selF.forEach(fj=>{
     if(used.has(fj)||!core.F[fj])return;
-    if(core.F[fj].n.dot(n0)<0.9995)return;
+    if(core.F[fj].n.dot(n0)<DOT)return;
     const vs=vset(fj);
     const touch=g.some(gf=>{const gv=vset(gf);let hit=false;vs.forEach(v=>{if(gv.has(v))hit=true});return hit});
     if(!touch)return;
@@ -3426,7 +3429,10 @@ function dissolveFaces(){
  const perMesh=new Map();
  core.meshes.forEach(m=>perMesh.set(m,{verts:[],tris:[],vmap:new Map(),inv:new THREE.Matrix4().copy(m.matrixWorld).invert(),skip:new Set()}));
  let did=false;
- groups.forEach(g=>{if(dissolveGroup(g,perMesh))did=true});
+ // a group of one face has nothing to merge into: it used to go through dissolveGroup, come back
+ // true, and the tool cleared the selection and reported success while the mesh did not move at all
+ // (measured: cube, one face selected -> 8V/12E/6F/12T before and after, returned true, no message)
+ groups.forEach(g=>{if(g.length<2)return;if(dissolveGroup(g,perMesh))did=true});
  if(!did)return false;
  perMesh.forEach((rec,m)=>{if(rec.skip.size)commitMesh(m,rec.verts,rec.tris,rec.skip)});
  selV.clear();selE.clear();selF.clear();
@@ -7096,6 +7102,26 @@ function pickAt(x,y){
  let sfc=null; if(f>=0){ try{ sfc=surfaceFaces(f,surfDeg()) }catch(err){ sfc=null } }
  return {mode,v,e,f,surface:sfc,sel:{v:selV.size,e:selE.size,f:selF.size}};
 }
+/* one voice for a tool that cannot act. The editor's own bar has window.toast, the page may only have
+   alert, and a caller with neither still gets a console line - but the user never gets nothing. */
+function say(msg){
+ try{if(window.toast){window.toast(msg);return true}}catch(e){}
+ try{if(window.alert){window.alert(msg);return true}}catch(e){}
+ try{console.warn('[ed] '+msg)}catch(e){}
+ return false;
+}
+try{window.__edSay=say}catch(e){}
+/* تقليل الوشوش (decimate): dissolve every group of faces that sit on (nearly) the same plane into one
+   face, which is Blender's Decimate in its Planar mode. The angle is how far off the plane a face may
+   sit before it counts as a different plane. Returns how many faces went away. */
+function decimateSel(angleDeg){
+ if(!core)return 0;
+ const a=Math.max(0,Math.min(89,(angleDeg===undefined||angleDeg===null)?5:+angleDeg||0));
+ const f0=core.F.length;
+ let ok=false;try{ok=dissolveFaces(Math.cos(a*Math.PI/180))}catch(e){ok=false}
+ const f1=core.F.length;
+ return ok&&f1<f0?(f0-f1):0;
+}
 /* the shell's gizmo moves a selection along an axis; every selected vertex moves by the same world
    delta, written back once at the end of the drag. begin/final keep one history step per gesture. */
 function moveSelBy(dx,dy,dz,final){
@@ -7115,7 +7141,7 @@ function moveSelBy(dx,dy,dz,final){
  if(final){window.__edMoveBusy=0;try{hist.hold=false;histCommit()}catch(e){}}
  return idx.size;
 }
-window.edApi={pickAt,topo:topoAudit,enter,exit,moveSel:moveSelBy,
+window.edApi={pickAt,topo:topoAudit,enter,exit,moveSel:moveSelBy,decimate:decimateSel,
  // the pivot hook: set a point to scale (and rotate) about, or null to go back to the selection's
  // own centre. getPivot answers what is set now, as an array, or null.
  // arm a handle from outside: the tool name and the handle's own elements live in this closure, and the
@@ -7694,7 +7720,7 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
      const m2=(nm==='رؤوس')
       ?(lbl+' محتاج '+need+' مختار — إنت في وضع «رؤوس»، حوّل لوضع «وش» واختار وش')
       :(lbl+' مش لاقي '+need+' ينفّذ عليه في وضع «'+nm+'» — اختار '+need+' الأول');
-     if(window.toast)window.toast(m2);
+     say(m2);
     }catch(e){}
    }
    // the snapshot: the ops are wrapped inside the closure so a button call commits one, but edApi holds
@@ -7702,6 +7728,46 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
    // with nothing to go back to. Measured: subdivide through edApi returned true and undo() then
    // answered false.
    if(r){try{histCommit()}catch(e){}}
+   return r;
+  };
+ });
+})();
+
+/* the tools that could not act and said nothing. The shell calls edApi directly, so the sentence the
+   old toolbar hook spoke never reached it: measured on the head of 2026-12-09, dissolve on one face
+   returned true with the mesh unchanged and the selection gone, and merge/weld answered 0 with nothing
+   on screen. A tool that cannot act now says why, in the guard's own voice. */
+(function(){
+ if(!window.edApi)return;
+ /* this block sits outside the editor's closure, so it reaches the voice through the handle */
+ const say=(typeof window.__edSay==='function')?window.__edSay:function(m){
+  try{if(window.alert)window.alert(m);return true}catch(e){}
+  try{console.warn('[ed] '+m)}catch(e){}return false};
+ const why={
+  dissolve:'حل الأوش محتاج وشين على نفس المستوى على الأقل — اللي مختاره مالوش جار يندمج فيه',
+  decimate:'تقليل الوشوش محتاج وشين على نفس المستوى أو قريبين منه — مفيش حاجة تتقلل هنا',
+  merge:'مفيش نقط قريبة تندمج في المسافة دي — قرّب المسافة أو اختار النقط اللي عايز تدمجها',
+  weld:'مفيش نقط واقفة في نص ضلع محتاجة لحام'
+ };
+ Object.keys(why).forEach(function(k){
+  const f=window.edApi[k];
+  if(typeof f!=='function')return;
+  window.edApi[k]=function(){
+   const s0=(function(){try{return window.edApi.state()}catch(e){return null}})();
+   // the op speaks for itself when it knows why it stopped ("اختار وش الأول"); only a silent refusal
+   // needs this sentence, so the two never stack up on screen
+   let said=false;
+   const t=window.toast,al=window.alert;
+   try{window.toast=function(){said=true;try{return t&&t.apply(this,arguments)}catch(e){}};
+    window.alert=function(){said=true;try{return al&&al.apply(this,arguments)}catch(e){}}}catch(e){}
+   let r=null;
+   try{r=f.apply(this,arguments)}
+   catch(e){try{window.toast=t;window.alert=al}catch(_){}say('الأداة وقعت: '+((e&&e.message)||e));return false}
+   finally{try{window.toast=t;window.alert=al}catch(e){}}
+   const s1=(function(){try{return window.edApi.state()}catch(e){return null}})();
+   if(!r){if(!said)say(why[k]);return r}
+   // a merge can move hidden duplicate corners and leave the topology the user sees exactly as it was
+   if(k==='merge'&&s0&&s1&&s0.V===s1.V&&s0.F===s1.F)say('الدمج مالقاش نقط ظاهرة تتدمج — الشبكة زي ما هي');
    return r;
   };
  });
