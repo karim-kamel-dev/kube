@@ -1,0 +1,471 @@
+/* kk-steps: the bottom of the phone, rebuilt as two rows and a card.
+
+   What the shell did before: a 58 px tab bar, a 44 px grab bar above it that showed the
+   environment name and an undo/chevron, and a sheet that slid up in three heights carrying a
+   3-column grid of items and, sometimes, a whole floating panel adopted into it.
+
+   What it is now:
+     - the tab bar is the selector: the same tool tabs, moved into a 56 px strip that is always
+       there, with undo and redo fixed at its right end and layers fixed at its left end;
+     - above it, one 56 px row that holds the next step only: the items of the tool that is
+       open, as chips in one scrolling row. While the mesh edit tools are on, that row is the
+       mesh strip (kk-toolstrip), which already is the step;
+     - a panel that the app opens for a step (layers, materials, a character) comes up as a
+       card that sticks above the two rows instead of a sheet that swallows half the screen;
+     - no grab bar, no three snap heights, no auto-open of the first item.
+
+   Nothing here re-implements a tool. Every chip and every tab is the app's own button, clicked
+   where it sits: md-shell's grid buttons keep their handlers, so a step that worked before works
+   now. */
+(function(){
+ if(window.__kkSteps)return; window.__kkSteps=1;
+
+ var BAR=56, STEP=56, GAP=2;
+
+ var CSS=[
+  /* the sheet and its grab bar are gone; the panels themselves live on, in the card */
+  '#rs-sheet{display:none!important}',
+  '#rs-grab,#rs-fab,#rs-chev{display:none!important}',
+
+  /* ---- row 1: the selector ---- */
+  '#ks-bar{position:fixed;left:0;right:0;bottom:0;height:calc('+BAR+'px + env(safe-area-inset-bottom));',
+  '  padding:0 6px env(safe-area-inset-bottom);display:flex;align-items:center;gap:6px;z-index:92;',
+  '  background:rgba(11,12,14,.94);border-top:1px solid rgba(255,255,255,.10);box-sizing:border-box}',
+  '#ks-bar .ks-fx{flex:0 0 auto;width:44px;height:44px;border-radius:13px;display:flex;align-items:center;',
+  '  justify-content:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);',
+  '  color:#dcdee4;padding:0;margin:0;min-height:0}',
+  '#ks-bar .ks-fx svg{width:20px;height:20px;display:block}',
+  '#ks-bar .ks-fx:active{transform:scale(.94)}',
+  '#ks-bar .ks-fx.on{background:rgba(76,201,240,.20);border-color:rgba(76,201,240,.55);color:#bfe8ff}',
+  '#ks-bar .ks-sep{flex:0 0 auto;width:1px;height:26px;background:rgba(255,255,255,.13)}',
+  '#rs-tabs{position:static!important;left:auto!important;right:auto!important;bottom:auto!important;',
+  '  height:auto!important;min-height:0!important;flex:1 1 auto;min-width:0;display:flex!important;',
+  '  align-items:center;gap:6px;padding:0!important;margin:0;overflow-x:auto;overflow-y:hidden;',
+  '  background:transparent!important;border:0!important;box-shadow:none!important;',
+  '  scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}',
+  '#rs-tabs::-webkit-scrollbar{display:none}',
+  '#rs-tabs button{flex:0 0 auto!important;width:58px!important;height:46px!important;min-height:0!important;',
+  '  border-radius:13px!important;background:rgba(255,255,255,.06)!important;',
+  '  border:1px solid rgba(255,255,255,.10)!important;color:#b9bdc6!important;',
+  '  display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;',
+  '  padding:0!important;font-size:10px!important;line-height:1.1!important;box-shadow:none!important}',
+  '#rs-tabs button svg{width:19px;height:19px;display:block}',
+  '#rs-tabs button.on{background:#e9e9ec!important;border-color:#e9e9ec!important;color:#050506!important;',
+  '  box-shadow:none!important}',
+  '#rs-tabs button:active{transform:scale(.95)}',
+
+  /* ---- row 2: the next step ---- */
+  '#ks-step{position:fixed;left:0;right:0;bottom:calc('+(BAR+GAP)+'px + env(safe-area-inset-bottom));',
+  '  height:'+STEP+'px;padding:0 6px;display:flex;align-items:center;gap:6px;z-index:91;',
+  '  background:rgba(11,12,14,.88);border-top:1px solid rgba(255,255,255,.07);box-sizing:border-box}',
+  '#ks-step.hide{display:none!important}',
+  '#ks-chips{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;',
+  '  overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}',
+  '#ks-chips::-webkit-scrollbar{display:none}',
+  /* the app's own item grid, laid on its side: same buttons, same handlers */
+  '#ks-chips #rs-grid,#ks-card #rs-grid{display:flex!important;flex-wrap:nowrap!important;',
+  '  grid-template-columns:none!important;gap:6px!important;margin:0!important;width:auto!important;',
+  '  flex:0 0 auto!important;max-width:none!important}',
+  '#ks-chips #rs-grid h4{display:none!important}',
+  '#ks-chips #rs-grid button{flex:0 0 auto!important;width:auto!important;height:46px!important;',
+  '  min-height:0!important;padding:0 11px!important;border-radius:13px!important;',
+  '  display:flex!important;flex-direction:row!important;align-items:center;gap:7px!important;',
+  '  background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.12)!important;',
+  '  color:#dcdee4!important;font-size:11.5px!important;white-space:nowrap}',
+  '#ks-chips #rs-grid button svg{width:18px;height:18px!important;flex:0 0 18px;color:#9aa0a8}',
+  '#ks-chips #rs-grid button.on{background:#e9e9ec!important;color:#050506!important;border-color:#e9e9ec!important}',
+  '#ks-chips #rs-grid button:active{transform:scale(.96)}',
+  '#ks-chips #rs-grid input[type=search]{flex:0 0 150px;height:44px;border-radius:13px;',
+  '  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#eef0f4;padding:0 12px}',
+
+  /* ---- the card: a panel that belongs to the step, not a sheet over the model ---- */
+  '#ks-card{position:fixed;left:8px;right:8px;bottom:calc('+(BAR+GAP+STEP+8)+'px + env(safe-area-inset-bottom));',
+  '  max-height:44vh;overflow:auto;z-index:90;display:none;box-sizing:border-box;',
+  '  background:rgba(18,19,23,.97);border:1px solid rgba(255,255,255,.14);border-radius:20px;',
+  '  box-shadow:0 -8px 34px rgba(0,0,0,.55);padding:10px}',
+  '#ks-card.show{display:block}',
+  '#ks-card::-webkit-scrollbar{width:0}',
+  /* the app styles #rs-live>* as cards inside a sheet; in the card it is just the content */
+  '#ks-card #rs-live>*{background:transparent!important;border:0!important;border-radius:0!important;padding:0!important}',
+  '#ks-card #rs-live>*:not(.rs-cur){display:none!important}',
+  /* the layers tree wants the whole width and its own rows */
+  '#ks-card #lyp,#ks-card .rs-cur{width:100%!important;max-width:none!important}',
+  '#ks-card h4,#ks-card .ku-h{font-size:12px}',
+  '#ks-card #rs-live button,#ks-card #rs-view button{min-height:36px!important;font-size:11.5px!important;border-radius:12px!important}',
+  '#ks-card #rs-live input:not([type=range]),#ks-card #rs-live select{min-height:34px!important;font-size:12px!important;border-radius:11px!important}',
+  '#ks-card #rs-live>*{padding:8px!important}',
+  '#ks-card #rs-live h1,#ks-card #rs-live h2,#ks-card #rs-live h3{font-size:12.5px!important;margin:2px 0 6px!important}',
+  /* the card rides up when the step row is not there */
+  '#ks-card.nostep{bottom:calc('+(BAR+GAP+8)+'px + env(safe-area-inset-bottom))}',
+  /* the way back from a tool's items to the mesh tools */
+  '#ks-back{flex:0 0 auto;height:46px;padding:0 12px;border-radius:13px;display:none;align-items:center;gap:6px;',
+  '  background:rgba(76,201,240,.16);border:1px solid rgba(76,201,240,.45);color:#bfe8ff;font-size:11.5px;',
+  '  font-weight:600;white-space:nowrap;min-height:0}',
+  '#ks-back svg{width:16px;height:16px;transform:scaleX(-1)}',
+  '#ks-mesh{flex:1 1 auto;min-width:0;display:none;align-items:center;gap:6px}',
+  /* الخامات: the categories are the step, the swatches are the strip (addendum 3) */
+  '#ks-cats{flex:1 1 auto;min-width:0;display:none;align-items:center;gap:6px;overflow-x:auto;',
+  '  overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}',
+  '#ks-cats::-webkit-scrollbar{display:none}',
+  '#ks-cats>div{display:flex!important;flex-wrap:nowrap!important;gap:6px!important;flex:0 0 auto}',
+  '#ks-cats button{flex:0 0 auto!important;height:42px!important;min-height:0!important;padding:0 14px!important;',
+  '  border-radius:13px!important;background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.12)!important;',
+  '  color:#dcdee4!important;font-size:11.5px!important;white-space:nowrap}',
+  '#ks-sw{flex:1 1 auto;min-width:0;display:none;align-items:center;gap:6px;overflow-x:auto;',
+  '  overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}',
+  '#ks-sw::-webkit-scrollbar{display:none}',
+  '#ks-sw>div{display:flex!important;grid-template-columns:none!important;gap:6px!important;flex:0 0 auto}',
+  '#ks-sw button{flex:0 0 auto!important;width:46px!important;height:46px!important;min-height:0!important;',
+  '  border-radius:13px!important;background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.12)!important;',
+  '  color:#c9cad0!important;font-size:9.5px!important;display:flex!important;flex-direction:column!important;',
+  '  align-items:center!important;justify-content:center!important;gap:2px!important;padding:2px!important}',
+  '#ks-sw canvas{width:24px!important;height:24px!important;border-radius:7px;display:block}',
+  '#ks-sw button span,#ks-sw button{overflow:hidden;text-overflow:ellipsis}',
+  '#ks-lmir button.ks-lbtn,#ks-lbtn{flex:0 1 auto;height:42px;border-radius:13px;padding:0 12px;',
+  '  display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);',
+  '  border:1px solid rgba(255,255,255,.12);color:#cfd3da;font-size:12px;min-height:0;white-space:nowrap}',
+  '#ks-lmir button.ks-lbtn.on{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)}',
+  '#ks-listmore{flex:0 0 auto;width:40px;height:42px;border-radius:13px;display:none;align-items:center;',
+  '  justify-content:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);',
+  '  color:#b9bdc6;padding:0;min-height:0;font-size:16px;letter-spacing:1px}',
+  '#ks-mesh .ks-num{flex:1 1 0;min-width:0;height:46px;border-radius:13px;display:flex;flex-direction:column;',
+  '  align-items:center;justify-content:center;gap:0;background:rgba(255,255,255,.07);',
+  '  border:1px solid rgba(255,255,255,.12);box-sizing:border-box;padding:0 2px}',
+  '#ks-mesh .ks-num span{font-size:9px;color:#9aa0a8;line-height:1.1}',
+  '#ks-mesh .ks-num input{width:100%;touch-action:none;border:0!important;background:transparent!important;color:#eef0f4!important;',
+  '  font-size:13px!important;font-weight:600;text-align:center;padding:0!important;min-height:0!important;',
+  '  height:20px;border-radius:0!important;direction:ltr;-moz-appearance:textfield}',
+  '#ks-mesh .ks-num input::-webkit-outer-spin-button,#ks-mesh .ks-num input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}',
+  '#ks-mesh .ks-num:focus-within{border-color:rgba(76,201,240,.6);background:rgba(76,201,240,.12)}',
+  '#ks-mesh .ks-ok{flex:0 0 auto;width:44px;height:46px;border-radius:13px;display:flex;align-items:center;',
+  '  justify-content:center;background:rgba(76,201,240,.20);border:1px solid rgba(76,201,240,.55);',
+  '  color:#bfe8ff;padding:0;min-height:0}',
+  '#ks-mesh .ks-ok svg{width:20px;height:20px}',
+  '#ks-mesh .ks-more{flex:0 0 auto;width:40px;height:46px;border-radius:13px;display:flex;align-items:center;',
+  '  justify-content:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);',
+  '  color:#b9bdc6;padding:0;min-height:0;font-size:16px;letter-spacing:1px}'
+ ].join('\n');
+ var stEl=document.createElement('style');stEl.id='kk-steps-css';stEl.textContent=CSS;document.head.appendChild(stEl);
+
+ function mk(tag,id,parent,cls){var e=document.createElement(tag);if(id)e.id=id;if(cls)e.className=cls;if(parent)parent.appendChild(e);return e}
+ function svg(d){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'}
+ var IC={
+  undo:'<path d="M8 6 3.5 10.5 8 15"/><path d="M3.5 10.5H14a5.5 5.5 0 0 1 0 11h-3"/>',
+  redo:'<path d="M16 6 20.5 10.5 16 15"/><path d="M20.5 10.5H10a5.5 5.5 0 0 0 0 11h3"/>',
+  layers:'<path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/>',
+  back:'<path d="M9.5 6 15.5 12l-6 6"/>'
+ };
+
+ /* The إضاءة chip pointed at #bli, a button the old floating panel used to carry; that button is not
+    in the page any more, so the chip did nothing at all. The panel it was meant to open (#lp) is
+    still there and still opens the same way the old button opened it, so the action map gets that
+    one entry back: display flex, and the class that keeps it hidden comes off. */
+ function openLp(){
+  // Why a stand-in button exists here: the lighting module at the top of kk-start-1.js (the block
+  // commented "5) بانل إضاءة المشهد (#lp)") opens the panel ONLY from a click whose target is a
+  // button with id "bli", and its 500 ms watchdog hides #lp again if that never happened. That
+  // button was part of the old floating panel and is not in the page any more, so the chip's own
+  // target (#bli) has nothing to click. Do not delete this as dead code.
+  // the lighting module only opens #lp from a click that lands on a button with id "bli"; that
+  // button lived in the old floating panel and is gone, which is why the chip was dead. Pressing a
+  // stand-in with that id runs the app's own path instead of a copy of it.
+  var b=document.getElementById('bli'),tmp=false;
+  if(!b){b=document.createElement('button');b.id='bli';b.type='button';b.style.display='none';b.tabIndex=-1;
+   document.body.appendChild(b);tmp=true}
+  try{b.click()}catch(e){}
+  if(tmp)setTimeout(function(){try{b.remove()}catch(e){}},400);
+  var lp=document.getElementById('lp');
+  if(!lp)return false;
+  document.body.classList.remove('it3-lp-hide');
+  lp.style.display='flex';
+  return true;
+ }
+
+ // the app's own dispatch, the same order md-shell uses: the action map first, then the button
+ function act(target){
+  var A=window.kkAct&&window.kkAct[target];
+  if(A){try{return A()}catch(e){try{console.warn('[kk-steps] act '+target,e)}catch(_){}}}
+  try{var b=window.kuApi&&kuApi.find(target);if(b){b.click();return true}}catch(e){}
+  try{console.warn('[kk-steps] missing '+target)}catch(_){}
+  return false;
+ }
+
+ function boot(){
+  var R=document.getElementById('rs');
+  if(!R||!document.getElementById('rs-tabs')){return setTimeout(boot,80)}
+  var tabs=document.getElementById('rs-tabs');
+  var grid=document.getElementById('rs-grid');
+  var live=document.getElementById('rs-live');
+  var view=document.getElementById('rs-view');
+  var extra=document.getElementById('rs-extra');
+  if(!tabs||!grid||!live)return setTimeout(boot,80);
+
+  /* ---------- row 1: the selector ---------- */
+  var bar=mk('div','ks-bar',R);
+  function fx(icon,title,fn){
+   var b=mk('button','',bar,'ks-fx');b.type='button';b.title=title;b.innerHTML=svg(icon);
+   b.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();fn(b)});
+   ['pointerdown','pointerup','touchstart','touchend'].forEach(function(t){
+    b.addEventListener(t,function(e){e.stopPropagation()},false)});
+   return b;
+  }
+  var bUndo=fx(IC.undo,'تراجع',function(){try{var b=kuApi.find('↶');b&&b.click()}catch(e){}});
+  var bRedo=fx(IC.redo,'إعادة',function(){try{var b=kuApi.find('↷');b&&b.click()}catch(e){}});
+  var sep=mk('div','',bar,'ks-sep');
+  bar.appendChild(tabs);            // the app's own tool tabs, now the selector
+  var sw=mk('div','ks-sw',bar);     // the swatch list takes the selector's place in materials
+  var sep2=mk('div','',bar,'ks-sep');
+  var bLayers=fx(IC.layers,'الطبقات',function(){act('#lyopen')});
+
+  /* ---------- row 2: the next step ---------- */
+  var step=mk('div','ks-step',R);
+  var back=mk('button','ks-back',step);back.type='button';back.innerHTML=svg(IC.back)+'<span>أدوات النمذجة</span>';
+  var cats=mk('div','ks-cats',step);
+  var chips=mk('div','ks-chips',step);
+  chips.appendChild(grid);          // the app's own item grid, on its side
+  back.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();forceChips=false;paint()});
+
+  /* ---------- the size step for the mesh panel ---------- */
+  var meshRow=mk('div','ks-mesh',step);
+  var okBtn=mk('button','',meshRow,'ks-ok');okBtn.type='button';okBtn.title='تم';
+  okBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 6.5"/></svg>';
+  okBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();var x=document.getElementById('mdx');if(x)x.click();meshMore=false;setTimeout(paint,30)});
+  // Drag on the value, tap to type. A drag reports the raw pixel delta it saw and hands it to the
+  // edit module's one entry point; this file never turns pixels into metres and never calls a
+  // modelling function itself.
+  function dragField(inp,tool){
+   var pid=null,lx=0,ly=0,dragging=false;
+   inp.addEventListener('pointerdown',function(e){pid=e.pointerId;lx=e.clientX;ly=e.clientY;dragging=false});
+   inp.addEventListener('pointermove',function(e){
+    if(pid==null||e.pointerId!==pid)return;
+    var dx=e.clientX-lx,dy=e.clientY-ly;
+    if(!dx&&!dy)return;
+    if(!dragging){
+     dragging=true;
+     try{inp.blur()}catch(_){}
+     try{inp.setPointerCapture(pid)}catch(_){}
+    }
+    lx=e.clientX;ly=e.clientY;
+    e.preventDefault();
+    try{if(window.edSlideFromPixels)window.edSlideFromPixels(tool,dx,dy)}catch(_){}
+    try{inp.dispatchEvent(new CustomEvent('ksslide',{bubbles:true,detail:{tool:tool,dx:dx,dy:dy}}))}catch(_){}
+   });
+   ['pointerup','pointercancel'].forEach(function(t){inp.addEventListener(t,function(){pid=null;dragging=false})});
+  }
+  var meshFields=[];
+  [['العرض','mxv'],['الطول','myv'],['العمق','mzv']].forEach(function(pair){
+   var box=mk('div','',meshRow,'ks-num');
+   var lab=mk('span','',box);lab.textContent=pair[0];
+   var inp=document.createElement('input');inp.type='number';inp.inputMode='decimal';inp.step='0.05';inp.min='0.05';inp.max='20';
+   // the edit module dresses every bare number field as "− value +" plus a slider (md-edit's stepper).
+   // This field is already the whole control, so it is marked as dressed before that code sees it.
+   inp.dataset.ns='1';
+   box.appendChild(inp);
+   inp.addEventListener('pointerdown',function(e){e.stopPropagation()});
+   // the panel commits on 'change' (its own fields use onchange), so that is what a typed value
+   // sends; the poll above keeps this field showing whatever the panel settled on
+   var push=function(){
+    var src=document.getElementById(pair[1]);if(!src)return;
+    if(inp.value==='')return;
+    src.value=inp.value;
+    try{src.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){}
+    try{src.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}
+   };
+   inp.addEventListener('change',push);
+   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();push();inp.blur()}});
+   // the drag plumbing below stays in the file but is deliberately not wired to these three:
+   // an object's size is not a tool operation, and Main asked for it to be added deliberately later
+   meshFields.push({mine:inp,src:pair[1]});
+  });
+  var moreBtn=mk('button','',meshRow,'ks-more');moreBtn.type='button';moreBtn.title='باقي الإعدادات';moreBtn.textContent='⋯';
+  moreBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();meshMore=true;paint()});
+  var meshMore=false,matMore=false,lightMore=false,lmir=null;
+  var listMore=mk('button','ks-listmore',step);listMore.type='button';listMore.textContent='⋯';listMore.title='باقي الإعدادات';
+  listMore.addEventListener('click',function(ev){
+   ev.preventDefault();ev.stopPropagation();
+   if(matOpenNow)matMore=!matMore;else lightMore=!lightMore;
+   paint();
+  });
+  var matOpenNow=false;
+  function fmtNum(v){var n=+v;if(!isFinite(n))return '';return String(Math.round(n*1000)/1000)}
+  function syncMesh(){
+   meshFields.forEach(function(f){
+    var src=document.getElementById(f.src);if(!src)return;
+    if(document.activeElement!==f.mine){var v=fmtNum(src.value);if(f.mine.value!==v)f.mine.value=v}
+   });
+  }
+  setInterval(function(){try{if(meshRow.style.display!=='none')syncMesh()}catch(e){}},250);
+
+  /* ---------- the card ---------- */
+  var card=mk('div','ks-card',R);
+  card.appendChild(live);
+  if(view)card.appendChild(view);
+  if(extra)card.appendChild(extra);
+
+  /* ---------- keeping the rows honest ---------- */
+  // the mesh tools (kk-toolstrip) own the step row whenever they are up: they are the step
+  function meshOn(){return !document.documentElement.classList.contains('kk-nomodel')}
+  // the mesh tools own the step row while they are up; tapping one of the modeling tabs asks for
+  // that tab's own items instead, and the back chip returns to the tools
+  var forceChips=false;
+  tabs.addEventListener('click',function(ev){
+   if(!ev.target.closest('button'))return;
+   if(meshOn()){forceChips=true;setTimeout(paint,0)}
+  },true);
+  document.getElementById('rs-modes').addEventListener('click',function(){forceChips=false;setTimeout(paint,0)},true);
+  function gridHasItems(){
+   for(var i=0;i<grid.children.length;i++){var c=grid.children[i];if(c.tagName==='BUTTON')return true}
+   return false;
+  }
+  function paint(){
+   var items=gridHasItems()&&grid.style.display!=='none';
+   var openEl=live.querySelector('.rs-cur');
+   var meshPanel=!!(openEl&&openEl.id==='mdit');
+   if(!meshPanel)meshMore=false;
+   // the mesh strip belongs to the app: it shows itself in mesh edit and hides itself otherwise.
+   // This file only ever hides it, and only while a tool's own items are being shown in its place.
+   var kk=document.getElementById('kk-strip'),meshVis=false;
+   // the app's own gate for the mesh strip: it shows in the modelling environment and nowhere else
+   var appMesh=!document.documentElement.classList.contains('kk-nomodel');
+   try{
+    if(kk){
+     if(forceChips)kk.style.setProperty('display','none','important');
+     else kk.style.removeProperty('display');
+     meshVis=getComputedStyle(kk).display!=='none'&&kk.getBoundingClientRect().height>0;
+    }
+   }catch(e){}
+   /* Panels that are a short list of choices put that list in the step row and keep the rest of
+      themselves behind the ⋯ chip (the card). الخامات puts its categories here and its swatches in
+      the strip; الإضاءة puts نهار/غروب/ليل and ظلال here. The elements are the app's own, moved, so
+      their handlers come with them, and each one remembers the panel it came from. */
+   var mtp=document.getElementById('mtp');
+   var lp=document.getElementById('lp');
+   var matOpen=!!(openEl&&openEl.id==='mtp');
+   matOpenNow=matOpen;
+   if(!matOpen)matMore=false;
+   if(!(openEl&&openEl.id==='lp'))lightMore=false;
+   var lightOpen=!!(openEl&&openEl.id==='lp');
+   var want=[];
+   try{
+    if(matOpen&&mtp){
+     var catBox=null,swBox=null;
+     [...mtp.children].forEach(function(c){
+      if(c.tagName!=='DIV')return;
+      if(c.querySelector('canvas'))swBox=c;
+      else if(c.querySelectorAll('button').length>2)catBox=c;
+     });
+     if(catBox)want.push({node:catBox,to:cats});
+     if(swBox)want.push({node:swBox,to:sw});
+    }
+    want.forEach(function(w){
+     if(!w.node.__home)w.node.__home=w.node.parentElement;
+     if(w.node.parentElement!==w.to)w.to.appendChild(w.node);
+    });
+    [cats,sw].forEach(function(box){
+     [...box.children].forEach(function(ch){
+      if(want.some(function(w){return w.node===ch}))return;
+      if(ch.__home)ch.__home.appendChild(ch);
+     });
+    });
+   }catch(e){}
+   /* الإضاءة keeps its own panel intact and gets mirrors in the step row instead: moving #lp's
+      children around shifts the indexes the app's own lighting code walks, which crashed the page.
+      Each mirror is a thin button that presses the panel's real one, so the app stays the owner. */
+   if(!lmir){
+    lmir=mk('div','ks-lmir',cats);
+    lmir.style.cssText='display:none;flex:1 1 auto;align-items:center;gap:8px;min-width:0';
+   }
+   if(lightOpen&&lp&&!lmir.__built){
+    lmir.innerHTML='';
+    var todB=[],shB=null;
+    [...lp.children].forEach(function(c){
+     if(c.tagName==='DIV'&&c.querySelectorAll('button').length===3&&!c.querySelector('input'))todB=[...c.querySelectorAll('button')];
+     if(c.tagName==='BUTTON'&&(c.textContent||'').trim()==='ظلال')shB=c;
+    });
+    var addMir=function(src,label){
+     var m=mk('button','ks-lbtn',lmir);m.type='button';m.textContent=label;m.__src=src;
+     m.addEventListener('click',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      try{src.click()}catch(e){}
+      setTimeout(paint,80);
+     });
+     return m;
+    };
+    todB.forEach(function(b){addMir(b,(b.textContent||'').trim())});
+    if(shB)addMir(shB,'ظلال');
+    lmir.__built=true;
+   }
+   lmir.style.display=lightOpen?'flex':'none';
+   if(lightOpen)[...lmir.children].forEach(function(m){
+    var on=m.__src&&/(^|\s)(on|active|sel|is-on)(\s|$)/.test(m.__src.className||'');
+    m.classList.toggle('on',!!on);
+   });
+   if(!lightOpen)lmir.__built=false;
+   var listRow=matOpen||lightOpen;
+   if(matOpen){tabs.style.setProperty('display','none','important');sw.style.display='flex'}
+   else{sw.style.display='none'}
+   cats.style.display=listRow?'flex':'none';
+   if(!matOpen)tabs.style.removeProperty('display');
+   listMore.style.display=listRow?'flex':'none';
+   var sizeStep=meshPanel&&!meshMore&&!meshVis;
+   meshRow.style.display=sizeStep?'flex':'none';
+   // while the categories are in the step row, the tool's own item chips must not share it
+   chips.style.display=(sizeStep||listRow)?'none':'flex';
+   step.classList.toggle('hide',((meshVis||!items)&&!sizeStep&&!listRow)||(listRow&&!cats.children.length));
+   card.classList.toggle('nostep',(!items||meshVis)&&!listRow);
+   back.style.display=(appMesh&&forceChips&&items&&!sizeStep)?'flex':'none';
+   card.classList.toggle('show',!!openEl&&!(meshPanel&&!meshMore)&&!(matOpen&&!matMore)&&!(lightOpen&&!lightMore));
+   if(sizeStep)syncMesh();
+   try{
+    var ly=document.getElementById('lyp');
+    bLayers.classList.toggle('on',!!(openEl&&ly&&(ly===openEl||ly.contains(openEl))));
+   }catch(e){}
+  }
+  // a tap anywhere but the card and the two rows closes it, using the panel's own close button so
+  // the app resets its own state; a tap on the strip or the step row never closes it, because that
+  // is how a layer gets picked and a tool used without losing the tree
+  window.__kkDbg={pd:0,closed:0};
+  function outside(ev){
+   window.__kkDbg.pd++;
+   try{
+    if(!card.classList.contains('show'))return;
+    var t=ev.target;
+    if(!t||card.contains(t)||bar.contains(t)||step.contains(t))return;
+    if(t.closest&&t.closest('#rs-modes,#rs-top'))return;
+    var open=live.querySelector('.rs-cur');if(!open)return;
+    var cands=[open.querySelector('.ku-h button'),open.querySelector('button.px'),document.getElementById('mdx')];
+    for(var i=0;i<cands.length;i++){if(cands[i]){try{cands[i].click()}catch(e){}}}
+    setTimeout(function(){
+     try{
+      var still=live.querySelector('.rs-cur');
+      if(still){still.classList.remove('rs-cur','show');still.style.display='none'}
+      paint();
+     }catch(e){}
+    },80);
+    window.__kkDbg.closed++;
+    setTimeout(function(){try{paint()}catch(e){}},60);
+   }catch(e){}
+  }
+  document.addEventListener('pointerdown',outside,true);
+  document.addEventListener('touchstart',outside,{capture:true,passive:true});
+  setInterval(function(){try{paint()}catch(e){}},180);
+  try{new MutationObserver(function(){try{chips.scrollLeft=0;paint()}catch(e){}}).observe(grid,{childList:true})}catch(e){}
+  try{new MutationObserver(function(){try{paint()}catch(e){}}).observe(live,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']})}catch(e){}
+
+  /* A tap on a tab is the app's; it renders that tab's items into the grid, and the grid is the
+     step row, so nothing else has to happen. The only thing added here is the ripple of the
+     chosen tab, which md-shell paints itself. */
+  /* إضاءة: the chip's target (#bli) was a button in the old floating panel and is not in the page
+     any more, so the tap did nothing. The panel behind it (#lp) is alive; the tap opens it here,
+     the same way the old button did, and the app's own handler never sees the dead target. */
+  grid.addEventListener('click',function(ev){
+   var b=ev.target.closest&&ev.target.closest('button');if(!b)return;
+   if((b.textContent||'').trim()!=='إضاءة')return;
+   ev.preventDefault();ev.stopPropagation();
+   if(openLp())setTimeout(function(){try{paint()}catch(e){}},120);
+  },true);
+
+  paint();
+ }
+ boot();
+})();

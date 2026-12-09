@@ -84,6 +84,46 @@
    set:v=>{window.SUBD_CUTS=Math.max(1,Math.min(6,Math.round(+v||1)))}}
  ];
  var PNUM={kind:'pnum'};
+ /* m28: inset, extrude and loopcut are the three tools the edit module can slide, so their field
+    stops borrowing the app's single number and gets its own: it reads the value from the one store
+    a typed value writes (localStorage kk-ed-params), a drag sends raw pixels to edSlideFromPixels,
+    and the field only ever reads the result back. Typing still goes through the app's own field, so
+    there is still exactly one writer. */
+ var SLIDES={inset:1,extrude:1,loopcut:1};
+ function slideStore(){try{return JSON.parse(localStorage.getItem('kk-ed-params')||'{}')||{}}catch(e){return {}}}
+ function slideRead(key){var v=slideStore()[key];return (v===undefined||v===null||v==='')?'':String(+v)}
+ function slideRow(t){
+  var key=t.settings.key;
+  row(t.label,function(){
+   var inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';inp.value=slideRead(key);
+   inp.dataset.slide=key;
+   inp.addEventListener('change',function(){
+    if(inp.value==='')return;
+    var e=pnumEls();
+    if(e.inp){e.inp.value=inp.value;e.inp.dispatchEvent(new Event('input',{bubbles:true}))}
+    else{var pv=slideStore();pv[key]=+inp.value;try{localStorage.setItem('kk-ed-params',JSON.stringify(pv))}catch(_){}}
+    setTimeout(function(){inp.value=slideRead(key)},60);
+   });
+   inp.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();inp.blur()}});
+   var pid=null,lx=0,moved=false;
+   inp.addEventListener('pointerdown',function(ev){pid=ev.pointerId;lx=ev.clientX;moved=false});
+   inp.addEventListener('pointermove',function(ev){
+    if(pid==null||ev.pointerId!==pid)return;
+    var dx=ev.clientX-lx;if(!dx)return;lx=ev.clientX;
+    if(!moved){moved=true;try{inp.blur()}catch(_){};try{inp.setPointerCapture(pid)}catch(_){}}
+    ev.preventDefault();
+    try{if(window.edSlideFromPixels)window.edSlideFromPixels(t.settings.tool,dx,0)}catch(_){}
+    inp.value=slideRead(key);
+   });
+   ['pointerup','pointercancel'].forEach(function(e2){inp.addEventListener(e2,function(){pid=null;moved=false})});
+   return inp;
+  });
+  setInterval(function(){
+   if(box.style.display==='none')return;
+   var inp=box.querySelector('input[data-slide="'+key+'"]');
+   if(inp&&document.activeElement!==inp)inp.value=slideRead(key);
+  },300);
+ }
 
  var TOOLS=[
   {id:'extrude',  label:'سحب',     icon:IC.extrude,  panel:'ed-ex', settings:PNUM},
@@ -100,6 +140,8 @@
      is free in the screen plane again, exactly as it was before. */
   {id:'free',     label:'حر',      icon:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>', panel:'', settings:null}
  ];
+ // the three tools with a slide path in md-edit get their own field (see slideRow below)
+ TOOLS.forEach(function(t){if(SLIDES[t.id])t.settings={kind:'slide',tool:t.id,key:t.id}});
 
  var strip=document.createElement('div');strip.id='kk-strip';
  var modesEl=document.createElement('div');modesEl.id='kk-modes';
@@ -200,7 +242,8 @@
  function openBox(t){
   box.innerHTML='';
   var rows=0;
-  if(t.settings&&t.settings.kind==='pnum'){
+  if(t.settings&&t.settings.kind==='slide'){slideRow(t);rows=1}
+  else if(t.settings&&t.settings.kind==='pnum'){
    var e=pnumEls();
    var lab=(e.lab&&e.lab.textContent||'').trim()||t.label;
    var val=e.inp?String(e.inp.value):'';
