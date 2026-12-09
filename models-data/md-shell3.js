@@ -56,6 +56,7 @@
   '#kv-hud .m button{width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px}',
   'html,body{font-family:'+FONT+'!important}',
   'html,body{background:rgb(11,14,18)!important}',
+  '#qfps{position:fixed!important;left:8px!important;top:8px!important;width:44px!important;height:12px!important;line-height:12px!important;font-size:11px!important;text-align:center!important;display:block!important;overflow:hidden!important;z-index:209!important;background:rgba(11,14,18,.6)!important;border-radius:6px!important;color:#9BA7B7!important}',
   '#kv-dialog button{min-width:48px!important;min-height:48px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
   '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
@@ -265,6 +266,16 @@
   if(hud2) hud2.style.setProperty('height','0px','important');
  }
  own(); applyRailWidth(); if(rail) rail.classList.toggle('armed', !!armed); setInterval(own,500);
+ /* the frame counter: the app keeps its own element and rewrites its text each second; the shell only
+    fixes its box, because an app rule was winning over the stylesheet */
+ function ownFps(){
+  var q=d.getElementById('qfps'); if(!q) return;
+  var st={'position':'fixed','left':'8px','top':'8px','width':'44px','height':'12px','font-size':'11px',
+   'line-height':'12px','text-align':'center','display':'block','overflow':'hidden','z-index':'209',
+   'background':'rgba(11,14,18,.6)','border-radius':'6px','color':'#9BA7B7','font-family':FONT,'padding':'0'};
+  Object.keys(st).forEach(function(k){ q.style.setProperty(k, st[k], 'important') });
+ }
+ ownFps(); setInterval(ownFps, 500);
 
 
  /* ---- kv-dialog: the autosave restore prompt is the first thing that comes back here ----
