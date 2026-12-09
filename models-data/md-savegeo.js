@@ -36,6 +36,21 @@ window.sceneField('idx',{
   l.forEach((m,k)=>{const a=v[k];if(!a||!a.length)return;const g=m.geometry;
    try{if(g.index&&g.index.count===a.length){g.index.array.set(a);g.index.needsUpdate=true}}catch(e){}})}
 });
+// The quad layer, which nothing saved before: edCage.rings is what tells the face layer that a group of
+// triangles is one polygon. Without it a reload rebuilds the faces by merging triangles whose normals
+// agree, and any quad the merge cannot rebuild is lost - measured on a cylinder after a loop cut,
+// 80E/30F/52V/100T went back as 76E/26F/52V/100T, four faces and four edges gone with the vertices and
+// triangles intact. The rings are points in the mesh's own space, the same way cageSurf reads them.
+window.sceneField('cage',{
+ save:o=>{const l=ms(o);if(!l.length)return;let any=false;
+  const d=l.map(m=>{const c=m.userData&&m.userData.edCage;if(!c||!c.rings||!c.rings.length)return 0;
+   any=true;
+   return {rings:c.rings.map(r=>({v:(r.v||[]).map(q=>Array.isArray(q)?[+q[0]||0,+q[1]||0,+q[2]||0]:[q&&q.x||0,q&&q.y||0,q&&q.z||0]),mat:(r.mat|0)||0}))}});
+  return any?d:undefined},
+ load:(o,v)=>{if(!Array.isArray(v))return;const l=ms(o);
+  l.forEach((m,k)=>{const a=v[k];if(!a||!a.rings||!a.rings.length)return;
+   try{m.userData.edCage={rings:a.rings.map(r=>({v:(r.v||[]).map(q=>q.slice()),mat:(r.mat|0)||0}))}}catch(e){}})}
+});
 
 }
 reg();if(!done){document.addEventListener('DOMContentLoaded',reg);window.addEventListener('load',reg);let n=0;const iv=setInterval(()=>{reg();if(done||++n>40)clearInterval(iv)},250)}
