@@ -2369,7 +2369,21 @@ window.Q=Q;window.applyQ=applyQ;
   var t=Math.max(0.0005,+pr.thick||0.05);
   var o=Math.max(-1,Math.min(1,pr.offset===undefined?-1:+pr.offset));
   var dof=t*(o+1)/2,dif=t*(o-1)/2;
-  var nv=vertexNormals(p,idx),vn=p.length/3;
+  var vn=p.length/3;
+  var wm=new Int32Array(vn),seen={},uniq=0;
+  for(var v=0;v<vn;v++){
+   var kk=Math.round(p[v*3]*1e5)+','+Math.round(p[v*3+1]*1e5)+','+Math.round(p[v*3+2]*1e5);
+   if(seen[kk]===undefined){seen[kk]=uniq++}
+   wm[v]=seen[kk];
+  }
+  var un=vertexNormals(p,idx),acc=new Float32Array(uniq*3);
+  for(var v=0;v<vn;v++){var u=wm[v];acc[u*3]+=un[v*3];acc[u*3+1]+=un[v*3+1];acc[u*3+2]+=un[v*3+2]}
+  var nv=new Float32Array(p.length);
+  for(var v=0;v<vn;v++){
+   var u=wm[v],ax=acc[u*3],ay=acc[u*3+1],az=acc[u*3+2];
+   var L=Math.sqrt(ax*ax+ay*ay+az*az)||1;
+   nv[v*3]=ax/L;nv[v*3+1]=ay/L;nv[v*3+2]=az/L;
+  }
   var pos=[],ind=[];
   for(var v=0;v<vn;v++)pos.push(p[v*3]+nv[v*3]*dof,p[v*3+1]+nv[v*3+1]*dof,p[v*3+2]+nv[v*3+2]*dof);
   for(var v=0;v<vn;v++)pos.push(p[v*3]+nv[v*3]*dif,p[v*3+1]+nv[v*3+1]*dif,p[v*3+2]+nv[v*3+2]*dif);
@@ -2379,7 +2393,9 @@ window.Q=Q;window.applyQ=applyQ;
   for(var i=0;i<idx.length;i+=3){
    for(var k=0;k<3;k++){
     var a=idx[i+k],b=idx[i+(k+1)%3];
-    var key=a<b?(a+'_'+b):(b+'_'+a);
+    var ua=wm[a],ub=wm[b];
+    if(ua===ub)continue;
+    var key=ua<ub?(ua+'_'+ub):(ub+'_'+ua);
     cnt[key]=(cnt[key]||0)+1;
     if(!dir[key])dir[key]=[a,b];
    }
