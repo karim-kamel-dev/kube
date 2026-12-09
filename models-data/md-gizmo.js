@@ -49,17 +49,37 @@ G.visible=false;
 const _v=new THREE.Vector3(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion();
 const w2s=p=>{_v.copy(p).project(cam);return{x:(_v.x*.5+.5)*innerWidth,y:(-_v.y*.5+.5)*innerHeight}};
 const curSel=()=>{try{return (typeof sel!=='undefined'&&sel&&sel.parent)?sel:null}catch(e){return null}};
+// m24: the gizmo stands at the middle of the shape, not at the object's own origin. The primitives here
+// are built with their origin on the floor, so a gizmo at the origin sat at the cube's bottom corner and
+// read as a mistake. Rotate and scale now turn about that same middle point, so the rings and handles
+// never point at a pivot the object is not actually turning around.
+function pivotOf(o){
+ const bb=new THREE.Box3(),tmp=new THREE.Box3();
+ try{o.traverse(m=>{if(!m.isMesh||!m.visible||m.userData.shadow||m.userData.s)return;
+  if(!m.geometry)return;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
+  if(!m.geometry.boundingBox)return;tmp.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);bb.union(tmp)})}catch(e){}
+ if(bb.isEmpty())return worldPos(o);
+ const c=new THREE.Vector3();bb.getCenter(c);return c;
+}
 const worldPos=o=>{const p=new THREE.Vector3();o.getWorldPosition(p);return p};
 const worldQuat=o=>{const q=new THREE.Quaternion();o.getWorldQuaternion(q);return q};
+// m23: the gizmo is summoned, never permanent. It stays hidden until one of the three round-row
+// buttons (نقل / تدوير / تحجيم) is pressed, and it goes again on a second press of the same button,
+// when a tool is picked, when edit mode opens, and when the selection is cleared. Direct drags on the
+// face, edge or vertex stay the way Karim asked for them; this is only a secondary control he calls.
+let shown=false;
 function place(){
- const o=curSel();if(!o){G.visible=false;return}
- G.visible=mode!=='none'&&!window.__edOn&&!(window.__vmExport)&&!(typeof xBusy!=='undefined'&&xBusy); // edit mode has its own handles
- const p=worldPos(o),q=worldQuat(o);
+ const o=curSel();
+ if(!o){if(shown){shown=false;try{paint()}catch(e){}}G.visible=false;return} // the button stops being lit too
+ const p=pivotOf(o),q=worldQuat(o);
  G.position.copy(p);
  if(axes==='local')G.quaternion.copy(q);else G.quaternion.identity();
  const d=cam.position.distanceTo(p);
  G.scale.setScalar(Math.max(.05,d*.14)*(window.__gizK||1)); // حجم المحاور من الإعدادات
- GM.visible=mode==='move';GR.visible=mode==='rot';GS.visible=mode==='scl';
+ let on=shown&&(mode==='move'||mode==='rot'||mode==='scl');
+ try{if(window.__edOn)on=false}catch(e){} // edit mode draws its own marks, the gizmo stays out of the way
+ G.visible=on;
+ GM.visible=on&&mode==='move';GR.visible=on&&mode==='rot';GS.visible=on&&mode==='scl';
 }
 // ---- interaction
 let drag=null;
@@ -79,16 +99,16 @@ function onDown(e){
  const p=hitGiz(e);if(!p)return;
  const kind=p.userData.kind,axis=p.userData.axis;
  e.stopPropagation();e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
- const pos=worldPos(o),sc=G.scale.x;
+ const piv=pivotOf(o),sc=G.scale.x;
  drag={o,kind,axis,id:e.pointerId,x:e.clientX,y:e.clientY,
-  p0:pos.clone(),q0:o.quaternion.clone(),s0:o.scale.clone(),
-  c:w2s(pos),sc};
- if(kind==='move'&&axis!=='all'){const aw=axisWorld(axis);const a=w2s(pos.clone().addScaledVector(aw,sc)),b=drag.c;
+  p0:o.position.clone(),piv,q0:o.quaternion.clone(),s0:o.scale.clone(),
+  c:w2s(piv),sc};
+ if(kind==='move'&&axis!=='all'){const aw=axisWorld(axis);const a=w2s(piv.clone().addScaledVector(aw,sc)),b=drag.c;
   const dx=a.x-b.x,dy=a.y-b.y,len=Math.hypot(dx,dy)||1;drag.ax=aw;drag.ux=dx/len;drag.uy=dy/len;drag.len=len}
  if(kind==='rot'){drag.aw=axisWorld(axis);drag.a0=Math.atan2(e.clientY-drag.c.y,e.clientX-drag.c.x)}
- if(kind==='scl'&&axis!=='all'){const aw=axisWorld(axis);const a=w2s(pos.clone().addScaledVector(aw,sc)),b=drag.c;
+ if(kind==='scl'&&axis!=='all'){const aw=axisWorld(axis);const a=w2s(piv.clone().addScaledVector(aw,sc)),b=drag.c;
   const dx=a.x-b.x,dy=a.y-b.y,len=Math.hypot(dx,dy)||1;drag.ux=dx/len;drag.uy=dy/len;drag.proj0=0}
- if(kind==='move'&&axis==='all'){const wpp=2*Math.tan(cam.fov*D/2)*cam.position.distanceTo(pos)/innerHeight;drag.wpp=wpp}
+ if(kind==='move'&&axis==='all'){const wpp=2*Math.tan(cam.fov*D/2)*cam.position.distanceTo(piv)/innerHeight;drag.wpp=wpp}
  window.addEventListener('pointermove',onMove,true);window.addEventListener('pointerup',onUp,true);window.addEventListener('pointercancel',onUp,true);
  try{window.viewApi&&viewApi.poke&&viewApi.poke()}catch(err){}
 }
@@ -106,12 +126,18 @@ function onMove(e){
   while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;
   _q.setFromAxisAngle(drag.aw,a);
   o.quaternion.copy(_q).multiply(drag.q0);
+  _v.copy(drag.p0).sub(drag.piv).applyQuaternion(_q); // the middle stays put, the shape turns round it
+  o.position.copy(drag.piv).add(_v);
  }else{
   let f;
   if(drag.axis==='all')f=1+(dx+dy)/130;else f=1+(dx*drag.ux+dy*drag.uy)/110;
   f=Math.max(.05,Math.min(20,f));
   if(drag.axis==='all')o.scale.copy(drag.s0).multiplyScalar(f);
   else o.scale.copy(drag.s0);if(drag.axis!=='all')o.scale[drag.axis]=drag.s0[drag.axis]*f;
+  // keep the middle fixed while the shape grows or shrinks
+  _v.copy(drag.p0).sub(drag.piv);
+  if(drag.axis==='all')_v.multiplyScalar(f);else _v[drag.axis]*=f;
+  o.position.copy(drag.piv).add(_v);
  }
  try{if(o.userData&&o.userData.sc!=null&&drag.axis==='all')o.userData.sc=drag.s0.x*f}catch(err){}
  place();
@@ -128,7 +154,8 @@ window.addEventListener('pointerdown',onDown,true);
 const strip=document.getElementById('rs-vm');
 let tb=[];
 function paint(){
- tb.forEach(b=>b.classList.toggle('on',b.dataset.g?b.dataset.g===mode:b.dataset.a===axes));
+ // a transform button is lit only while its gizmo is actually on screen
+ tb.forEach(b=>b.classList.toggle('on',b.dataset.g?(shown&&b.dataset.g===mode):b.dataset.a===axes));
  place();
 }
 const SV=d=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
@@ -146,11 +173,9 @@ let eb=null;
 function canEdit(){try{if(typeof sel==='undefined'||!sel||!sel.parent)return false;let ok=false;sel.traverse(m=>{if(ok)return;if(m.isMesh&&m.geometry&&m.geometry.attributes&&m.geometry.attributes.position&&m.geometry.attributes.position.count)ok=true});return ok}catch(e){return false}}
 function edPaint(){if(!eb)return;const on=!!window.__edOn;eb.classList.toggle('on',on);const ok=on||canEdit();eb.disabled=!ok;eb.style.opacity=ok?'1':'.38';eb.style.pointerEvents=ok?'auto':'none'}
 function edClick(){try{if(window.__edOn){
-  // in edit mode this button brings the tool panel back when a control press has taken it away,
-  // and closes the tool (leaving edit mode) when the panel is already on screen
-  const be=document.getElementById('ed-bar');
-  if(be&&be.style.display==='none'&&window.edApi&&edApi.showTool)edApi.showTool();
-  else if(window.edApi)edApi.exit()}
+  // plain on/off for edit mode: press to enter, press again to leave, whatever the panel is doing.
+  // the panel comes back by opening a tool from the strip's sheet, not from this button.
+  if(window.edApi)edApi.exit()}
  else if(window.edApi)edApi.enter()}catch(e){}setTimeout(edPaint,60);edPaint()}
 let xb=null;
 function roomReady(){try{return !!(typeof room!=='undefined'&&room&&room.children&&room.children.length)}catch(e){return false}}
@@ -173,7 +198,14 @@ function fb(attr){
 function seg(label,attr,val,icon){
  const b=document.createElement('button');b.innerHTML=icon||label;b.dataset[attr]=val;
  if(label&&window.viewApi&&viewApi.attachTip)viewApi.attachTip(b,label);
- b.onclick=()=>{if(attr==='g')mode=(mode===val?'none':val);else axes=val;save();paint();fb(attr)};return b;
+ b.onclick=()=>{
+  if(attr==='g'){
+   // a press summons that one; the same press again puts it away
+   const same=shown&&mode===val;
+   mode=val;shown=!same;
+  }else axes=val;
+  save();paint();fb(attr)
+ };return b;
 }
 function mountStrip(strip){
  const sep=()=>{const d=document.createElement('div');d.className='rs-sep';return d};
@@ -190,10 +222,10 @@ function mountStrip(strip){
  strip.insertBefore(frag,strip.firstChild);
  tb=[...strip.querySelectorAll('button[data-g],button[data-a]')];
  paint();edPaint();xoPaint();
- try{const _s=select;select=function(o){_s(o);edPaint()}}catch(e){}
+ try{const _s=select;select=function(o){_s(o);edPaint();try{place()}catch(e){}}}catch(e){}
  let tries=0;const hook=setInterval(()=>{tries++;
   if(window.setOutside&&!window.__xoWrapped){window.__xoWrapped=1;const _so=window.setOutside;window.setOutside=function(){const r=_so.apply(this,arguments);xoPaint();return r};xoPaint()}
-  if(window.edApi&&!window.__edWrapped){window.__edWrapped=1;const _e=edApi.enter,_x=edApi.exit;edApi.enter=function(){const r=_e.apply(this,arguments);edPaint();return r};edApi.exit=function(){const r=_x.apply(this,arguments);edPaint();return r};edPaint()}
+  if(window.edApi&&!window.__edWrapped){window.__edWrapped=1;const _e=edApi.enter,_x=edApi.exit;edApi.enter=function(){const r=_e.apply(this,arguments);edPaint();try{place()}catch(e){}return r};edApi.exit=function(){const r=_x.apply(this,arguments);edPaint();try{place()}catch(e){}return r};edPaint()}
   if((window.__edWrapped&&window.__xoWrapped)||tries>40)clearInterval(hook)},250);
 }
 if(strip)mountStrip(strip);else{const t=setInterval(()=>{const e=document.getElementById('rs-vm');if(e){clearInterval(t);mountStrip(e)}},150)}
@@ -206,5 +238,8 @@ if(shot)window.addEventListener('pointerdown',e=>{const t=e.target;if(t&&t.close
 const uc=window.updCam;
 if(typeof uc==='function')window.updCam=function(){uc.apply(this,arguments);place()};
 place();paint();
-window.gizApi={mode:()=>mode,axes:()=>axes,fb:fb,size:k=>{window.__gizK=+k||1;place();return window.__gizK},set(m){mode=m;save();paint()},setAxes(a){axes=a;save();paint()},show(){place();return G.visible}};
+window.gizApi={mode:()=>mode,axes:()=>axes,fb:fb,size:k=>{window.__gizK=+k||1;place();return window.__gizK},set(m){mode=m;save();paint()},setAxes(a){axes=a;save();paint()},
+ show(m){if(m)mode=m;shown=true;paint();return G.visible},
+ hide(){shown=false;paint();return G.visible},
+ summoned:()=>shown,visible:()=>!!G.visible};
 })();

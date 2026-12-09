@@ -520,6 +520,10 @@ function hndWinOpen(){
  return false
 }
 function hndPaint(){
+ // m18: the pull arrow is gone for good. Nothing is drawn on or near the model: the arm made mistakes
+ // and was in the way, so it never mounts again. A face pointing straight at the camera, the one case
+ // the arrow existed for, is dragged with the finger's vertical travel instead (see the drag arm).
+ hndUnmount();return;
  if(!hndEl){
   hndEl=document.createElement('div');hndEl.id='ed-hnd';
   hndEl.innerHTML='<svg viewBox="0 0 24 24" width="27" height="27"><path d="M12 2.6 L18 10.2 L13.7 10.2 L13.7 21.4 L10.3 21.4 L10.3 10.2 L6 10.2 Z" fill="currentColor"/></svg>';
@@ -4148,8 +4152,11 @@ function doInset(fct){
 // taps: capture on window; a real drag still orbits (page handlers keep running)
 let d0=null,fd=null,fdTipT=0;
 // a drag axis nearly parallel to the view direction has no stable screen direction: its projection is
-// radial, so the finger's travel maps to a direction that flips with where you press. Refuse above this.
-const DRAG_DOT_MAX=0.6;
+// radial, so the finger's travel maps to a direction that flips with where you press. Refuse only when
+// the axis is that close to head-on. Measured on the default 3/4 view: the front face sits at dot 0.743
+// and still projects 120 px per unit, so 0.6 refused a face that drags perfectly well; 0.92 keeps the
+// refusal for a face truly pointing at the camera (about 70 px per unit) where the arrow takes over.
+const DRAG_DOT_MAX=0.92;
 // ---- face drag: a selected face follows the finger along its own normal ----
 function edTipMsg(t){const tp=document.querySelector('#ed-tip');if(tp){tp.textContent=t;try{const br=bar.getBoundingClientRect();tp.style.top=Math.round(br.top-40)+'px'}catch(e){}tp.classList.add('on');clearTimeout(fdTipT);fdTipT=setTimeout(()=>tp.classList.remove('on'),1700)}}
 function restoreSnap(){
@@ -4292,8 +4299,14 @@ window.addEventListener('pointerdown',e=>{
    const fi=pickFace(e.clientX,e.clientY);
    if(fi>=0&&selF.has(fi)){
     const ax=faceDragAxis(fi);
-    if(ax){hist.hold=true;fd={x0:e.clientX,y0:e.clientY,nx:ax.nx,ny:ax.ny,axis:ax.axis,sign:ax.sign,px:ax.px,dt:ax.dot,started:0,tri0:0,diag:0,last:null};
-     console.log('DRAGARM axis='+ax.axis+' dot='+ax.dot.toFixed(3)+' px='+ax.px.toFixed(2));}
+    if(ax){
+     // a face pointing at the camera has almost no screen direction for its normal. The arrow that used
+     // to cover that case is gone, so the finger's own vertical travel takes over: up is outward, at the
+     // same 180 px per unit the rest of the drags use. Every other face keeps following its own axis.
+     const headon=!(ax.dot<=DRAG_DOT_MAX);
+     if(headon){ax.nx=0;ax.ny=-1;ax.px=180}
+     hist.hold=true;fd={x0:e.clientX,y0:e.clientY,nx:ax.nx,ny:ax.ny,axis:ax.axis,sign:ax.sign,px:ax.px,dt:ax.dot,headon:headon?1:0,started:0,tri0:0,diag:0,last:null};
+     console.log('DRAGARM axis='+ax.axis+' dot='+ax.dot.toFixed(3)+' px='+ax.px.toFixed(2)+' headon='+(headon?1:0));}
    }
   }catch(err){}
  }
@@ -4320,17 +4333,16 @@ window.addEventListener('pointermove',e=>{
   const dx=(e.clientX-fd.x0)*fd.nx+(e.clientY-fd.y0)*fd.ny;
   if(!fd.started){
    if(Math.abs(dx)<7)return;
-   // an axis pointing at the camera has almost no screen direction: the drag would build a zero-length
-   // extrude and store a number that means nothing. Refuse BEFORE anything is built, and log the
-   // measured screen length so the threshold can be tuned from data.
-   if(!(fd.dt<=DRAG_DOT_MAX)){console.log('DRAGREFUSE axis='+fd.axis+' dot='+(fd.dt||0).toFixed(3)+' px='+(fd.px||0).toFixed(2));edTipMsg('الوش ده باصص لك — اسحب المقبض');fd=null;return}
    hideSelMenu();
    fd.tri0=core.T.length;fd.diag=selDiag();
    if(!extrudeSel()){fd=null;return}
    fd.started=1;
   }
   const diag=fd.diag||0.01;
-  const m=Math.max(-0.9*diag,Math.min(0.9*diag,dx/Math.max(40,(exSnap&&exSnap.px)||180)*diag));
+  // a head-on face has no measurable screen length for its normal, so its drag keeps the fixed 180 px
+  // per unit armed above instead of the face's own measurement
+  const mpx=fd.headon?fd.px:((exSnap&&exSnap.px)||180);
+  const m=Math.max(-0.9*diag,Math.min(0.9*diag,dx/Math.max(40,mpx)*diag));
   pSet('extrude',m);pSync();
   extrudeSlide();
   const f0=selF.values().next().value;

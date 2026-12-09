@@ -51,12 +51,16 @@ const cross=el('div',lens,'position:absolute;left:50%;top:50%;width:18px;height:
 function showLens(e){const r=cv.getBoundingClientRect(),k=cv.width/r.width,s=34;lens.style.display='block';const lx0=Math.max(4,Math.min(innerWidth-120,e.clientX-58)),ly0=e.clientY-170<60?e.clientY+60:e.clientY-170;lens.style.left=lx0+'px';lens.style.top=ly0+'px';
  try{lx.clearRect(0,0,232,232);lx.drawImage(cv,(e.clientX-r.left-s/2)*k,(e.clientY-r.top-s/2)*k,s*k,s*k,0,0,232,232)}catch(_){}}
 // ---- events (capture, only while measuring)
-function down(e){if(!on||e.target!==cv)return;if(e.isPrimary===false){drag=null;lens.style.display='none';clearPrev();return}
+// m19: the measure tool takes canvas taps only when it is the tool in use. While edit mode is
+// running the canvas belongs to the edit tools, so measuring neither drops a point nor draws anything
+// there - its dot and its live pill used to land on the model during a face selection.
+function edBusy(){try{return !!window.__edOn}catch(e){return false}}
+function down(e){if(!on||edBusy()||e.target!==cv)return;if(e.isPrimary===false){drag=null;lens.style.display='none';clearPrev();return}
  e.stopImmediatePropagation();e.preventDefault();cv.setPointerCapture(e.pointerId);drag={id:e.pointerId};move(e)}
-function move(e){if(!on||!drag||e.pointerId!==drag.id)return;e.stopImmediatePropagation();const p=pick(e);if(!p)return;showLens(e);drag.p=p;
+function move(e){if(!on||edBusy()||!drag||e.pointerId!==drag.id)return;e.stopImmediatePropagation();const p=pick(e);if(!p)return;showLens(e);drag.p=p;
  if(A){clearPrev();const l=ln(A,p),b=mk(p),d=lab();b.visible=false;prev={l,b,d,p};d.textContent=A.distanceTo(p).toFixed(2)+' م'}
  else{clearPrev();const b=mk(p);b.visible=false;prev={l:new THREE.Line(new THREE.BufferGeometry(),matL),b,d:el('div',null,''),p};grp.add(prev.l)}}
-function up(e){if(!drag||e.pointerId!==drag.id)return;if(on)e.stopImmediatePropagation();const p=drag.p;drag=null;lens.style.display='none';if(!on||!p)return;
+function up(e){if(edBusy()||!drag||e.pointerId!==drag.id)return;if(on)e.stopImmediatePropagation();const p=drag.p;drag=null;lens.style.display='none';if(!on||!p)return;
  if(!A){A=p.clone();clearPrev();prev=null;const a=mk(A);a.userData.keep=1;firstDot=a;ui();return}
  clearPrev();const dx=p.x-A.x,dz=p.z-A.z,dy=p.y-A.y;if(A.distanceTo(p)<.01){return}
  const a=firstDot,b=mk(p),l=ln(A,p),d=lab();const m={a,b,l,d,A:A.clone(),B:p.clone(),len:A.distanceTo(p),hor:Math.hypot(dx,dz),dy,ang:((Math.atan2(dz,dx)*180/Math.PI)+360)%360};d.textContent=m.len.toFixed(2)+' م';list.push(m);A=null;firstDot=null;ui()}
@@ -68,9 +72,12 @@ function place(d,a,b){v.copy(a).add(b).multiplyScalar(.5).project(cam);const r=c
 const sc=new THREE.Vector3();
 (function loop(){requestAnimationFrame(loop);if(!list.length&&!prev&&!firstDot)return;
  const rr=cv.getBoundingClientRect();grp.children.forEach(o=>{if(o.userData.s){const d=cam.position.distanceTo(o.position);o.scale.setScalar(Math.max(.008,d*.0042))}});
- const vis=card.style.display!=='none'||on;list.forEach(m=>{m.d.style.visibility=vis?'visible':'hidden';place(m.d,m.A,m.B)});grp.visible=vis;
+ // nothing the measure tool drew may show while edit mode owns the canvas
+ const vis=(card.style.display!=='none'||on)&&!edBusy();
+ if(!vis&&prev&&prev.d)prev.d.style.display='none';
+ list.forEach(m=>{m.d.style.visibility=vis?'visible':'hidden';place(m.d,m.A,m.B)});grp.visible=vis;
  const ls=list.filter(m=>m.d.style.display!=='none').map(m=>({d:m.d,x:parseFloat(m.d.style.left),y:parseFloat(m.d.style.top)})).sort((a,b)=>a.y-b.y);for(let i=1;i<ls.length;i++){for(let j=0;j<i;j++){if(Math.abs(ls[i].x-ls[j].x)<96&&Math.abs(ls[i].y-ls[j].y)<26){ls[i].y=ls[j].y+27}}ls[i].d.style.top=ls[i].y+'px'}
- if(prev&&prev.d&&prev.d.parentNode&&A)place(prev.d,A,prev.p)})();
+ if(prev&&prev.d&&prev.d.parentNode&&A&&!edBusy())place(prev.d,A,prev.p)})();
 // ---- register as a tool in the shell
 const ic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8.5" width="18" height="7" rx="2"/><path d="M7 8.5v3M11 8.5v2M15 8.5v3M19 8.5v2"/></svg>';
 sh.MODES[0].tools.push({k:'meas',n:'قياس',i:ic,items:[['قياس','#measopen']]});

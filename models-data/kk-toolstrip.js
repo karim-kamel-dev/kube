@@ -1,0 +1,443 @@
+/* kk-toolstrip: the four selection modes and every mesh tool as their own tiles in a bottom
+   strip, and the picked tool's own settings in a small box on the left that never covers the model.
+   The big edit panel (#ed-bar) is hidden; edit mode itself stays on the cube glyph in the top
+   strip. Nothing here touches the top strips, the round-icon row or the tabs.
+
+   The modes sit pinned at the right end of the strip, left to right dot / slash / diamond / cube,
+   the same four glyphs in the same order as the reference app. The nine tool tiles scroll to
+   their left. */
+(function(){
+ if(window.__kkTS)return; window.__kkTS=1;
+
+ var CSS=[
+  '#ed-bar{display:none!important}',
+  /* the RGB axis gizmo in the top-right corner is gone: the drag on the selection itself is the
+     control. The app's own arrow (#ed-hnd) stays: it is the only way to pull a face that points
+     straight at the camera, where a bare drag has no screen direction to read. */
+  '#rs-nav{display:none!important}',
+  /* the app's floating tool menu opens at the finger on every tap and covers the model; the strip
+     now carries those tools, and the tap that used to open it is the drag (see m17) */
+  '#ed-selm{display:none!important}',
+  /* m18: nothing is drawn on or near the model, so the pull arrow stays gone even if an older copy of
+     it is already in the page */
+  '#ed-hnd,#ed-hndl,#ed-hndb{display:none!important;pointer-events:none!important}',
+  '#rs-sheet[data-s="0"]{bottom:calc(114px + env(safe-area-inset-bottom))!important}',
+  /* m25: the strip is part of the modelling environment. In every other environment it is gone, and
+     the sheet takes the space back so nothing is left hanging over an empty band. */
+  'html.kk-nomodel #kk-strip{display:none!important}',
+  'html.kk-nomodel #rs-sheet[data-s="0"]{bottom:calc(58px + env(safe-area-inset-bottom))!important}',
+  'html.kk-nomodel #kk-box{display:none!important}',
+  'html.kk-nomodel a[href="credits.html"]{bottom:62px!important}',
+  '#kk-strip .kk-t,#kk-modes .kk-m{flex:0 0 auto;width:44px;height:36px;border-radius:10px;display:flex;align-items:center;',
+  '  justify-content:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#d8dde4;padding:0;margin:0}',
+  '#kk-strip .kk-t svg,#kk-modes .kk-m svg{width:20px;height:20px;display:block}',
+  '#kk-strip .kk-t.on{background:#e9e9ec;border-color:#e9e9ec;color:#050506}',
+  '#kk-modes .kk-m.on{background:#4CC9F0;border-color:#4CC9F0;color:#04121a}',
+  '#kk-strip .kk-t:active,#kk-modes .kk-m:active{transform:scale(.96)}',
+  '#kk-strip::-webkit-scrollbar,#kk-tools::-webkit-scrollbar{display:none}',
+  '#kk-box .hd{display:flex;align-items:center;justify-content:space-between;font:700 10px system-ui,sans-serif;color:#e9edf2;margin-bottom:5px}',
+  '#kk-box .hd i{font:600 9px system-ui,sans-serif;color:#8f9aa8;font-style:normal}',
+  '#kk-box .rw{display:flex;align-items:center;justify-content:space-between;gap:5px;height:20px}',
+  '#kk-box .rw span{font:600 10px system-ui,sans-serif;color:#c8ced7;white-space:nowrap}',
+  '#kk-box input{width:44px;height:17px;padding:0 3px;border-radius:5px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.20);',
+  '  color:#e9edf2;font:600 10px system-ui,sans-serif;text-align:center;direction:ltr}',
+  '#kk-box input::placeholder{color:#7d8794}',
+  '#kk-box button.tg{height:17px;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.20);',
+  '  color:#8f9aa8;font:600 10px system-ui,sans-serif;min-height:0}',
+  '#kk-box button.tg.on{background:rgba(76,201,240,.22);border-color:rgba(76,201,240,.65);color:#bfe8ff}'
+ ].join('\n');
+ var st=document.createElement('style');st.id='kk-ts-css';st.textContent=CSS;document.head.appendChild(st);
+
+ function svg(d){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'}
+ var IC={
+  extrude:svg('<path d="M12 20V6M6 12l6-6 6 6"/>'),
+  inset:svg('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/>'),
+  bevel:svg('<path d="M8 4h8l4 4v8l-4 4H8l-4-4V8z"/>'),
+  loopcut:svg('<path d="M5 19 19 5"/><circle cx="5" cy="19" r="2" fill="currentColor"/><circle cx="19" cy="5" r="2" fill="currentColor"/>'),
+  subdivide:svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>'),
+  dissolve:svg('<path d="M4 12h16"/><path d="M7 8h10M7 16h10" opacity=".5"/>'),
+  delface:svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9l6 6M15 9l-6 6"/>'),
+  merge:svg('<circle cx="12" cy="12" r="3.2" fill="currentColor"/>'),
+  crease:svg('<path d="M4 16 12 8l8 8"/>')
+ };
+ // the four selection modes, in the reference app's order left to right
+ var MODES=[
+  {id:'v', label:'نقطة', g:svg('<circle cx="12" cy="12" r="4.4" fill="currentColor" stroke="none"/>')},
+  {id:'e', label:'ضلع',  g:svg('<path d="M6.5 17.5 17.5 6.5" stroke-width="2"/>')},
+  {id:'f', label:'وش',   g:svg('<path d="M12 4 20 12 12 20 4 12z"/>')},
+  {id:'o', label:'مجسم', g:svg('<path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>')}
+ ];
+ var MITER={sharp:'حاد',patch:'رقعة',arc:'قوس'};
+
+ var BEVEL=[
+  {label:'العرض', get:()=>window.BEVEL_D===undefined?'':String(+window.BEVEL_D), ph:'تلقائي',
+   set:v=>{if(v===''||v===null)delete window.BEVEL_D;else if(isFinite(+v))window.BEVEL_D=+v}},
+  {label:'القطع', get:()=>String((window.BEVEL_SEG|0)||1),
+   set:v=>{window.BEVEL_SEG=Math.max(1,Math.min(8,Math.round(+v||1)))}},
+  {label:'البروفايل', get:()=>String(window.BEVEL_PROF===undefined?0.5:+window.BEVEL_PROF),
+   set:v=>{const x=+v;window.BEVEL_PROF=isFinite(x)?Math.max(0,Math.min(1,x)):0.5}},
+  {label:'تداخل', toggle:true, get:()=>window.BEVEL_CLAMP===1, set:v=>{window.BEVEL_CLAMP=v?1:0}},
+  {label:'كورنر', cycle:true, get:()=>window.BEVEL_MITER||'sharp', set:v=>{window.BEVEL_MITER=v}}
+ ];
+ var SUBD=[
+  {label:'قطع التقسيم', get:()=>String((window.SUBD_CUTS|0)||1),
+   set:v=>{window.SUBD_CUTS=Math.max(1,Math.min(6,Math.round(+v||1)))}}
+ ];
+ var PNUM={kind:'pnum'};
+
+ var TOOLS=[
+  {id:'extrude',  label:'سحب',     icon:IC.extrude,  panel:'ed-ex', settings:PNUM},
+  {id:'inset',    label:'إنسِت',   icon:IC.inset,    panel:'',      settings:PNUM},
+  {id:'bevel',    label:'شطف',     icon:IC.bevel,    panel:'ed-bv', settings:BEVEL},
+  {id:'loopcut',  label:'حلقة',    icon:IC.loopcut,  panel:'',      settings:PNUM},
+  {id:'subdivide',label:'تقسيم',   icon:IC.subdivide,panel:'ed-sd', settings:SUBD},
+  {id:'dissolve', label:'دوبان',   icon:IC.dissolve, panel:'',      settings:null},
+  {id:'delface',  label:'حذف وش',  icon:IC.delface,  panel:'ed-x',  settings:null},
+  {id:'merge',    label:'دمج',     icon:IC.merge,    panel:'ed-mg', settings:PNUM},
+  {id:'crease',   label:'طيّة',    icon:IC.crease,   panel:'',      settings:PNUM}
+ ];
+
+ var strip=document.createElement('div');strip.id='kk-strip';
+ var modesEl=document.createElement('div');modesEl.id='kk-modes';
+ var toolsEl=document.createElement('div');toolsEl.id='kk-tools';
+ var box=document.createElement('div');box.id='kk-box';
+ var cur=null;
+
+ // A click is only trusted when it lands inside the button's own box. On this page a touch that
+ // starts on blank strip space can still arrive as a click on the nearest tile (measured: a tap in
+ // the 15 px gap between the tools and the modes came through as a click on the first mode button
+ // and switched the app to dot mode), so the coordinates decide, not the target.
+ function onTap(b,fn){
+  b.addEventListener('click',ev=>{
+   var r=b.getBoundingClientRect();
+   if(ev.clientX<r.left-1||ev.clientX>r.right+1||ev.clientY<r.top-1||ev.clientY>r.bottom+1)return;
+   ev.preventDefault();fn(ev);
+  });
+ }
+ MODES.forEach(m=>{
+  var b=document.createElement('button');b.className='kk-m';b.dataset.mode=m.id;b.title=m.label;
+  b.innerHTML=m.g;
+  onTap(b,()=>pickMode(m.id));
+  modesEl.appendChild(b);
+ });
+ TOOLS.forEach(t=>{
+  var b=document.createElement('button');b.className='kk-t';b.dataset.tool=t.id;b.title=t.label;
+  b.innerHTML=t.icon;
+  // The app's own tap dispatcher runs on window pointerup and clears the mesh selection when the
+  // tap hits nothing on the canvas, which would drop the edge or face the tool needs. The app
+  // already has a stamp for exactly this ("a gesture the dispatcher must ignore", used by its own
+  // selection menu), so pressing anywhere on the strip stamps it and the tap never reaches the mesh.
+  onTap(b,()=>pick(t.id));
+  toolsEl.appendChild(b);
+ });
+ var sep=document.createElement('div');sep.id='kk-sep';
+ strip.appendChild(modesEl);strip.appendChild(sep);strip.appendChild(toolsEl);
+ // the app's own tap dispatcher listens on window pointerup and clears the mesh selection when a
+ // tap hits nothing on the canvas. A tap on the strip or the box must not reach it, or picking a
+ // tool would clear the very edge or face the tool needs.
+ ['pointerdown','pointermove','pointerup','pointercancel','click','touchstart','touchend'].forEach(ev=>{
+  strip.addEventListener(ev,e=>{e.stopPropagation()},false);
+  box.addEventListener(ev,e=>{e.stopPropagation()},false);
+ });
+ function quiet(){try{window.__menuTapAt=performance.now()}catch(e){}}
+ strip.addEventListener('pointerdown',quiet,true);
+ box.addEventListener('pointerdown',quiet,true);
+
+ function paintModes(){
+  var on=false,mode=null;
+  try{on=!!edApi.isOn();mode=on?edApi.mode():null}catch(e){}
+  [...modesEl.children].forEach(b=>{
+   var id=b.dataset.mode;
+   b.classList.toggle('on',id==='o'?!on:(on&&mode===id));
+  });
+ }
+ function paint(){[...toolsEl.children].forEach(b=>b.classList.toggle('on',b.dataset.tool===cur))}
+ function closeBox(){box.style.display='none'}
+ function pnumEls(){return {lab:document.getElementById('ed-num-l'),inp:document.getElementById('ed-num-i')}}
+
+ function row(label,make){
+  var rw=document.createElement('div');rw.className='rw';
+  var lb=document.createElement('span');lb.textContent=label;rw.appendChild(lb);
+  rw.appendChild(make());box.appendChild(rw);
+ }
+ function numInput(get,set,ph){
+  var inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';
+  if(ph)inp.placeholder=ph;
+  inp.value=get();
+  inp.addEventListener('input',()=>{set(inp.value)});
+  inp.addEventListener('click',ev=>ev.stopPropagation());
+  return inp;
+ }
+ function toggleBtn(s){
+  var bt=document.createElement('button');bt.className='tg';bt.type='button';
+  var paintT=()=>{
+   if(s.cycle){const v=s.get();bt.textContent=MITER[v]||MITER.sharp;bt.classList.toggle('on',v!=='sharp')}
+   else{const v=s.get();bt.textContent=v?'شغال':'مقفول';bt.classList.toggle('on',!!v)}
+  };
+  bt.addEventListener('click',ev=>{
+   ev.preventDefault();ev.stopPropagation();
+   if(s.cycle){const v=s.get();s.set(v==='sharp'?'patch':(v==='patch'?'arc':'sharp'))}
+   else s.set(!s.get());
+   paintT();
+  });
+  paintT();return bt;
+ }
+ function openBox(t){
+  box.innerHTML='';
+  var rows=0;
+  if(t.settings&&t.settings.kind==='pnum'){
+   var e=pnumEls();
+   var lab=(e.lab&&e.lab.textContent||'').trim()||t.label;
+   var val=e.inp?String(e.inp.value):'';
+   if(e.inp){
+    row(lab,()=>{
+     var inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';inp.value=val;
+     inp.addEventListener('input',()=>{
+      var src=pnumEls().inp;if(!src)return;
+      src.value=inp.value;
+      src.dispatchEvent(new Event('input',{bubbles:true}));
+     });
+     inp.addEventListener('click',ev=>ev.stopPropagation());
+     return inp;
+    });
+    rows=1;
+   }
+  }else if(Array.isArray(t.settings)){
+   t.settings.forEach(s=>{
+    if(s.toggle||s.cycle)row(s.label,()=>toggleBtn(s));
+    else row(s.label,()=>numInput(s.get,s.set,s.ph));
+    rows++;
+   });
+  }
+  if(!rows){closeBox();return false}
+  var hd=document.createElement('div');hd.className='hd';
+  var nm=document.createElement('span');nm.textContent=t.label;
+  var ct=document.createElement('i');ct.textContent=rows+(rows===1?' إعداد':' إعدادات');
+  hd.appendChild(nm);hd.appendChild(ct);box.insertBefore(hd,box.firstChild);
+  box.style.display='block';
+  return true;
+ }
+ // the panel's own button for a tool: clicking it runs the tool the app's way and, just as
+ // important, points the app's single numeric field at that tool's own parameter
+ function runTool(t){
+  var b=t.panel?document.getElementById(t.panel):null;
+  if(b){try{b.click();return true}catch(e){}}
+  var f=({extrude:()=>edApi.hndArm&&edApi.hndArm('extrude'),inset:()=>edApi.inset&&edApi.inset(),
+          bevel:()=>edApi.hndArm&&edApi.hndArm('bevel'),loopcut:()=>edApi.loopcut&&edApi.loopcut(),
+          subdivide:()=>edApi.subdivide&&edApi.subdivide(),dissolve:()=>edApi.dissolve&&edApi.dissolve(),
+          delface:()=>edApi.del&&edApi.del('f'),merge:()=>edApi.merge&&edApi.merge(),
+          crease:()=>edApi.crease&&edApi.crease()})[t.id];
+  try{if(f)return f()}catch(e){}
+  return false;
+ }
+ function pickMode(id){
+  try{if(window.gizApi&&window.gizApi.hide)window.gizApi.hide()}catch(e){}
+  try{
+   if(id==='o'){if(edApi.isOn())edApi.exit();cur=null;paint();closeBox();paintModes();return}
+   if(!edApi.isOn()){
+    var ok=edApi.enter();
+    if(!ok){paintModes();return}
+   }
+   edApi.setMode(id);
+  }catch(e){try{console.warn('[kk-toolstrip] mode',id,e)}catch(_){}}
+  paintModes();
+ }
+ function pick(id){
+  var t=TOOLS.find(x=>x.id===id);if(!t)return;
+  try{if(window.gizApi&&window.gizApi.hide)window.gizApi.hide()}catch(e){}
+  try{
+   if(!edApi.isOn()){
+    var ok=edApi.enter();
+    if(!ok){cur=null;paint();closeBox();return}
+   }
+  }catch(e){cur=null;paint();closeBox();return}
+  cur=id;paint();
+  try{runTool(t)}catch(e){try{console.warn('[kk-toolstrip]',t.label,e)}catch(_){}}
+  try{const b=document.getElementById('ed-bar');if(b)b.style.display='none'}catch(e){}
+  try{window.edInset=0;if(typeof window.size==='function')window.size()}catch(e){}
+  openBox(t);
+  paintModes();
+ }
+
+ // ---- object selection look (m20): the body itself is marked, nothing floating on it ----
+ // Three quiet versions, all in the same violet the selected face uses (#C9A0F0):
+ //   edges : the object's own edges lit, thin and crisp, nothing else
+ //   tint  : the same edges plus a light violet wash over the body
+ //   glow  : the same edges plus a soft outer halo (an inverted, slightly grown copy behind it)
+ // window.__kkSelLook picks one; kkToolstrip.selLook('edges'|'tint'|'glow') switches and repaints.
+ var SEL_COL=0xC9A0F0;
+ // m21: the tint look reads stronger and a step pinker (Karim: "شكلها ضعيف شويه" then "ولما تعليه متعليهوش اوي")
+ var SEL_TINT=0xF09AC0;
+ var selDrawn=[],selSeen=null,selLookSeen=null,selEdSeen=null;
+ // m24: tint is Karim's pick, so it is what the app shows by default now; edges and glow stay reachable
+ function selLook(){return (window.__kkSelLook==='edges'||window.__kkSelLook==='glow')?window.__kkSelLook:'tint'}
+ function selClear(){selDrawn.forEach(function(o){try{if(o.parent)o.parent.remove(o)}catch(e){}});selDrawn=[]}
+ // the app keeps a drop shadow mesh inside the object (userData.shadow); it must never be outlined,
+ // or a violet rectangle shows up on the floor next to the model
+ function selMeshes(o){
+  var out=[];try{o.traverse(function(m){
+   if(!m.isMesh||!m.visible||m.userData.s||m.userData.shadow)return;
+   if(m.geometry&&m.geometry.attributes&&m.geometry.attributes.position&&m.geometry.attributes.position.count)out.push(m)})}catch(e){}
+  return out;
+ }
+ // the shell's own selection is the source of truth (it also clears when the app deselects by itself)
+ function curSelObj(){try{var s=window.sel;if(s&&s.parent)return s}catch(e){}return window.__kkSelObj||null}
+ // m22: the outline is a screen-space ribbon, not a GL line. A GL line is one device pixel, which at
+ // 3x DPR is a third of a CSS pixel and breaks up wherever it z-fights the face it sits on (Karim:
+ // "الضلع التحديد شكلو مش مظبوط ومتقطع"). Each edge segment becomes a quad widened perpendicular to
+ // itself in screen space, so it stays unbroken at any zoom and can be a hair thicker than a GL line
+ // could ever be. A small clip-space push toward the camera keeps it in front of the surface it
+ // shares an edge with, while the body still hides the edges behind it.
+ var SELRES={value:new THREE.Vector2(1,1)};
+ var SELBIAS={value:0.00006}; // how far toward the camera the ribbon is pushed to beat the face it sits on
+ var SEL_LW=1.0; // half the ribbon width, in drawing pixels (a GL line is 0.5)
+ function selRes(){
+  try{
+   var R=window.__kubeRender&&window.__kubeRender.renderer;
+   if(R&&R.getDrawingBufferSize){var v=R.getDrawingBufferSize(new THREE.Vector2());if(v.x>0)SELRES.value.copy(v)}
+  }catch(e){}
+ }
+ function selLineGeo(geo){
+  var pos=geo.attributes.position.array,n=Math.floor(pos.length/6);
+  var P=new Float32Array(n*12),O=new Float32Array(n*12),S=new Float32Array(n*4),idx=[];
+  for(var i=0;i<n;i++){
+   var ax=pos[i*6],ay=pos[i*6+1],az=pos[i*6+2];
+   var bx=pos[i*6+3],by=pos[i*6+4],bz=pos[i*6+5];
+   var v=i*4;
+   var pp=[[ax,ay,az,-1],[ax,ay,az,1],[bx,by,bz,-1],[bx,by,bz,1]];
+   var oo=[[bx,by,bz],[bx,by,bz],[ax,ay,az],[ax,ay,az]];
+   for(var k=0;k<4;k++){
+    P[(v+k)*3]=pp[k][0];P[(v+k)*3+1]=pp[k][1];P[(v+k)*3+2]=pp[k][2];
+    O[(v+k)*3]=oo[k][0];O[(v+k)*3+1]=oo[k][1];O[(v+k)*3+2]=oo[k][2];
+    S[v+k]=pp[k][3];
+   }
+   idx.push(v,v+1,v+2,v+1,v+3,v+2);
+  }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(P,3));
+  g.setAttribute('aOther',new THREE.BufferAttribute(O,3));
+  g.setAttribute('aSide',new THREE.BufferAttribute(S,1));
+  g.setIndex(idx);
+  return g;
+ }
+ // a plain MeshBasicMaterial so the ribbon goes through exactly the same colour pipeline as the old
+ // line did; the only thing swapped is the projection, which widens each segment in screen space
+ function selLineMat(col){
+  var mat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.95,depthWrite:false,
+   side:THREE.DoubleSide,toneMapped:false});
+  mat.onBeforeCompile=function(sh){
+   sh.uniforms.uRes=SELRES;sh.uniforms.uW={value:SEL_LW};sh.uniforms.uB=SELBIAS;
+   sh.vertexShader='attribute vec3 aOther;\nattribute float aSide;\nuniform vec2 uRes;\nuniform float uW;\nuniform float uB;\n'+
+    sh.vertexShader.replace('#include <project_vertex>',[
+     'vec4 mvPosition=modelViewMatrix*vec4(transformed,1.0);',
+     'vec4 op0=projectionMatrix*mvPosition;',
+     'vec4 op1=projectionMatrix*modelViewMatrix*vec4(aOther,1.0);',
+     'vec2 s0=op0.xy/max(op0.w,0.0001),s1=op1.xy/max(op1.w,0.0001);',
+     'vec2 d=(s1-s0)*uRes;',
+     'float L=length(d);',
+     'vec2 dir=L>0.00001?d/L:vec2(1.0,0.0);',
+     'op0.xy+=vec2(-dir.y,dir.x)*aSide*uW*2.0*op0.w/uRes;',
+     'op0.z-=uB*op0.w;',
+     'gl_Position=op0;'].join('\n'));
+  };
+  return mat;
+ }
+ function selPaintBody(){
+  if(!window.THREE){return}
+  selRes();
+  selClear();
+  var o=curSelObj();
+  if(!o||window.__edOn||window.__vmExport){selSeen=o;selLookSeen=selLook();selEdSeen=!!window.__edOn;return}
+  var look=selLook();
+  var col=look==='tint'?SEL_TINT:SEL_COL;
+  selMeshes(o).forEach(function(m){
+   try{
+    if(look==='tint'){
+     var t=new THREE.Mesh(m.geometry,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.22,depthWrite:false,toneMapped:false}));
+     t.renderOrder=4;t.userData.s=1;m.add(t);selDrawn.push(t);
+    }else if(look==='glow'){
+     var g=new THREE.Mesh(m.geometry,new THREE.MeshBasicMaterial({color:SEL_COL,transparent:true,opacity:.34,side:THREE.BackSide,depthWrite:false,toneMapped:false}));
+     g.scale.setScalar(1.015);g.renderOrder=3;g.userData.s=1;m.add(g);selDrawn.push(g);
+    }
+    var eg=new THREE.EdgesGeometry(m.geometry,25);
+    var ln=new THREE.Mesh(selLineGeo(eg),selLineMat(col));
+    ln.renderOrder=6;ln.userData.s=1;ln.frustumCulled=false;m.add(ln);selDrawn.push(ln);
+   }catch(e){}
+  });
+  selSeen=o;selLookSeen=look;selEdSeen=!!window.__edOn;
+  try{if(window.__kubeRender&&window.__kubeRender.requestDraw)window.__kubeRender.requestDraw()}catch(e){}
+ }
+ function selTick(){
+  var o=curSelObj(),look=selLook(),ed=!!window.__edOn;
+  selRes();
+  if(o===selSeen&&look===selLookSeen&&ed===selEdSeen)return;
+  selPaintBody();
+ }
+
+ // which environment is on: the lit chip in the app's own mode row (إنشاء / نمذجة / خامات / ...)
+ function envNow(){try{const b=document.querySelector('#rs-modes button[data-k].on');return b?b.dataset.k:''}catch(e){return ''}}
+ function gateEnv(){
+  var on=envNow()==='model';
+  try{
+   document.documentElement.classList.toggle('kk-nomodel',!on);
+   if(!on&&cur){cur=null;try{paint()}catch(e){}closeBox()}
+  }catch(e){}
+  return on;
+ }
+ function mount(){
+  if(!document.getElementById('kk-strip')){
+   // inline geometry: the shell's own stylesheet is injected at runtime and wins over a plain rule
+   strip.style.cssText='position:fixed!important;left:0!important;right:0!important;'+
+    'bottom:calc(58px + env(safe-area-inset-bottom))!important;height:56px!important;z-index:71!important;'+
+    'display:flex;align-items:center;gap:6px;padding:0 8px;direction:rtl;overflow:hidden;'+
+    'background:#0b0b0d;border-top:1px solid rgba(255,255,255,.14);margin:0;box-sizing:border-box';
+   modesEl.style.cssText='display:flex;direction:ltr;gap:6px;flex:0 0 auto;align-items:center';
+   sep.style.cssText='flex:0 0 auto;width:1px;height:24px;background:rgba(255,255,255,.14);margin:0 1px';
+   toolsEl.style.cssText='flex:1 1 auto;display:flex;direction:rtl;gap:6px;align-items:center;overflow-x:auto;'+
+    'overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;min-width:0';
+   box.style.cssText='position:fixed!important;left:8px!important;top:140px!important;width:112px!important;z-index:79!important;'+
+    'display:none;direction:rtl;background:#15181d;border:1px solid rgba(255,255,255,.22);border-radius:12px;'+
+    'box-shadow:0 6px 20px rgba(0,0,0,.55);padding:7px 7px 8px;box-sizing:border-box';
+   document.documentElement.appendChild(strip);document.documentElement.appendChild(box);
+  }
+  if(!window.edApi)return setTimeout(mount,300);
+  if(!window.__kkSelHooked){
+   window.__kkSelHooked=1;
+   var _s=window.select;
+   if(typeof _s==='function'){
+    window.select=function(o){var r=_s.apply(this,arguments);try{window.__kkSelObj=o||null}catch(e){}selPaintBody();return r};
+   }
+   setInterval(function(){try{selTick()}catch(e){}},250);
+  }
+  if(!window.__kkTSready){
+   window.__kkTSready=1;
+   gateEnv();
+   setInterval(function(){try{gateEnv()}catch(e){}},250);
+   ['pointerup','click'].forEach(function(ev){
+    try{document.addEventListener(ev,function(e){if(e.target&&e.target.closest&&e.target.closest('#rs-modes'))setTimeout(gateEnv,40)},true)}catch(e){}
+   });
+   paintModes();
+   setInterval(()=>{try{
+    paintModes();
+    if(cur&&!edApi.isOn()){cur=null;paint();closeBox()}
+   }catch(e){}},400);
+  }
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);
+ else mount();
+ window.kkToolstrip={tools:()=>TOOLS.map(t=>({id:t.id,label:t.label,
+   settings:t.settings?(t.settings.kind==='pnum'?1:t.settings.length):0})),
+  modes:()=>MODES.map(m=>({id:m.id,label:m.label})),
+  litMode:()=>{const b=modesEl.querySelector('.kk-m.on');return b?b.dataset.mode:null},
+  pickMode:pickMode,pick:pick,current:()=>cur,
+  selLook:(k)=>{if(k){window.__kkSelLook=k;selPaintBody()}return selLook()},
+  env:()=>gateEnv(),
+  selBias:(v)=>{if(v){SELBIAS.value=+v;selPaintBody()}return SELBIAS.value},
+  selWidth:(v)=>{if(v){SEL_LW=+v;selPaintBody()}return SEL_LW},
+  selPaint:()=>{selPaintBody();return selDrawn.length},
+  boxRect:()=>{const r=box.getBoundingClientRect();return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),shown:getComputedStyle(box).display!=='none'}},
+  boxRows:()=>[...box.querySelectorAll('.rw')].map(r=>({label:(r.querySelector('span')||{}).textContent||'',value:(()=>{const i=r.querySelector('input');if(i)return i.value;const b=r.querySelector('button');return b?b.textContent:''})()})),
+  stripRect:()=>{const r=strip.getBoundingClientRect();return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1)}},
+  modesRect:()=>{const r=modesEl.getBoundingClientRect();return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1)}},
+  toolsRect:()=>{const r=toolsEl.getBoundingClientRect();return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),scrollW:Math.round(toolsEl.scrollWidth),scrollLeft:Math.round(toolsEl.scrollLeft)}}};
+})();
