@@ -402,18 +402,21 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-dialog button{min-width:48px!important;min-height:48px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
   '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
-  '#kv-rail{position:fixed!important;right:0!important;top:0!important;bottom:0!important;background:#0B0E12!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:6px 0!important;box-sizing:border-box!important;overflow:hidden!important;overscroll-behavior:contain}',
+  '#kv-rail{position:fixed!important;right:0!important;top:auto!important;bottom:8px!important;height:auto!important;background:#0B0E12!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:0!important;box-sizing:border-box!important;overflow:visible!important;overscroll-behavior:contain}',
   '#kv-rail::-webkit-scrollbar{display:none}',
   '#kv-rail .t{position:relative;flex:0 0 auto;height:48px;justify-content:flex-start;padding:0 12px;gap:12px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;padding:0;color:#c7d2e0;font-size:24px;line-height:1}',
   '#kv-rail .t .ic{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:transparent;transition:transform .14s cubic-bezier(.2,0,0,1)}',
   '#kv-rail .t.down .ic{transform:scale(1.18)}',
-  '#kv-rail .t[data-on="1"]{background:rgba(168,224,99,.15)!important;box-shadow:inset 0 0 0 1px rgba(168,224,99,.42)!important;border-radius:16px!important}',
+  '#kv-rail .t{box-sizing:border-box!important;border:1px solid transparent!important}',
+  '#kv-rail .t[data-on="1"]{background:rgba(168,224,99,.15)!important;border:1px solid rgba(168,224,99,.42)!important;border-radius:16px!important;box-shadow:none!important}',
   '#kv-rail .t[data-on="1"] .ic{background:transparent!important;color:#C9F58C!important;box-shadow:none!important}',
-  '#kv-rail .t .nm{position:absolute!important;right:52px;top:50%;transform:translateY(-50%);white-space:nowrap;background:rgba(13,18,25,.96);border:1px solid #1d2735;border-radius:10px;padding:4px 10px;font:500 13px/19px '+FONT+';color:#dbe6f2;opacity:0;transition:opacity .09s linear;pointer-events:none}',
-  '#kv-rail .t.down .nm{opacity:1}',
-  '#kv-rail:not(.armed) .t .nm{display:none!important}',
-  '#kv-rail.armed .t .nm{position:static!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;padding:0!important}',
-  '#kv-rail.armed .t[data-on="1"] .nm{color:#C9F58C!important}',
+  /* generation 21: the name lives inside the armed row only, next to the icon. No text outside the rail. */
+  '#kv-rail .t .nm{display:none!important}',
+  '#kv-rail.armed .t[data-on="1"]{justify-content:flex-start!important;padding:0 12px 0 0!important}',
+  '#kv-rail.armed .t[data-on="1"] .ic{transform:translateX(4px)!important;flex:0 0 48px}',
+  '#kv-rail.armed .t[data-on="1"] .nm{display:block!important;position:static!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;padding:0!important;font:500 13px/19px '+FONT+'!important;color:#C9F58C!important;white-space:nowrap}',
+  '#kv-rail .t .dot{position:absolute;left:8px;top:50%;margin-top:-6px;width:12px;height:12px;border-radius:6px;background:#A8E063;display:none}',
+  '#kv-rail .t[data-ed="1"] .dot{display:block}',
   '#kv-rail-controls{border-left:0!important;box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:0!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:220!important;pointer-events:none!important}',
@@ -476,55 +479,115 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   redo:'<path d="M15 7l5 5-5 5"/><path d="M20 12h-9a6 6 0 0 0 0 12h2"/>'
  };
 
+ /* generation 21: seven rows, no more. Moving, rotating and scaling are one row now - the gizmo is the
+    switch - and undo/redo are one row too. A new tool goes in the library or the edit panel. */
  var TOOLS=[
-  {k:'library', n:'المكتبة'},
-  {k:'add',     n:'إضافة'},
-  {k:'layers',  n:'طبقات'},
-  {k:'chars',   n:'شخصيات'},
-  {k:'measure', n:'قياس'},
-  {k:'export',  n:'تصدير'},
-  {k:'view',    n:'عرض'},
-  {k:'edit',    n:'تعديل'},
-  {k:'move',    n:'تحريك'},
-  {k:'rotate',  n:'دوران'},
-  {k:'scale',   n:'حجم'},
-  {k:'undo',    n:'تراجع'},
-  {k:'redo',    n:'إعادة'}
+  {k:'library',  n:'المكتبة'},
+  {k:'add',      n:'إضافة'},
+  {k:'layers',   n:'طبقات'},
+  {k:'export',   n:'تصدير'},
+  {k:'edit',     n:'أوبجكت / تعديل'},
+  {k:'transform',n:'تحويل'},
+  {k:'undo',     n:'تراجع / إعادة'}
  ];
  var rail=d.getElementById('kv-rail'), armed=null, rows={}, dragging=0;
  function railWidth(){ return dragging?180:(armed?104:48) }
- function applyRailWidth(){ if(rail) rail.style.setProperty('width', railWidth()+'px','important'); }
+ function applyRailWidth(){ if(rail) rail.style.setProperty('width', railWidth()+'px','important') }
+ /* the app writes top/bottom/height on #kv-rail as an inline !important style, which beats the stylesheet.
+    Generation 21 anchors the rail at the bottom with seven rows (7*48 + 6*8 = 384), so the shell owns those
+    three values on the element itself and puts them back if anything rewrites the attribute. */
+ function railGeometry(){
+  if(!rail)return;
+  rail.style.setProperty('top','auto','important');
+  rail.style.setProperty('bottom','8px','important');
+  rail.style.setProperty('height','384px','important');
+ }
+ try{ if(rail&&window.MutationObserver){ new MutationObserver(railGeometry).observe(rail,{attributes:true,attributeFilter:['style']}) } }catch(e){}
+ /* the gizmo shows only while the transform row is armed, so the page starts with it disarmed */
+ (function disarm(){ var n=0; var t=setInterval(function(){
+   n++; if(window.gizApi&&gizApi.set){ clearInterval(t); try{ gizApi.set('none') }catch(e){}; paintRail() }
+   if(n>40)clearInterval(t);
+ },250) })();
+ function gizMode(){ try{return window.gizApi?window.gizApi.mode():'none'}catch(e){return 'none'} }
+ function edOn(){ try{return !!(window.edApi&&edApi.isOn&&edApi.isOn())}catch(e){return false} }
+ var GIZ_ICON={move:'move',rot:'rotate',scl:'scale'};
+ function iconPath(k){
+  if(k==='transform'){var g=GIZ_ICON[gizMode()]||'move';return SVG[g]||SVG.move}
+  return SVG[k]||SVG.library;
+ }
+ function paintIcon(b,k){
+  var ic=b&&b.querySelector?b.querySelector('.ic'):null; if(!ic)return;
+  ic.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+iconPath(k)+'</svg>';
+ }
+ function selObj(){ var o=null; try{o=SEL}catch(e){} if(o&&o.geometry)return o; try{if(typeof sel!=='undefined'&&sel)return sel}catch(e){} return null }
+ function tap(k){
+  if(k==='edit'){
+   var on=edOn();
+   try{
+    if(on){ window.edApi.exit() }
+    else{ var o=selObj(); if(!o){ kvApi.showMessage('اختار مجسم الأول'); } else window.edApi.enter(o) }
+   }catch(e){}
+   armed=null; paintRail(); applyRailWidth(); return;
+  }
+  if(k==='transform'){
+   var m=gizMode(), next=(m==='none')?'move':(m==='move'?'rot':(m==='rot'?'scl':'none'));
+   try{ if(window.gizApi&&gizApi.set) gizApi.set(next) }catch(e){}
+   armed=(next==='none')?null:'transform';
+   paintRail(); applyRailWidth(); return;
+  }
+  if(k==='undo'){ return }
+  if(window.kvOpenWin&&window.kvOpenWin(k)){ armed=k; paintRail(); applyRailWidth(); return }
+  armed=(armed===k)?null:k;
+  paintRail(); applyRailWidth();
+ }
+ function undoStep(redo){
+  try{
+   if(edOn()&&window.edApi){ redo?edApi.redo():edApi.undo(); return }
+   if(window.opsApi){ redo?opsApi.redo():opsApi.undo() }
+  }catch(e){}
+ }
  (function buildRail(){
   if(!rail)return; rail.innerHTML='';
   TOOLS.forEach(function(t){
    var b=d.createElement('button'); b.className='t'; b.dataset.k=t.k;
-   var ic=d.createElement('span'); ic.className='ic'; ic.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(SVG[t.k]||'')+'</svg>';
-   var nm=d.createElement('span'); nm.className='nm'; nm.textContent=t.n; nm.style.cssText='font:500 13px/19px '+FONT+';color:#c7d2e0;white-space:nowrap;opacity:0;transition:opacity .09s linear';
+   var ic=d.createElement('span'); ic.className='ic';
+   var nm=d.createElement('span'); nm.className='nm'; nm.textContent=t.n;
    b.appendChild(ic); b.appendChild(nm);
-   b.addEventListener('pointerdown',function(){b.classList.add('down')});
-   ['pointerup','pointercancel','pointerleave'].forEach(function(ev){b.addEventListener(ev,function(){b.classList.remove('down')})});
-   b.addEventListener('click',function(){ arm(t.k); showNames() });
+   if(t.k==='edit'){ var dt=d.createElement('i'); dt.className='dot'; b.appendChild(dt) }
+   paintIcon(b,t.k);
+   var hp=0, didLong=0;
+   b.addEventListener('pointerdown',function(){
+    b.classList.add('down'); didLong=0;
+    if(t.k==='undo'){ hp=setTimeout(function(){ hp=0; didLong=1; undoStep(true) },400) }
+   });
+   ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+    b.addEventListener(ev,function(){
+     b.classList.remove('down'); if(hp){clearTimeout(hp);hp=0}
+     if(t.k==='undo'&&ev==='pointerup'&&!didLong) undoStep(false);
+    });
+   });
+   b.addEventListener('click',function(){ if(t.k==='undo')return; tap(t.k) });
    b.__nm=nm;
    rail.appendChild(b); rows[t.k]=b;
   });
+  railGeometry();
  })();
  var lastTap=0;
- function arm(k){
-  var now=Date.now(); if(now-lastTap<300) return; lastTap=now;
-  armed=(armed===k)?null:k;
-  paintRail(); applyRailWidth(); if(rail) rail.classList.toggle('armed', !!armed);
-  if(k==='props'){ openProps(true) }
- }
- function showNames(){ Object.keys(rows).forEach(function(k){ var b=rows[k]; if(!b||!b.__nm)return; b.__nm.style.opacity = armed? '1':'0' }) }
+ function arm(k){ armed=(armed===k)?null:k; paintRail(); applyRailWidth() }
+ function showNames(){}
  function paintRail(){
+  var on=edOn();
   Object.keys(rows).forEach(function(k){
    var b=rows[k]; if(!b)return;
-   if(armed===k || (k==='props'&&propsOpen())) b.dataset.on='1'; else delete b.dataset.on;
+   if(armed===k) b.dataset.on='1'; else delete b.dataset.on;
+   if(k==='edit'){ if(on) b.dataset.ed='1'; else delete b.dataset.ed }
+   if(k==='transform') paintIcon(b,k);
    b.style.width = (armed?railWidth():48)+'px';
   });
+  if(rail) rail.classList.toggle('armed', !!armed);
  }
 
- /* ---- kv-window-props: position / rotation / scale, tabular numbers ---- */
+/* ---- kv-window-props: position / rotation / scale, tabular numbers ---- */
  var pw=d.getElementById('kv-window-props');
  var fields={};
  function propsOpen(){ return !!(pw&&pw.dataset.on==='1') }
