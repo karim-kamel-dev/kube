@@ -84,6 +84,11 @@
   '  background:rgba(18,19,23,.97);border:1px solid rgba(255,255,255,.14);border-radius:18px;',
   '  box-shadow:0 -8px 34px rgba(0,0,0,.55);padding:7px}',
   '#ks-card.show{display:block}',
+  '#ks-card.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent);',
+  '  mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}',
+  '#ks-chev{position:fixed;left:50%;transform:translateX(-50%);width:30px;height:14px;border-radius:8px;',
+  '  background:rgba(24,25,30,.96);border:1px solid rgba(255,255,255,.16);color:#aeb6c2;display:none;',
+  '  font:600 10px/12px system-ui,sans-serif;text-align:center;z-index:2}',
   '#ks-card::-webkit-scrollbar{width:0}',
   /* the app styles #rs-live>* as cards inside a sheet; in the card it is just the content */
   '#ks-card #rs-live>*{background:transparent!important;border:0!important;border-radius:0!important;padding:0!important}',
@@ -298,6 +303,12 @@
 
   /* ---------- the card ---------- */
   var card=mk('div','ks-card',R);
+  card.addEventListener('scroll',function(){
+   var c=document.getElementById('ks-chev');if(!c)return;
+   var atEnd=card.scrollTop+card.clientHeight>=card.scrollHeight-8;
+   c.style.display=(atEnd||!card.classList.contains('more'))?'none':'block';
+  },{passive:true});
+  var chev=mk('div','',R);chev.id='ks-chev';chev.textContent='\u2304';
   card.appendChild(live);
   if(view)card.appendChild(view);
   if(extra)card.appendChild(extra);
@@ -415,6 +426,13 @@
    card.classList.toggle('nostep',(!items||meshVis)&&!listRow);
    back.style.display=(appMesh&&forceChips&&items&&!sizeStep)?'flex':'none';
    card.classList.toggle('show',!!openEl&&!(meshPanel&&!meshMore)&&!(matOpen&&!matMore)&&!(lightOpen&&!lightMore));
+   var chevEl=document.getElementById('ks-chev');
+   var over=card.classList.contains('show')&&(card.scrollHeight-card.clientHeight>6)&&(card.scrollTop+card.clientHeight<card.scrollHeight-8);
+   card.classList.toggle('more',!!over);
+   if(chevEl){
+    chevEl.style.display=over?'block':'none';
+    if(over){var cr=card.getBoundingClientRect();chevEl.style.bottom=Math.max(0,(window.innerHeight-cr.bottom)+2)+'px'}
+   }
    if(sizeStep)syncMesh();
    try{
     var ly=document.getElementById('lyp');
