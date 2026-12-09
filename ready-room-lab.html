@@ -2123,7 +2123,7 @@ window.Q=Q;window.applyQ=applyQ;
  }}
  var SEC=[['＋','إضافة','',tab('إضافة')],['✎','التعديل','',tab('التعديل')],['▤','الطبقات','',tab('الطبقات')],['☺','الشخصيات','',tab('الشخصيات')],['⟷','قياس','',tab('قياس')]];
  var side='left';try{side=localStorage.getItem('kube-lab-rail-side')==='right'?'right':'left'}catch(e){}
- var HIST=[['↶','تراجع','',function(){window.edApi&&edApi.undo&&edApi.undo()}],['↷','إعادة','',function(){window.edApi&&edApi.redo&&edApi.redo()}],['⇄','مرآة','',function(){side=(side==='right'?'left':'right');try{localStorage.setItem('kube-lab-rail-side',side)}catch(e){};build()}]];
+ var HIST=[['↶','تراجع','',function(){window.edApi&&edApi.undo&&edApi.undo()}],['↷','إعادة','',function(){window.edApi&&edApi.redo&&edApi.redo()}],['⚙','موديفايرز','',function(){window.__labModsOpen&&window.__labModsOpen()}],['⇄','مرآة','',function(){side=(side==='right'?'left':'right');try{localStorage.setItem('kube-lab-rail-side',side)}catch(e){};build()}]];
  var SETS={'شطف':['العرض','القطع','البروفايل','#ed-bvcl','#ed-bvmt','#ed-bvhd'],
   'تقسيم':['قطع التقسيم','#ed-crease'],
   'إنسِت':['#ed-num','#ed-ieach','#ed-surfcut'],
@@ -2256,6 +2256,198 @@ window.Q=Q;window.applyQ=applyQ;
   o.observe(document.body,{childList:true,subtree:true,characterData:true});
  })();
  window.__labBuild=build;
+})();
+</script>
+<script>
+(function(){
+ if(window.__labModsWin)return; window.__labModsWin=1;
+ var CSS=[
+  '#lab-mods{position:fixed;left:56px;top:150px;width:240px;max-height:470px;overflow-y:auto;box-sizing:border-box;padding:8px;display:none;flex-direction:column;gap:6px;background:rgba(13,18,25,.96);border:1px solid #1d2735;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:215}',
+  '#lab-mods.on{display:flex!important}',
+  '#lab-mods::-webkit-scrollbar{display:none}',
+  '#lab-mods .mh{font-size:13px;line-height:1.5;color:#8fa0b6;direction:rtl;text-align:center;padding-bottom:2px}',
+  '#lab-mods .mrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#141a24;border:1px solid #1c2634;border-radius:10px;padding:6px;direction:rtl}',
+  '#lab-mods .mn{font-size:13px;line-height:1.5;color:#c7d2e0;flex:1 1 auto;text-align:right}',
+  '#lab-mods button{height:32px;border-radius:8px;font-size:12px;line-height:1.5;background:#101822;border:1px solid #22303f;color:#c7d2e0;font-family:inherit;padding:0 8px}',
+  '#lab-mods button.on{background:#1b3a5c;border-color:#2f6ea8;color:#eaf3ff}',
+  '#lab-mods input{width:56px;height:30px;text-align:center;font-size:12px;direction:ltr;unicode-bidi:isolate;background:#0b1017;border:1px solid #22303f;border-radius:8px;color:#dbe6f2;font-family:inherit}',
+  '#lab-mods .madd{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #1b2531;padding-top:6px}',
+  '#lab-mods .madd button{flex:1 1 44%}',
+  '#lab-mods .mt{font-size:11px;line-height:1.5;color:#6f7f95;direction:rtl;text-align:center}'
+ ].join('');
+ var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
+
+ var win=document.createElement('div');win.id='lab-mods';
+ win.innerHTML='<div class="mh">الموديفايرز · <span id="lab-modobj">مفيش أوبجكت</span></div>'
+  +'<div id="lab-modlist"></div>'
+  +'<div class="mt" id="lab-modms"></div>'
+  +'<div class="madd">'
+  +'<button data-t="mirror">+ مرآة</button><button data-t="array">+ مصفوفة</button>'
+  +'<button data-t="solid" disabled>+ Solidify</button><button data-t="bool" disabled>+ Boolean</button>'
+  +'<button data-t="bevel" disabled>+ شطف</button><button data-t="subd" disabled>+ Subdivision</button>'
+  +'</div>';
+ document.documentElement.appendChild(win);
+
+ var SEL=null,_selWrapped=null,SELNAME='';
+ function meshOf(o){if(!o)return null;if(o.geometry)return o;var q=[o];while(q.length){var n=q.shift();if(n.geometry)return n;if(n.children&&n.children.length)q.push.apply(q,n.children)}return null}
+ function take(o){var m=meshOf(o);if(m){SEL=m;SELNAME=(o.userData&&o.userData.name)||(m.userData&&m.userData.name)||'أوبجكت';return true}return false}
+ var _sel=window.select;
+ window.select=function(o){take(o);try{return _sel.apply(this,arguments)}finally{render()}};
+
+ function baseOf(o){
+  if(!o)return null;
+  if(!o.userData.__baseGeo&&o.geometry)o.userData.__baseGeo=o.geometry.clone();
+  return o.userData.__baseGeo;
+ }
+ function modsOf(o){
+  if(!o)return [];
+  if(!o.userData.mods)o.userData.mods=[];
+  return o.userData.mods;
+ }
+ function read(g){
+  var p=Array.prototype.slice.call(g.attributes.position.array);
+  var idx=g.index?Array.prototype.slice.call(g.index.array):null;
+  if(!idx){idx=[];for(var i=0;i<p.length/3;i++)idx.push(i)}
+  return {p:p,i:idx};
+ }
+ function build(p,idx){
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+ }
+ function weld(p,idx,tol){
+  if(!(tol>0))return {p:p,i:idx};
+  var map={},out=[],remap=[],n=p.length/3,inv=tol>0?1/tol:0;
+  for(var v=0;v<n;v++){
+   var x=p[v*3],y=p[v*3+1],z=p[v*3+2];
+   var k=Math.round(x*inv)+','+Math.round(y*inv)+','+Math.round(z*inv);
+   var hit=map[k];
+   if(hit===undefined){map[k]=out.length/3;remap[v]=out.length/3;out.push(x,y,z)}
+   else remap[v]=hit;
+  }
+  var ind=[];
+  for(var i=0;i<idx.length;i+=3){
+   var a=remap[idx[i]],b=remap[idx[i+1]],c=remap[idx[i+2]];
+   if(a===b||b===c||a===c)continue;
+   ind.push(a,b,c);
+  }
+  return {p:out,i:ind};
+ }
+ function applyMirror(g,pr){
+  var a=pr.axis==='Y'?1:(pr.axis==='Z'?2:0);
+  var r=read(g),p=r.p,idx=r.i;
+  if(pr.clip){for(var i=0;i<p.length;i+=3){if(p[i+a]<0)p[i+a]=0}}
+  var n=p.length/3,pos=p.slice(),ind=idx.slice();
+  for(var i=0;i<p.length;i+=3)pos.push(p[i],p[i+1],p[i+2]);
+  for(var v=0;v<n;v++){var o=(n+v)*3;pos[o+a]=-p[v*3+a]}
+  for(var i=0;i<idx.length;i+=3)ind.push(idx[i]+n,idx[i+2]+n,idx[i+1]+n);
+  var w=weld(pos,ind,pr.merge>0?pr.merge:0);
+  return build(w.p,w.i);
+ }
+ function applyArray(g,pr){
+  var c=Math.max(1,Math.round(pr.count||1)),r=read(g),p=r.p,idx=r.i,n=p.length/3;
+  var pos=[],ind=[];
+  for(var k=0;k<c;k++){
+   for(var i=0;i<p.length;i+=3)pos.push(p[i]+(pr.dx||0)*k,p[i+1]+(pr.dy||0)*k,p[i+2]+(pr.dz||0)*k);
+   for(var i=0;i<idx.length;i++)ind.push(idx[i]+n*k);
+  }
+  return build(pos,ind);
+ }
+ var ms=0,lastMs=0;
+ function keyOf(o){try{return JSON.stringify((o.userData.mods||[]).map(function(m){return [m.type,m.p]}))}catch(e){return ''}}
+ function evaluate(o){
+  if(!o)return 0;
+  var t0=performance.now();
+  var base=baseOf(o),mods=modsOf(o);
+  if(!base)return 0;
+  var k=keyOf(o);
+  if(o.userData.__modKey===k&&o.geometry){ms=lastMs;return ms}
+  if(!mods.length){o.geometry=base.clone();ms=performance.now()-t0;o.userData.__modKey=k;lastMs=ms;return ms}
+  var g=base.clone();
+  mods.forEach(function(m){
+   if(m.type==='mirror')g=applyMirror(g,m.p);
+   else if(m.type==='array')g=applyArray(g,m.p);
+  });
+  o.geometry=g;
+  ms=performance.now()-t0;lastMs=ms;o.userData.__modKey=k;
+  return ms;
+ }
+ var pending=null;
+ function schedule(){if(pending)return;pending=requestAnimationFrame(function(){pending=null;evaluate(SEL);render()})}
+ function render(){
+  var box=document.getElementById('lab-modlist');
+  document.getElementById('lab-modobj').textContent=SEL?(SELNAME||'أوبجكت'):'مفيش أوبجكت';
+  box.innerHTML='';
+  if(!SEL)return;
+  modsOf(SEL).forEach(function(m,i){
+   var row=document.createElement('div');row.className='mrow';
+   var nm=document.createElement('span');nm.className='mn';nm.textContent=m.type==='mirror'?'مرآة':'مصفوفة';
+   row.appendChild(nm);
+   function num(key,val,step){
+    var inp=document.createElement('input');inp.type='number';inp.step=String(step||0.1);inp.value=String(val);
+    inp.oninput=function(){var v=+inp.value;if(!isFinite(v))return;m.p[key]=v;schedule()};
+    row.appendChild(inp);return inp;
+   }
+   if(m.type==='mirror'){
+    var ax=document.createElement('button');ax.textContent='محور '+m.p.axis;
+    ax.onclick=function(){m.p.axis=m.p.axis==='X'?'Y':(m.p.axis==='Y'?'Z':'X');schedule();render()};
+    row.appendChild(ax);
+    var cl=document.createElement('button');cl.textContent='Clipping';cl.className=m.p.clip?'on':'';
+    cl.onclick=function(){m.p.clip=!m.p.clip;schedule();render()};
+    row.appendChild(cl);
+    num('merge',m.p.merge,0.01);
+   } else {
+    num('count',m.p.count,1);num('dx',m.p.dx,0.1);num('dy',m.p.dy,0.1);num('dz',m.p.dz,0.1);
+   }
+   var ap=document.createElement('button');ap.textContent='Apply';
+   ap.onclick=function(){applyMod(i)};
+   row.appendChild(ap);
+   var rm=document.createElement('button');rm.textContent='✕';
+   rm.onclick=function(){modsOf(SEL).splice(i,1);schedule();render()};
+   row.appendChild(rm);
+   box.appendChild(row);
+  });
+  var msel=document.getElementById('lab-modms');
+  if(modsOf(SEL).length){msel.innerHTML='إعادة بناء <bdi dir="ltr">'+ms.toFixed(0)+'</bdi> ms · <bdi dir="ltr">'+SEL.geometry.attributes.position.count+'</bdi> رأس'}
+  else msel.textContent='';
+ }
+ function applyMod(i){
+  var o=SEL;if(!o)return;
+  var m=modsOf(o)[i];if(!m)return;
+  evaluate(o);
+  o.userData.__baseGeo=o.geometry.clone();
+  o.userData.mods.splice(i,1);
+  evaluate(o);render();
+ }
+ function add(type){
+  if(!SEL)return -1;
+  baseOf(SEL);
+  var p=type==='mirror'?{axis:'X',clip:false,merge:0.001}:{count:2,dx:1,dy:0,dz:0};
+  modsOf(SEL).push({type:type,p:p});
+  schedule();return modsOf(SEL).length-1;
+ }
+ win.querySelectorAll('.madd button').forEach(function(b){
+  if(b.disabled)return;
+  b.onclick=function(){add(b.dataset.t);render()};
+ });
+ // the editor shows the base mesh; the stack comes back on exit
+ var _enter=null,_exit=null;
+ function hookEd(){
+  if(!window.edApi||_enter)return;
+  _enter=edApi.enter;_exit=edApi.exit;
+  edApi.enter=function(o){try{if(o&&o.userData&&o.userData.__baseGeo&&o.userData.mods&&o.userData.mods.length)o.geometry=o.userData.__baseGeo.clone()}catch(e){};return _enter.apply(this,arguments)};
+  edApi.exit=function(){var r=_exit.apply(this,arguments);try{var o=(window.edApi.cur&&edApi.cur())||SEL;if(o&&o.userData&&o.userData.mods&&o.userData.mods.length){o.userData.__baseGeo=o.geometry.clone();evaluate(o)}}catch(e){};render();return r};
+ }
+ setInterval(function(){hookEd();
+  if(window.select&&window.select!==_selWrapped){var f=window.select;_selWrapped=function(o){take(o);return f.apply(this,arguments)};window.select=_selWrapped}
+ },800);
+ window.__labModsOpen=function(){
+  if(!SEL){try{if(window.items&&items.length){for(var i=items.length-1;i>=0;i--){if(items[i]&&items[i].geometry){SEL=items[i];break}}}}catch(e){}}
+  win.classList.toggle('on');render()};
+ window.__labSetTarget=function(o){take(o);render();return !!SEL};
+ window.__labMods={add:add,apply:applyMod,list:function(){return SEL?(SEL.userData.mods||[]):[]},ms:function(){return ms},sel:function(){return SEL?SELNAME:''},count:function(){return (SEL&&SEL.geometry)?SEL.geometry.attributes.position.count:0},mesh:function(){return SEL},evaluate:function(){return evaluate(SEL)},win:function(){return win.classList.contains('on')}};
 })();
 </script>
 </body></html>
