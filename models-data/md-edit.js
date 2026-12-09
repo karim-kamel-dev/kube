@@ -1389,51 +1389,74 @@ function exit(){
 }
 // ---- move tool: drag a selected vertex / edge / face ----
 let dragMv=null;
-// ---- numeric stepper: every numeric field is a typed value with a - and a + beside it ----
-// One component, everywhere: the value stays typeable, the buttons step it by the field's own step
-// (0.001 m for distances, 1 for counts), they fire the same input/change events the field already
-// fires so nothing downstream changes, and holding one repeats.
+// ---- numeric stepper: every numeric field is a typed value, a minus and a plus, and a slider ----
+// One control everywhere: the field is for precision, the slider for speed, the buttons for a small
+// nudge that repeats on hold. Where the app already draws a minus/plus pair beside the field, that pair
+// is the component's pair (hold-repeat is attached to it) instead of a second set being added.
 (function(){
  const HOLD_MS=380, REPEAT_MS=90;
+ const PLUS=/^[+\uFF0B]$/, MINUS=/^[\u2212\-\uFF0D]$/;
+ function nudge(inp,dir){
+  const st=Math.abs(parseFloat(inp.step))||0.001;
+  const cur=parseFloat(inp.value);
+  const v=(isFinite(cur)?cur:0)+dir*st;
+  const dec=(String(inp.step||'').split('.')[1]||'').length;
+  inp.value=dec?+v.toFixed(dec):Math.round(v);
+  inp.dispatchEvent(new Event('input',{bubbles:true}));
+  inp.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ function hold(btn,fn){
+  let t1=null,t2=null;
+  const stop=()=>{if(t1)clearTimeout(t1);if(t2)clearInterval(t2);t1=t2=null};
+  btn.addEventListener('pointerdown',()=>{stop();t1=setTimeout(()=>{t2=setInterval(fn,REPEAT_MS)},HOLD_MS)});
+  ['pointerup','pointerleave','pointercancel','blur'].forEach(ev=>btn.addEventListener(ev,stop));
+ }
+ function mkBtn(txt,dir,inp){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=txt;b.className='ns-btn';b.dataset.nsdir=String(dir);
+  b.style.cssText='width:24px;height:24px;border-radius:7px;border:0;font:700 13px system-ui,sans-serif;'+
+   'line-height:1;background:rgba(255,255,255,.10);color:inherit;flex:0 0 auto';
+  b.addEventListener('pointerdown',e=>{e.preventDefault();nudge(inp,dir)});
+  hold(b,()=>nudge(inp,dir));
+  b.addEventListener('click',e=>e.preventDefault());
+  return b;
+ }
  function stepper(inp){
   if(!inp||inp.dataset.ns==='1'||inp.type!=='number')return;
-  const parent=inp.parentNode;if(!parent)return;
+  const row=inp.parentNode;if(!row)return;
   inp.dataset.ns='1';
-  const wrap=document.createElement('span');
-  wrap.className='ns-wrap';
-  wrap.style.cssText='display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap';
-  const mk=(txt,dir)=>{
-   const b=document.createElement('button');
-   b.type='button';b.textContent=txt;b.className='ns-btn';b.dataset.nsdir=String(dir);
-   b.style.cssText='width:24px;height:24px;border-radius:7px;border:0;font:700 13px system-ui,sans-serif;'+
-    'line-height:1;background:rgba(255,255,255,.10);color:inherit;flex:0 0 auto';
-   let t1=null,t2=null;
-   const step=()=>{
-    const st=Math.abs(parseFloat(inp.step))||0.001;
-    const cur=parseFloat(inp.value);
-    const v=(isFinite(cur)?cur:0)+dir*st;
-    const dec=(String(inp.step||'').split('.')[1]||'').length;
-    inp.value=dec?+v.toFixed(dec):Math.round(v);
-    inp.dispatchEvent(new Event('input',{bubbles:true}));
-    inp.dispatchEvent(new Event('change',{bubbles:true}));
-   };
-   const stop=()=>{if(t1)clearTimeout(t1);if(t2)clearInterval(t2);t1=t2=null};
-   b.addEventListener('pointerdown',e=>{e.preventDefault();step();
-    t1=setTimeout(()=>{t2=setInterval(step,REPEAT_MS)},HOLD_MS)});
-   ['pointerup','pointerleave','pointercancel','blur'].forEach(ev=>b.addEventListener(ev,stop));
-   b.addEventListener('click',e=>e.preventDefault());
-   return b;
-  };
-  parent.insertBefore(wrap,inp);
-  wrap.appendChild(mk('\u2212',-1));wrap.appendChild(inp);wrap.appendChild(mk('+',1));
-  // third way to set the same value: a slider you drag, sharing the field's min/max/step
+  if(getComputedStyle(row).display.indexOf('flex')>=0)row.style.flexWrap='wrap';
+  let plus=null,minus=null;
+  Array.from(row.children).forEach(function(c){
+   if(c.tagName!=='BUTTON')return;
+   const t=(c.textContent||'').trim();
+   if(PLUS.test(t)&&!plus)plus=c; else if(MINUS.test(t)&&!minus)minus=c;
+  });
+  if(plus&&minus){
+   // the app already draws the pair: take ownership of it so one click is exactly one step,
+   // holding repeats, and every change goes through the field so the slider follows
+   inp.dataset.nsreuse='1';
+   [minus,plus].forEach(function(btn){
+    const dir=(btn===plus)?1:-1;
+    const c=btn.cloneNode(true);
+    btn.parentNode.replaceChild(c,btn);
+    c.dataset.nsdir=String(dir);
+    c.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();nudge(inp,dir)});
+    c.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
+    hold(c,()=>nudge(inp,dir));
+   });
+  }else{
+   const m=mkBtn('\u2212',-1,inp),pl=mkBtn('+',1,inp);
+   row.insertBefore(m,inp);row.insertBefore(pl,inp.nextSibling);
+  }
+  // slider: the fast way to the same value, sharing the field's min/max/step
   const st=Math.abs(parseFloat(inp.step))||0.001;
   const cur0=parseFloat(inp.value);
   const lo=(inp.min!==''&&isFinite(parseFloat(inp.min)))?parseFloat(inp.min):(st>=1?1:0);
-  const hiA=(inp.max!==''&&isFinite(parseFloat(inp.max)))?parseFloat(inp.max):(st>=1?Math.max(64,isFinite(cur0)?cur0:64):Math.max(isFinite(cur0)?cur0*2:1,1));
+  const hi=(inp.max!==''&&isFinite(parseFloat(inp.max)))?parseFloat(inp.max):(st>=1?Math.max(64,isFinite(cur0)?cur0:64):Math.max(isFinite(cur0)?cur0*2:1,1));
   const sl=document.createElement('input');
   sl.type='range';sl.className='ns-slider';
-  sl.min=String(lo);sl.max=String(hiA);sl.step=String(st);
+  sl.min=String(lo);sl.max=String(hi);sl.step=String(st);
   sl.value=String(isFinite(cur0)?cur0:lo);
   sl.style.cssText='flex:1 1 100%;min-width:60px;height:16px;accent-color:currentColor;margin:2px 0 0';
   const sync=()=>{
@@ -1443,16 +1466,18 @@ let dragMv=null;
    if(v>parseFloat(sl.max))sl.max=String(v);
    sl.value=String(v);
   };
-  inp.addEventListener('input',sync);
-  inp.addEventListener('change',sync);
+  inp.addEventListener('input',sync);inp.addEventListener('change',sync);
+  setInterval(sync,600);
   sl.addEventListener('input',()=>{
    inp.value=sl.value;
    inp.dispatchEvent(new Event('input',{bubbles:true}));
    inp.dispatchEvent(new Event('change',{bubbles:true}));
   });
-  wrap.appendChild(sl);
+  row.appendChild(sl);
  }
- window.numStepper={apply(root){try{(root||document).querySelectorAll('input[type=number]').forEach(stepper)}catch(e){}},count(){return document.querySelectorAll('input[type=number][data-ns="1"]').length}};
+ window.numStepper={apply(root){try{(root||document).querySelectorAll('input[type=number]').forEach(stepper)}catch(e){}},
+  count(){return document.querySelectorAll('input[type=number][data-ns="1"]').length},
+  reused(){return document.querySelectorAll('input[type=number][data-nsreuse="1"]').length}};
  try{
   const mo=new MutationObserver(muts=>{muts.forEach(m=>m.addedNodes.forEach(n=>{
    if(!n||n.nodeType!==1)return;
