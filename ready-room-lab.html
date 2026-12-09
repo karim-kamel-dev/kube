@@ -2284,8 +2284,8 @@ window.Q=Q;window.applyQ=applyQ;
   +'<div class="mt" id="lab-modms"></div>'
   +'<div class="madd">'
   +'<button data-t="mirror">+ مرآة</button><button data-t="array">+ مصفوفة</button>'
-  +'<button data-t="solid" disabled>+ Solidify</button><button data-t="bool" disabled>+ Boolean</button>'
-  +'<button data-t="bevel" disabled>+ شطف</button><button data-t="subd" disabled>+ Subdivision</button>'
+  +'<button data-t="solid">+ Solidify</button><button data-t="bool" disabled>+ Boolean</button>'
+  +'<button data-t="bevel" style="display:none">+ شطف</button><button data-t="subd" disabled>+ Subdivision</button>'
   +'</div>';
  document.documentElement.appendChild(win);
 
@@ -2347,6 +2347,51 @@ window.Q=Q;window.applyQ=applyQ;
   var w=weld(pos,ind,pr.merge>0?pr.merge:0);
   return build(w.p,w.i);
  }
+ function vertexNormals(p,idx){
+  var n=new Float32Array(p.length);
+  for(var i=0;i<idx.length;i+=3){
+   var a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+   var ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2];
+   var vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+   var nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+   n[a]+=nx;n[a+1]+=ny;n[a+2]+=nz;
+   n[b]+=nx;n[b+1]+=ny;n[b+2]+=nz;
+   n[c]+=nx;n[c+1]+=ny;n[c+2]+=nz;
+  }
+  for(var i=0;i<n.length;i+=3){
+   var L=Math.sqrt(n[i]*n[i]+n[i+1]*n[i+1]+n[i+2]*n[i+2])||1;
+   n[i]/=L;n[i+1]/=L;n[i+2]/=L;
+  }
+  return n;
+ }
+ function applySolid(g,pr){
+  var r=read(g),p=r.p,idx=r.i;
+  var t=Math.max(0.0005,+pr.thick||0.05);
+  var o=Math.max(-1,Math.min(1,pr.offset===undefined?-1:+pr.offset));
+  var dof=t*(o+1)/2,dif=t*(o-1)/2;
+  var nv=vertexNormals(p,idx),vn=p.length/3;
+  var pos=[],ind=[];
+  for(var v=0;v<vn;v++)pos.push(p[v*3]+nv[v*3]*dof,p[v*3+1]+nv[v*3+1]*dof,p[v*3+2]+nv[v*3+2]*dof);
+  for(var v=0;v<vn;v++)pos.push(p[v*3]+nv[v*3]*dif,p[v*3+1]+nv[v*3+1]*dif,p[v*3+2]+nv[v*3+2]*dif);
+  for(var i=0;i<idx.length;i+=3)ind.push(idx[i],idx[i+1],idx[i+2]);
+  for(var i=0;i<idx.length;i+=3)ind.push(idx[i]+vn,idx[i+2]+vn,idx[i+1]+vn);
+  var cnt={},dir={};
+  for(var i=0;i<idx.length;i+=3){
+   for(var k=0;k<3;k++){
+    var a=idx[i+k],b=idx[i+(k+1)%3];
+    var key=a<b?(a+'_'+b):(b+'_'+a);
+    cnt[key]=(cnt[key]||0)+1;
+    if(!dir[key])dir[key]=[a,b];
+   }
+  }
+  Object.keys(cnt).forEach(function(key){
+   if(cnt[key]!==1)return;
+   var d=dir[key];if(!d)return;
+   var a=d[0],b=d[1];
+   ind.push(a,b,b+vn,a,b+vn,a+vn);
+  });
+  return build(pos,ind);
+ }
  function applyArray(g,pr){
   var c=Math.max(1,Math.round(pr.count||1)),r=read(g),p=r.p,idx=r.i,n=p.length/3;
   var pos=[],ind=[];
@@ -2370,6 +2415,7 @@ window.Q=Q;window.applyQ=applyQ;
   mods.forEach(function(m){
    if(m.type==='mirror')g=applyMirror(g,m.p);
    else if(m.type==='array')g=applyArray(g,m.p);
+   else if(m.type==='solid')g=applySolid(g,m.p);
   });
   o.geometry=g;
   ms=performance.now()-t0;lastMs=ms;o.userData.__modKey=k;
@@ -2391,7 +2437,7 @@ window.Q=Q;window.applyQ=applyQ;
   if(!SEL)return;
   modsOf(SEL).forEach(function(m,i){
    var row=document.createElement('div');row.className='mrow';
-   var nm=document.createElement('span');nm.className='mn';nm.textContent=m.type==='mirror'?'مرآة':'مصفوفة';
+   var nm=document.createElement('span');nm.className='mn';nm.textContent=m.type==='mirror'?'مرآة':(m.type==='solid'?'Solidify':'مصفوفة');
    row.appendChild(nm);
    function num(key,val,step){
     var inp=document.createElement('input');inp.type='number';inp.step=String(step||0.1);inp.value=String(val);
@@ -2406,6 +2452,8 @@ window.Q=Q;window.applyQ=applyQ;
     cl.onclick=function(){m.p.clip=!m.p.clip;schedule();render()};
     row.appendChild(cl);
     num('merge',m.p.merge,0.01);
+   } else if(m.type==='solid'){
+    num('thick',m.p.thick,0.01);num('offset',m.p.offset,0.1);
    } else {
     num('count',m.p.count,1);num('dx',m.p.dx,0.1);num('dy',m.p.dy,0.1);num('dz',m.p.dz,0.1);
    }
@@ -2432,7 +2480,8 @@ window.Q=Q;window.applyQ=applyQ;
  function add(type){
   if(!SEL)return -1;
   baseOf(SEL);
-  var p=type==='mirror'?{axis:'X',clip:false,merge:0.001}:{count:2,dx:1,dy:0,dz:0};
+  var p=type==='mirror'?{axis:'X',clip:false,merge:0.001}:
+        (type==='solid'?{thick:0.05,offset:-1}:{count:2,dx:1,dy:0,dz:0});
   modsOf(SEL).push({type:type,p:p});
   schedule();return modsOf(SEL).length-1;
  }
