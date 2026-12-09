@@ -57,7 +57,7 @@
   'html,body{font-family:'+FONT+'!important}',
   'html,body{background:rgb(11,14,18)!important}',
   /* generation 21: the fps badge is 44x18, 11px, and only on ?debug=1 */
-  '#qfps{position:fixed!important;left:8px!important;top:8px!important;width:44px!important;height:18px!important;line-height:18px!important;font-size:11px!important;text-align:center!important;display:none!important;overflow:hidden!important;z-index:209!important;background:rgba(11,14,18,.6)!important;border-radius:6px!important;color:#9BA7B7!important}',
+  '#qfps{position:fixed!important;left:8px!important;top:8px!important;width:44px!important;height:12px!important;line-height:12px!important;font-size:11px!important;text-align:center!important;display:none!important;overflow:hidden!important;z-index:209!important;background:rgba(11,14,18,.6)!important;border-radius:6px!important;color:#9BA7B7!important}',
   '#kv-dialog button{min-width:48px!important;min-height:48px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
   '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
@@ -205,14 +205,14 @@
  }
  try{ if(rail&&window.MutationObserver){ new MutationObserver(railGeometry).observe(rail,{attributes:true,attributeFilter:['style']}) } }catch(e){}
  /* the app writes an inline !important style on #qfps as well, so the shell sets the four values on the
-    element itself: 44x18, 11px, and visible only on ?debug=1 */
+    element itself: 44x12, 11px, and visible only on ?debug=1 */
  (function fpsBadge(){
   var q=d.getElementById('qfps'); if(!q)return;
   var dbg=false; try{ dbg=/[?&]debug=1(&|$)/.test(location.search) }catch(e){}
   function paint(){
    q.style.setProperty('width','44px','important');
-   q.style.setProperty('height','18px','important');
-   q.style.setProperty('line-height','18px','important');
+   q.style.setProperty('height','12px','important');
+   q.style.setProperty('line-height','12px','important');
    q.style.setProperty('font-size','11px','important');
    q.style.setProperty('display',dbg?'block':'none','important');
   }
