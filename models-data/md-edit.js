@@ -1076,6 +1076,11 @@ function edSlideFromPixels(tool,dx,dy){
    try{
     const lab={inset:'إنسِت',extrude:'سحب',loopcut:'حلقة'}[key]||key;
     const shown=(unit==='fraction')?val.toFixed(3):((Math.abs(val)>=0.01?val.toFixed(3):val.toFixed(4))+' م');
+    // m31: edTipMsg writes #ed-tip, and #ed-tip is placed from #ed-bar's rect. #ed-bar is hidden in v2,
+    // so that chip lands at y -40, above the screen, and the number he sees at the bottom of his phone is
+    // the app's own toast instead. A dragged value goes to both: rsToast restarts its own fade timer on
+    // every call, so the chip stays up for the whole drag and fades 2.6 s after the finger lifts.
+    try{if(window.rsToast)window.rsToast(lab+' '+shown)}catch(e){}
     edTipMsg(lab+' '+shown);
    }catch(e){}
    return true;
