@@ -2550,14 +2550,18 @@ window.Q=Q;window.applyQ=applyQ;
   img.onload=function(){
     st.url=url; st.aspect=img.width/img.height;
     if(!st.id) st.id='ref-'+Date.now().toString(36); put(st.id,url);
-    if(!mesh){
-      var m=new THREE.MeshBasicMaterial({map:null,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:st.op});
-      mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m);
-      mesh.userData.hitfx=1; mesh.userData.refplane=1; mesh.raycast=function(){}; mesh.renderOrder=1;
-      root.add(mesh);
-    }
-    mkTex(url,function(t){ if(mesh.material.map)mesh.material.map.dispose(); mesh.material.dispose(); mesh.material=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:st.op}); });
-    st.h=st.w/st.aspect; apply(); sync(); return true;
+    var sc=Math.min(1,512/Math.max(img.width,img.height));
+    var cv=document.createElement('canvas');
+    cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    var tex=new THREE.CanvasTexture(cv);
+    tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
+    if(mesh){ if(mesh.material.map)mesh.material.map.dispose(); mesh.material.dispose(); root.remove(mesh); mesh.geometry.dispose(); mesh=null; }
+    var mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:st.op,toneMapped:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide});
+    mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
+    mesh.userData.hitfx=1; mesh.userData.refplane=1; mesh.raycast=function(){}; mesh.renderOrder=2;
+    root.add(mesh);
+    st.h=+(st.w/st.aspect).toFixed(4); apply(); sync(); return true;
   };
   img.src=url; return true;
  }
@@ -2605,7 +2609,7 @@ window.Q=Q;window.applyQ=applyQ;
   var r2=row(), l2=lab('شفافية'), sl=document.createElement('input'), vv=document.createElement('span');
   sl.type='range';sl.min='0';sl.max='1';sl.step='0.01';sl.value=st.op;vv.className='rv';vv.textContent=st.op.toFixed(2);
   sl.oninput=function(){st.op=parseFloat(sl.value);vv.textContent=st.op.toFixed(2);apply();};
-  F.op=sl; r2.appendChild(l2);r2.appendChild(sl);r2.appendChild(vv); win.appendChild(r2);
+  F.op=sl; F.opv=vv; r2.appendChild(l2);r2.appendChild(sl);r2.appendChild(vv); win.appendChild(r2);
   var r3=row(), lr=lab('نسبة مقفولة'), br=document.createElement('button');br.textContent=st.ratio?'مقفولة':'حرّة';
   br.className=st.ratio?'on':'';
   br.onclick=function(){st.ratio=st.ratio?0:1;br.textContent=st.ratio?'مقفولة':'حرّة';br.className=st.ratio?'on':'';};
@@ -2622,6 +2626,7 @@ window.Q=Q;window.applyQ=applyQ;
   f.textContent='خارج items · مش قابل للتحديد';win.appendChild(f);
  }
  function sync(){
+  if(F.op){F.op.value=st.op; if(F.opv)F.opv.textContent=(+st.op).toFixed(2);}
   Object.keys(F).forEach(function(k){ if(F[k]&&F[k].type==='number'&&document.activeElement!==F[k]) F[k].value=st[k]; });
  }
  function place(){
