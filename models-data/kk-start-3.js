@@ -626,13 +626,13 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   GZ.el=el; GZ.built=true; return el;
  }
  function gzPaint(){
-  /* generation 35: one gizmo on screen, and it is the app's. The shell's own three dots are gone: the
-     app already draws arrows for move, rings for rotate and handles for scale, and its gizmo owns the
-     drag gesture for all three modes. */
-  if(GZ.el)GZ.el.style.display='none';
-  return;
+  /* generation 35 kept one gizmo on screen and it was the app's: in object mode the app draws arrows
+     for move, rings for rotate and handles for scale, and owns the drag. In edit mode the app's gizmo
+     is off (md-edit sets it to none on enter), so the shell draws its own there - three 56px arms with
+     12x12 heads in the axis colours, standing on the selected face's centre. */
   var el=gzBuild();
-  var show=false; try{ show=(armed==='transform') }catch(e){}
+  var show=false;
+  try{ show=!!(window.edApi&&edApi.isOn&&edApi.isOn()&&edApi.selFaces&&edApi.selFaces().length) }catch(e){ show=false }
   var c=show?gzCentre():null, p=c?gzScreen(c):null;
   if(!p){ el.style.display='none'; return }
   el.style.display='block';
