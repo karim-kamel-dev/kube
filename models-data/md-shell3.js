@@ -227,7 +227,7 @@
   {k:'transform',n:'تحويل'},
   {k:'undo',     n:'تراجع / إعادة'}
  ];
- var rail=d.getElementById('kv-rail'), armed=null, rows={}, dragging=0;
+ var rail=d.getElementById('kv-rail'), armed=null, rows={};
  /* gen 51, 2eh: the rail is 48 while the context strip is on screen, armed or not, and expands to 104
     only 120ms after the strip has gone. The strip hides with display:none and arrives on a 120ms opacity
     fade, so the gate reads both instead of trusting one flag. */
@@ -242,7 +242,7 @@
   var held=!!(v||(ctxGoneAt&&(now-ctxGoneAt)<120));
   if(held!==ctxHeld){ ctxHeld=held; applyRailWidth(); try{ if(rail) rail.classList.toggle('ctx',held) }catch(err){} }
  }
- function railWidth(){ if(dragging)return 180; try{ if(rail&&rail.classList.contains('ed'))return 48 }catch(err){} return (armed&&!ctxHeld)?98:48 }
+ function railWidth(){ try{ if(rail&&rail.classList.contains('ed'))return 48 }catch(err){} return (armed&&!ctxHeld)?98:48 }
  function applyRailWidth(){ if(rail) rail.style.setProperty('width', railWidth()+'px','important'); try{ anchorChip() }catch(e){} }
  /* the app writes top/bottom/height on #kv-rail as an inline !important style, which beats the stylesheet.
     Generation 21 anchors the rail at the bottom with seven rows (7*48 + 6*8 = 384), so the shell owns those
