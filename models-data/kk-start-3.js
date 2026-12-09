@@ -2046,6 +2046,16 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    b.style.setProperty('font','600 13px/19px '+FONT,'important');
   });
   var sc=getScrim(); sc.style.setProperty('display','block','important');
+  /* the scrim leaves in the same frame the prompt does: the app hides the dialog with its own inline
+     style, and a 500ms tick left the dark sheet swallowing touches for 400ms after it was gone */
+  try{
+   if(!dlg.__kvScrimObs){
+    dlg.__kvScrimObs=new MutationObserver(function(){
+     try{ if(getComputedStyle(dlg).display==='none') sc.style.setProperty('display','none','important') }catch(e){}
+    });
+    dlg.__kvScrimObs.observe(dlg,{attributes:true,attributeFilter:['style','class']});
+   }
+  }catch(e){}
  }
  function undressToast(){
   if(scrim) scrim.style.setProperty('display','none','important');
@@ -2065,6 +2075,42 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   ['loop','حلقة','<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M12 4v3M12 17v3"/>'],
   ['del','حذف','<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>']
  ];
+ function ctxAct(k){
+  try{
+   if(k==='bevel') edApi.bevel();
+   else if(k==='extrude') edApi.extrude();
+   else if(k==='split') edApi.subdivide();
+   else if(k==='merge') edApi.merge();
+   else if(k==='loop') edApi.loopcut();
+   else if(k==='del') edApi.del('f');
+  }catch(e){}
+ }
+ /* the name chip: 44 tall, y 628..672, centred on the cell that was pressed, gone 1.2s after the release */
+ function ctxLabelShow(txt, btn){
+  try{
+   var chip=CTX.label;
+   if(!chip){
+    chip=d.createElement('div'); chip.id='kv-ctxlabel';
+    var g={'position':'fixed','top':'628px','height':'44px','box-sizing':'border-box','display':'none',
+     'align-items':'center','justify-content':'center','padding':'0 12px','border-radius':'12px',
+     'background':'rgba(20,22,26,.96)','border':'1px solid #1d2735','color':'#dbe6f2',
+     'font':'500 13px/19px '+FONT,'direction':'rtl','z-index':191,'white-space':'nowrap','pointer-events':'none'};
+    Object.keys(g).forEach(function(k){ chip.style.setProperty(k,g[k],'important') });
+    d.body.appendChild(chip); CTX.label=chip;
+   }
+   clearTimeout(CTX.labelT);
+   chip.textContent=txt;
+   chip.style.setProperty('display','flex','important');
+   var br=btn.getBoundingClientRect(), cr=chip.getBoundingClientRect();
+   var left=Math.round(br.left+br.width/2-cr.width/2);
+   left=Math.max(6,Math.min(366-6-cr.width,left));
+   chip.style.setProperty('left',left+'px','important');
+  }catch(e){}
+ }
+ function ctxLabelHideLater(){
+  clearTimeout(CTX.labelT);
+  CTX.labelT=setTimeout(function(){ if(CTX.label) CTX.label.style.setProperty('display','none','important') },1200);
+ }
  function ctxBuild(){
   if(CTX.el)return CTX.el;
   /* the page's sheet adopts any body child that holds a button and hides the adopted copy, so the strip
@@ -2089,19 +2135,25 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    var b=d.createElement('button'); b.dataset.act=a[0]; b.title=a[1]; b.setAttribute('aria-label',a[1]);
    b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" '+
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+a[2]+'</svg>';
-   b.onclick=function(ev){
+   if(a[0]==='del') b.style.setProperty('color','#E06A61');
+   /* gen 45: a cell names itself on press; delete is the only cell that needs a 500ms hold */
+   var hold=0, didLong=0;
+   b.addEventListener('pointerdown',function(ev){
     ev.stopPropagation();
     if(performance.now()<CTX.guard)return;
-    try{
-     if(a[0]==='bevel') edApi.bevel();
-     else if(a[0]==='extrude') edApi.extrude();
-     else if(a[0]==='split') edApi.subdivide();
-     else if(a[0]==='merge') edApi.merge();
-     else if(a[0]==='loop') edApi.loopcut();
-     else if(a[0]==='del') edApi.del('f');
-    }catch(e){}
-    ctxIdle();
-   };
+    didLong=0; ctxLabelShow(a[1], b);
+    if(a[0]==='del') hold=setTimeout(function(){ hold=0; didLong=1; ctxAct(a[0]); ctxIdle() },500);
+   });
+   ['pointerup','pointercancel','pointerleave'].forEach(function(evn){
+    b.addEventListener(evn,function(){
+     if(hold){ clearTimeout(hold); hold=0 }
+     ctxLabelHideLater();
+     if(a[0]==='del') return;
+     if(evn!=='pointerup'||didLong) return;
+     ctxAct(a[0]); ctxIdle();
+    });
+   });
+   b.onclick=function(ev){ ev.stopPropagation(); if(a[0]==='del') ev.preventDefault() };
    row.appendChild(b);
   });
   var chip=d.createElement('div'); chip.id='kv-ctxn';
