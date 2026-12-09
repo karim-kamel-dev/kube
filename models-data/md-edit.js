@@ -982,6 +982,19 @@ function bar_(){
  const hu=document.createElement('button');hu.id='ed-undo';hu.textContent='↶';hu.title='تراجع';hu.onclick=()=>histUndo();
  const hr=document.createElement('button');hr.id='ed-redo';hr.textContent='↷';hr.title='إعادة';hr.onclick=()=>histRedo();
  hist.btnU=hu;hist.btnR=hr;r1.appendChild(hu);r1.appendChild(hr);
+ const smb=document.createElement('button');smb.id='ed-softb';smb.textContent='ناعم';
+ smb.title='تحريك ناعم: النقط اللي حوالين الاختيار تتحرك معاه بالتدريج (Proportional Editing)';
+ smb.style.opacity='.45';
+ smb.onclick=()=>{SOFT.on=!SOFT.on;smb.style.opacity=SOFT.on?'1':'.45';
+  smb.classList.toggle('on',SOFT.on);softHud(SOFT.on?softRadius():0)};
+ const shb=document.createElement('button');shb.id='ed-shape';
+ const shapeName=()=>{const f=SOFT_SHAPES.find(x=>x[0]===SOFT.shape);return f?f[1]:SOFT.shape};
+ shb.textContent=shapeName();
+ shb.title='شكل التلاشي: ناعم / كروي / خطي / حاد';
+ shb.onclick=()=>{const k=SOFT_SHAPES.findIndex(x=>x[0]===SOFT.shape);
+  SOFT.shape=SOFT_SHAPES[(k+1)%SOFT_SHAPES.length][0];shb.textContent=shapeName();
+  if(dragMv)softBuild(dragMv)};
+ r1.appendChild(smb);r1.appendChild(shb);
  const r2=document.createElement('div');r2.className='row';
  const ex=document.createElement('button');ex.id='ed-ex';ex.textContent='سحب +';
  let epx=null,epd=false,epr=false;
@@ -1364,6 +1377,64 @@ function exit(){
 }
 // ---- move tool: drag a selected vertex / edge / face ----
 let dragMv=null;
+// ---- soft move (proportional editing): the drag carries a falloff neighbourhood with it ----
+// Blender's proportional edit is the reference: pick a vertex or a small selection, drag it, and
+// everything inside a radius follows with a smooth weight curve. The radius is adjustable mid-drag
+// and the falloff shape is selectable, because a dome wants a different curve from a crease.
+const SOFT={on:false,radius:0,shape:'smooth'};
+const SOFT_SHAPES=[['smooth','ناعم'],['sphere','كروي'],['linear','خطي'],['sharp','حاد']];
+function softRadius(){
+ if(SOFT.radius>0)return SOFT.radius;
+ let d=0.2;
+ try{const b=new THREE.Box3().setFromObject(obj);const sz=b.getSize(new THREE.Vector3());
+  d=Math.max(sz.x,sz.y,sz.z)*0.35}catch(e){}
+ return Math.max(0.01,d);
+}
+// t is 0 at the centre and 1 at the radius. smooth = 1 - smoothstep, the curve that reads as a
+// dome; sphere is the ball falloff, linear is a straight ramp, sharp is a squared ramp.
+function softW(t){
+ if(t<=0)return 1;if(t>=1)return 0;
+ if(SOFT.shape==='sphere')return Math.sqrt(Math.max(0,1-t*t));
+ if(SOFT.shape==='linear')return 1-t;
+ if(SOFT.shape==='sharp')return (1-t)*(1-t);
+ return 1-(3*t*t-2*t*t*t);
+}
+function softHud(R){
+ try{if(R>0)edTipMsg('نصف قطر النعومة '+R.toFixed(3)+' م · '+(SOFT_SHAPES.find(x=>x[0]===SOFT.shape)||['',''])[1])}catch(e){}
+}
+let softEl=null;
+// the radius is drawn while dragging: a falloff you cannot see is a number you cannot aim
+function softRing(c,R,show){
+ if(!softEl){softEl=document.createElement('div');softEl.id='ed-soft';
+  softEl.style.cssText='position:fixed;border:1.5px dashed rgba(130,220,255,.95);border-radius:50%;'+
+   'pointer-events:none;z-index:9999;display:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)';
+  document.body.appendChild(softEl)}
+ if(!show||!c){softEl.style.display='none';return}
+ try{
+  const rl=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0).normalize();
+  const a=scr(c),b=scr(c.clone().addScaledVector(rl,R));
+  const px=Math.max(6,Math.hypot(b.x-a.x,b.y-a.y));
+  softEl.style.display='block';
+  softEl.style.left=Math.round(a.x-px)+'px';softEl.style.top=Math.round(a.y-px)+'px';
+  softEl.style.width=softEl.style.height=Math.round(px*2)+'px';
+ }catch(e){softEl.style.display='none'}
+}
+// weights come off the positions the drag started from, so changing the radius mid-drag re-weights
+// cleanly instead of compounding what has already moved
+function softBuild(dv){
+ if(!SOFT.on||!dv||!dv.p0)return;
+ const R=softRadius(),sel=new Set(dv.vs),out=[];
+ dv.vs.forEach(i=>out.push({i,w:1,base:dv.p0[i].clone(),sel:1}));
+ dv.p0.forEach((p,i)=>{
+  if(sel.has(i))return;
+  let bd=1e9;
+  for(const vi of dv.vs){const d=p.distanceTo(dv.p0[vi]);if(d<bd)bd=d}
+  if(bd>=R)return;
+  const w=softW(bd/R);
+  if(w>0.002)out.push({i,w,base:p.clone()});
+ });
+ dv.soft=out;dv.softR=R;
+}
 function selVerts(){const s=new Set();
  if(mode==='v')selV.forEach(i=>s.add(i));
  else if(mode==='e')selE.forEach(ei=>{s.add(core.E[ei].a);s.add(core.E[ei].b)});
@@ -1385,7 +1456,14 @@ function startMove(x,y){
  const rl=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0).normalize();
  const ul=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1).normalize();
  const dir=lockAxis?new THREE.Vector3(lockAxis==='x'?1:0,lockAxis==='y'?1:0,lockAxis==='z'?1:0):null;
- dragMv={vs,base,x,y,wpp,rl,ul,dir};return true;
+ dragMv={vs,base,x,y,wpp,rl,ul,dir,ctr:ctr.clone()};
+ if(SOFT.on){
+  dragMv.p0=core.V.map(v=>v.p.clone());
+  softBuild(dragMv);
+  hist.hold=true;
+  softRing(dragMv.ctr,softRadius(),true);
+ }
+ return true;
 }
 function syncGeom(vs,final){
  const touched=new Set(),invs=new Map();
@@ -1482,7 +1560,14 @@ function applyMove(x,y){
  if(dragMv.dir){const w=dx*dragMv.wpp*dragMv.rl.dot(dragMv.dir)-dy*dragMv.wpp*dragMv.ul.dot(dragMv.dir);d=dragMv.dir.clone().multiplyScalar(w)}
  d=snapD(dragMv,d,x,y);
  dragMv.vs.forEach((vi,k)=>{core.V[vi].p.copy(dragMv.base[k]).add(d)});
- syncGeom(dragMv.vs,false);refreshOverlay();
+ syncGeom(dragMv.vs,false);
+ if(dragMv.soft&&dragMv.soft.length){
+  const softVs=[];
+  dragMv.soft.forEach(s=>{if(s.sel)return;core.V[s.i].p.copy(s.base).addScaledVector(d,s.w);softVs.push(s.i)});
+  if(softVs.length)syncGeom(softVs,false);
+  softRing(dragMv.ctr.clone().add(d),dragMv.softR,true);
+ }
+ refreshOverlay();
 }
 // ---- extrude: pull the selected faces out of the mesh ----
 function matOf(m,fi){const gs=m.geometry&&m.geometry.groups;if(!gs||!gs.length)return 0;const p=fi*3;
@@ -3703,6 +3788,16 @@ window.addEventListener('pointerdown',e=>{
  try{if(hitSel(e.clientX,e.clientY)&&startMove(e.clientX,e.clientY)){d0.mv=1;e.stopPropagation()}}catch(err){}
  setTimeout(()=>{try{drag=null}catch(err){}},0);
 },true);
+// radius while dragging: the wheel grows or shrinks the falloff and the ring follows it
+window.addEventListener('wheel',e=>{
+ if(!on||!dragMv||!SOFT.on)return;
+ e.preventDefault();e.stopPropagation();
+ const f=e.deltaY<0?1.15:1/1.15;
+ SOFT.radius=Math.max(0.005,Math.min(5,softRadius()*f));
+ softBuild(dragMv);
+ softRing(dragMv.ctr,dragMv.softR,true);
+ softHud(dragMv.softR);
+},{passive:false,capture:true});
 window.addEventListener('pointermove',e=>{
  if(!on||!d0||e.pointerId!==d0.id)return;
  const d=Math.hypot(e.clientX-d0.x,e.clientY-d0.y);
@@ -3746,7 +3841,12 @@ window.addEventListener('pointerup',e=>{
 
  try{if(fd&&fd.started)hist.hold=true}catch(err){}
  d0=null;dragMv=null;
- if(!wasTap&&md)try{syncGeom(md.vs,true);histCommit()}catch(err){}
+ if(!wasTap&&md)try{
+  const sv=(md.soft||[]).filter(s=>!s.sel).map(s=>s.i);
+  syncGeom(sv.length?md.vs.concat(sv):md.vs,true);
+  histCommit();
+ }catch(err){}
+ try{softRing(null,0,false)}catch(err){}
  if(hist.hold){hist.hold=false;histCommit()}
  if(wasTap){if(kpArm&&kpTap(e.clientX,e.clientY)){}else if(curArm&&placeCursor(e.clientX,e.clientY)){curArm=false;paintCur()}else tapAt(e.clientX,e.clientY)}
 },true);
@@ -6184,7 +6284,12 @@ window.edApi={enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:
   });
   return {V:o.V.length,E:o.E.length,F:o.F.length,HE:o.HE.length,edgeFaces:ef,twinOK,twinBad,boundary,
    ringBad,areaMax:+areaMax.toFixed(6),orphan:o.orphan.length,euler:o.V.length-o.E.length+o.F.length};
- },clearSel,snap:(on_,fix)=>{if(on_!==undefined)snapOn=!!on_;if(fix!==undefined)snapFix=+fix||0;paintSnap();return {on:snapOn,step:snapStep()}},snapState:()=>({on:snapOn,fix:snapFix,step:snapStep(),last:window.__snapLast||null}),cursor:()=>({on:window.cur3.on,p:window.cur3.p.toArray().map(v=>+v.toFixed(3)),armed:curArm}),arm:(v)=>{curArm=!!v;paintCur();return curArm},place:(x,y)=>{const r=placeCursor(x,y);if(r)curArm=false;paintCur();return {ok:r,p:window.cur3.p.toArray().map(v=>+v.toFixed(3))}},dragTest:(sx,sy,tx,ty)=>{if(!hitSel(sx,sy)||!startMove(sx,sy))return null;applyMove(tx,ty);const p=selVerts().map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(3)));const l=window.__snapLast||null;dragMv=null;return {p,last:l}}};
+ },clearSel,snap:(on_,fix)=>{if(on_!==undefined)snapOn=!!on_;if(fix!==undefined)snapFix=+fix||0;paintSnap();return {on:snapOn,step:snapStep()}},snapState:()=>({on:snapOn,fix:snapFix,step:snapStep(),last:window.__snapLast||null}),cursor:()=>({on:window.cur3.on,p:window.cur3.p.toArray().map(v=>+v.toFixed(3)),armed:curArm}),arm:(v)=>{curArm=!!v;paintCur();return curArm},place:(x,y)=>{const r=placeCursor(x,y);if(r)curArm=false;paintCur();return {ok:r,p:window.cur3.p.toArray().map(v=>+v.toFixed(3))}},hist:()=>({i:hist.i,n:hist.list.length}),undo:()=>histUndo(),redo:()=>histRedo(),soft:(v)=>{if(v&&typeof v==='object'){if(v.on!==undefined)SOFT.on=!!v.on;if(v.radius!==undefined)SOFT.radius=+v.radius||0;if(v.shape)SOFT.shape=v.shape}return {on:SOFT.on,radius:softRadius(),shape:SOFT.shape}},dragTest:(sx,sy,tx,ty)=>{if(!hitSel(sx,sy)||!startMove(sx,sy))return null;const md=dragMv;applyMove(tx,ty);const p=selVerts().map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(3)));const l=window.__snapLast||null;
+ const softP=(md.soft||[]).filter(s=>!s.sel).map(s=>({i:s.i,w:+s.w.toFixed(3),p:core.V[s.i].p.toArray().map(v=>+v.toFixed(3))}));
+ const sv=(md.soft||[]).filter(s=>!s.sel).map(s=>s.i);
+ try{syncGeom(sv.length?md.vs.concat(sv):md.vs,true)}catch(e){}
+ dragMv=null;hist.hold=false;histCommit();softRing(null,0,false);
+ return {p,last:l,soft:softP,softR:md.softR||0}}};
 // keep the object's shading through edits: every op rebuilds the geometry (see reapplyShade)
 ['extrude','extrudeslide','inset','inseteach','insetregion','merge','weld','del','dissolve','insetslide','bevel','loopcut','loopslide','subdivide','fill'].forEach(k=>{
  const f=window.edApi[k];
