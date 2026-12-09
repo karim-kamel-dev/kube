@@ -685,17 +685,17 @@ function paintFaceBorder(){
   }
   if(nrm.lengthSq()<1e-14)return;
   nrm.normalize();
-  let sum=0,n=0;
-  for(let i=0;i<P.length;i++){
-   const a=P[i],b=P[(i+1)%P.length],wd=a.distanceTo(b);
-   if(wd<1e-6)continue;
-   const sa=scr(a),sb=scr(b);if(!sa||!sb)continue;
-   sum+=Math.hypot(sb.x-sa.x,sb.y-sa.y)/wd;n++;
-  }
-  if(!n||sum<=0)return;
-  const w=2/(sum/n);
+  /* the width is per edge, from that edge's own screen length: averaging over the loop mixes a
+     foreshortened edge with a square-on one and the band came out ~3.3px on the square-on edge
+     (measured 2026-12-09). Per edge it is 2 CSS px on every side, which is what the document asks. */
   for(let i=0;i<P.length;i++){
    const a=P[i],b=P[(i+1)%P.length];
+   const wd=a.distanceTo(b);
+   if(wd<1e-6)continue;
+   const sa=scr(a),sb=scr(b);if(!sa||!sb)continue;
+   const ppu=Math.hypot(sb.x-sa.x,sb.y-sa.y)/wd;
+   if(!(ppu>0))continue;
+   const w=2/ppu;
    const mid=new THREE.Vector3().addVectors(a,b).multiplyScalar(.5);
    const inw=new THREE.Vector3().subVectors(cc,mid);
    inw.addScaledVector(nrm,-inw.dot(nrm));
@@ -7091,7 +7091,26 @@ function pickAt(x,y){
  let sfc=null; if(f>=0){ try{ sfc=surfaceFaces(f,surfDeg()) }catch(err){ sfc=null } }
  return {mode,v,e,f,surface:sfc,sel:{v:selV.size,e:selE.size,f:selF.size}};
 }
-window.edApi={pickAt,topo:topoAudit,enter,exit,
+/* the shell's gizmo moves a selection along an axis; every selected vertex moves by the same world
+   delta, written back once at the end of the drag. begin/final keep one history step per gesture. */
+function moveSelBy(dx,dy,dz,final){
+ if(!core||!on)return 0;
+ if(!window.__edMoveBusy){window.__edMoveBusy=1;try{hist.hold=true}catch(e){}}
+ const idx=new Set();
+ selV.forEach(i=>idx.add(i));
+ selE.forEach(ei=>{const E=core.E[ei];if(E){idx.add(E.a);idx.add(E.b)}});
+ selF.forEach(fi=>{const l=core.loopOf?core.loopOf(fi):null;if(l)l.forEach(i=>idx.add(i))});
+ if(idx.size){
+  const d=new THREE.Vector3(dx||0,dy||0,dz||0);
+  idx.forEach(i=>{const v=core.V[i];if(v&&v.p)v.p.add(d)});
+  try{syncGeom([...idx],!!final)}catch(e){}
+  window.__edMoves=(window.__edMoves||0)+1;
+  try{paintSel();hud()}catch(e){}
+ }
+ if(final){window.__edMoveBusy=0;try{hist.hold=false;histCommit()}catch(e){}}
+ return idx.size;
+}
+window.edApi={pickAt,topo:topoAudit,enter,exit,moveSel:moveSelBy,
  // the pivot hook: set a point to scale (and rotate) about, or null to go back to the selection's
  // own centre. getPivot answers what is set now, as an array, or null.
  // arm a handle from outside: the tool name and the handle's own elements live in this closure, and the

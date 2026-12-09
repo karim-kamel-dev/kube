@@ -248,10 +248,19 @@
  function gzCentre(){
   try{
    if(window.edApi&&edApi.isOn&&edApi.isOn()){
-    var sf=(edApi.selFaces?edApi.selFaces():[]); if(!sf.length)return null;
-    var fc=edApi.fcent(), n=0, ax=0, ay=0, az=0;
-    sf.forEach(function(i){ var q=fc[i]; if(!q)return; ax+=q[0]; ay+=q[1]; az+=q[2]; n++ });
-    return n? new THREE.Vector3(ax/n, ay/n, az/n) : null;
+    var sf=(edApi.selFaces?edApi.selFaces():[]);
+    if(sf.length){
+     var fc=edApi.fcent(), n=0, ax=0, ay=0, az=0;
+     sf.forEach(function(i){ var q=fc[i]; if(!q)return; ax+=q[0]; ay+=q[1]; az+=q[2]; n++ });
+     if(n)return new THREE.Vector3(ax/n, ay/n, az/n);
+    }
+    var pv=(edApi.pts?edApi.pts():[]);
+    if(pv.length){
+     var px=0,py=0,pz=0,m=0;
+     pv.forEach(function(q){ px+=q.p[0]; py+=q.p[1]; pz+=q.p[2]; m++ });
+     if(m)return new THREE.Vector3(px/m, py/m, pz/m);
+    }
+    return null;
    }
    if(!SEL)return null;
    var w=new THREE.Vector3();
@@ -261,7 +270,7 @@
  }
  function gzBuild(){
   if(GZ.built&&GZ.el&&GZ.el.isConnected)return GZ.el;
-  var el=d.createElement('div'); el.id='kv-gizmo';
+  var el=d.createElement('div'); el.id='kv-gizmo'; el.className='gizmo';
   el.style.cssText='position:fixed!important;left:0!important;top:0!important;width:100%!important;height:100%!important;pointer-events:none!important;z-index:9001!important;display:none';
   GZ.axes={};
   ['x','y','z'].forEach(function(k){
@@ -284,14 +293,14 @@
   GZ.el=el; GZ.built=true; return el;
  }
  function gzPaint(){
-  /* gen 48 is explicit: one gizmo in the whole app, and it is the app's. No second overlay gizmo, so the
-     shell's three arms stay off (generation 35's rule, kept after the 2026-12-09 experiment that drew
-     them in edit mode). */
-  if(GZ.el)GZ.el.style.display='none';
-  return;
+  /* gen 48: one gizmo in the whole app, and it is this one - it has to work in object mode and in edit
+     mode, and the two rules that matter are the row's: it shows only while «تحويل» is armed, at the
+     mesh's centre in object mode and at the selection's centre in edit mode. */
   var el=gzBuild();
-  var show=false;
-  var c=show?gzCentre():null, p=c?gzScreen(c):null;
+  var inEdit=false; try{ inEdit=!!(window.edApi&&edApi.isOn&&edApi.isOn()) }catch(e){}
+  var armedT=false; try{ armedT=(armed==='transform') }catch(e){}
+  var c=armedT?gzCentre():null, p=c?gzScreen(c):null;
+  try{ GZ.ctr.style.color=inEdit?'#C9A0F0':'#DCE4EE' }catch(e){}
   if(!p){ el.style.display='none'; return }
   el.style.display='block';
   GZ.ctr.style.left=p[0]+'px'; GZ.ctr.style.top=p[1]+'px';
@@ -357,11 +366,12 @@
  function gzWireHead(k,hit){
   var start=null;
   hit.addEventListener('pointerdown',function(ev){
-   try{ if(window.edApi&&edApi.isOn&&edApi.isOn())return; if(!SEL)return }catch(e){return}
+   var inEdit=false; try{ inEdit=!!(window.edApi&&edApi.isOn&&edApi.isOn()) }catch(e){}
+   if(!inEdit){ try{ if(!SEL)return }catch(e){return} }
    ev.preventDefault(); ev.stopPropagation();
    var w=new THREE.Vector3(); if(SEL.getWorldPosition) SEL.getWorldPosition(w); else w.copy(SEL.position);
    var o=GZ.axes[k];
-   start={sx:ev.clientX, sy:ev.clientY, pos:w.clone(), nx:o.nx, ny:o.ny, px:o.px||1};
+   start={sx:ev.clientX, sy:ev.clientY, pos:w.clone(), nx:o.nx, ny:o.ny, px:o.px||1, edit:inEdit, last:0};
    try{ hit.setPointerCapture(ev.pointerId) }catch(e){}
   },true);
   hit.addEventListener('pointermove',function(ev){
@@ -370,7 +380,11 @@
    var dx=ev.clientX-start.sx, dy=ev.clientY-start.sy;
    var along=dx*start.nx+dy*start.ny;          /* px along the projected axis */
    var metres=along/(start.px||1);             /* the same axis is 1 unit long on screen */
-   if(GZ.mode==='move'){
+   if(start.edit){
+    var m=metres-(start.last||0); start.last=metres;
+    try{ edApi.moveSel(GZ.axes[k].ax.x*m, GZ.axes[k].ax.y*m, GZ.axes[k].ax.z*m, false) }catch(e){}
+    gzPaint();
+   } else if(GZ.mode==='move'){
     SEL.position.copy(start.pos.clone().add(GZ.axes[k].ax.clone().multiplyScalar(metres)));
     if(SEL.updateMatrixWorld) SEL.updateMatrixWorld(true);
     try{ paintProps() }catch(e){}
@@ -378,7 +392,9 @@
     gzPaint();
    }
   },true);
-  ['pointerup','pointercancel'].forEach(function(e){ hit.addEventListener(e,function(){ start=null },true) });
+  ['pointerup','pointercancel'].forEach(function(e){ hit.addEventListener(e,function(){
+   if(start&&start.edit){ try{ edApi.moveSel(0,0,0,true) }catch(err){} }
+   start=null },true) });
  }
  try{ setInterval(function(){ gzPaint(); selframePaint() },100) }catch(e){}
  try{ window.kvGizmo={paint:gzPaint,state:function(){return {mode:GZ.mode,shown:!!(GZ.el&&GZ.el.style.display==='block')}}} }catch(e){}
