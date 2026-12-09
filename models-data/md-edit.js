@@ -4099,8 +4099,14 @@ function bevelSel(){
   const L=core.V[e.a].p.distanceTo(core.V[e.b].p);if(L>1e-9&&L<minAll)minAll=L});
  if(minAll>1e8)minAll=minL;
  // clamp_overlap (Blender bevel): on = the offset never runs past the geometry it would overlap,
- // off = the width is used as given and the user can push the chamfer past itself
- const CLAMP=window.BEVEL_CLAMP===1;
+ // off = the width is used as given and the user can push the chamfer past itself.
+ // ON BY DEFAULT, which is Blender's own default for both the tool and the modifier, and measured here:
+ // the cabin scene with three subdivisions, every edge beveled at 0.12, gave 68 open edges with the limit
+ // off (V742 E590 F113 T1420) and 0 open edges with it on (V742 E632 F167 T1480) - the same vertices, the
+ // same typed width, only the limit differs. The scenes that were already clean stay clean either way
+ // (cylinder cap and cube face at 0.05 through 0.40), so the limit costs nothing where the width fits.
+ // window.BEVEL_CLAMP=0 still turns it off for a test.
+ const CLAMP=window.BEVEL_CLAMP!==0;
  const capFor=L=>CLAMP?Math.min(D,L*0.5):D;
  // the automatic width is a fraction of the model, not 22% of an edge: on the 1.4 m TV body the old
  // number was 0.22 m and one tap ate the shape. 3% of the selection's shortest side (3 mm floor),
