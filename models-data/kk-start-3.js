@@ -413,7 +413,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-rail:not(.armed) .t .nm{display:none!important}',
   '#kv-rail.armed .t .nm{position:static!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;padding:0!important}',
   '#kv-rail.armed .t[data-on="1"] .nm{color:#C9F58C!important}',
-  '#kv-rail-controls{box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:1px solid #1d2735!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
+  '#kv-rail-controls{border-left:0!important;box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:0!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:220!important;pointer-events:none!important}',
   '#kv-window-props{position:fixed!important;left:12px!important;bottom:12px!important;width:min(240px,calc(100vw - 80px))!important;max-height:calc(100vh - 24px)!important;display:none;flex-direction:column!important;background:rgba(11,14,18,.60)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;border:1px solid #1d2735!important;border-radius:16px!important;box-shadow:0 12px 32px rgba(0,0,0,.5)!important;pointer-events:auto!important;overflow:hidden!important}',
