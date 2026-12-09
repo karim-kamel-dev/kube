@@ -6476,6 +6476,31 @@ window.edApi={enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:
  try{shadeSel=wrap(shadeSel,'سلّح')}catch(e){}
  try{creaseSel=wrap(creaseSel,'طية')}catch(e){}
  try{joinObjects=wrap(joinObjects,'ضم')}catch(e){}
+ // ---- refuse instead of destroying: an op that leaves the topology layer empty, or leaves vertices
+ // that no face owns, has wrecked the mesh. Measured on a flat plane: inset on a region with a hole
+ // in it turned 12 quads into 3 faces (16, 16 and 8 sides) with 48 orphan vertices, and bevelling the
+ // hole's own boundary edges turned the same 12 quads into one 16-sided face with 44 orphans. Both
+ // returned success. The geometry is cloned before the op and put back when the result is broken, so
+ // the user gets the mesh they had and a sentence instead of a wreck they cannot undo their way out of.
+ const _geoSnap=()=>{try{return core?core.meshes.map(m=>({m,g:m.geometry.clone()})):null}catch(e){return null}};
+ const _geoBack=s=>{if(!s)return;try{
+  s.forEach(x=>{try{x.m.geometry.dispose()}catch(e){}x.m.geometry=x.g.clone()});
+  core=buildCore(core.meshes);paintBase();paintSel();hud();}catch(e){}};
+ const _wrecked=()=>{try{return !!(core&&core.F&&core.F.length&&core.osh&&(core.osh.V===0||(core.osh.orphan&&core.osh.orphan.length>0)))}catch(e){return false}};
+ const keep=(f,label)=>function(){
+  const snap=_geoSnap();
+  const r=f.apply(this,arguments);
+  if(r&&_wrecked()){
+   _geoBack(snap);
+   try{if(window.toast)toast(label+': العملية دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت')}catch(e){}
+   return false;
+  }
+  return r;
+ };
+ try{insetSel=keep(insetSel,'إنسِت')}catch(e){}
+ try{insetEach=keep(insetEach,'إنسِت')}catch(e){}
+ try{insetRegion=keep(insetRegion,'إنسِت')}catch(e){}
+ try{bevelSel=keep(bevelSel,'شطف')}catch(e){}
 }
 // long press on empty canvas opens إضافة in place, without reaching for the bottom tab, and anything
 // added from there arrives selected with its strip open, so the next gesture is an edit.
