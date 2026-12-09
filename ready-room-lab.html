@@ -14,7 +14,7 @@
 #kk-load.bad .kkl-retry{display:inline-block}
 #kk-load.bad .kkl-spin{border-top-color:#f0724c;animation:none}
 </style><script>
-window.KKV='977cd7dd';
+window.KKV='4aa1b752';
 window.kkL=(function(){
 var FILES=['three.min.js','kk-start-1.js','kk-start-2.js','kk-start-3.js'];
 var TOTAL=FILES.length+1;
@@ -1477,6 +1477,7 @@ const actDEL=()=>{if(!sel)return;if(sel.userData&&sel.userData.room){window.delR
 window.kkDelSel=actDEL;$('del').onclick=actDEL;
 let yaw=.6,pit=.45,dist=9,inside=false,tgt=new THREE.Vector3(0,1.2,0);
 function updCam(){
+ if(glide())try{if(window.__kubeRender&&window.__kubeRender.requestDraw)window.__kubeRender.requestDraw()}catch(e){}
  if(inside){const h=RH();cam.position.set(0,Math.min(1.6,h*.6),0);cam.lookAt(Math.sin(yaw),cam.position.y+Math.sin(pit)*-1,-Math.cos(yaw));}
  else{cam.position.set(tgt.x+dist*Math.sin(yaw)*Math.cos(pit),tgt.y+dist*Math.sin(pit),tgt.z+dist*Math.cos(yaw)*Math.cos(pit));cam.lookAt(tgt)}
  if(outside&&!inside)outsideClamp();
@@ -1490,21 +1491,200 @@ ACT['#bv']=actBV;$('bv').onclick=actBV;
 function size(){const w=innerWidth,h=Math.max(200,innerHeight-(window.edInset|0));R.setSize(w,h);if(window.comp!==undefined&&typeof comp!=='undefined'&&comp){comp.setSize(w,h)}cam.aspect=w/h;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
 const ray=new THREE.Raycaster(),fl=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-let P=new Map(),drag=null,pd=0;
 function ndc(e){const r=$('c').getBoundingClientRect();return new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1)}
 function floorPt(e,y=0){ray.setFromCamera(ndc(e),cam);const p=new THREE.Vector3();return ray.ray.intersectPlane(y?new THREE.Plane(new THREE.Vector3(0,1,0),-y):fl,p)?p:null}
-$('c').addEventListener('pointerdown',e=>{$('c').setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(P.size==1&&reditOn){ray.setFromCamera(ndc(e),cam);const hit=ray.intersectObjects(faceMesh.filter(m=>m.visible),false)[0];
-  if(!hit){selFace(-1);return}selFace(hit.object.userData.face,(hit.face&&hit.face.materialIndex)||0);return}
- if(P.size==1){ray.setFromCamera(ndc(e),cam);const hit=ray.intersectObjects(furn.children,true)[0];
-  if(hit){let o=hit.object;while(o.parent!==furn)o=o.parent;select(o);const p=floorPt(e,o.userData.light?o.position.y:0);drag={o,off:p?o.position.clone().sub(p):new THREE.Vector3()}}else{drag=null}}
- if(P.size==2){drag=null;const a=[...P.values()];pd=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}});
-$('c').addEventListener('pointermove',e=>{const q=P.get(e.pointerId);if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
- if(P.size==2){const a=[...P.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);dist=Math.max(2,Math.min(120,dist*pd/d));pd=d;return}
- if(drag){const p=floorPt(e,drag.o.userData.light?drag.o.position.y:0);if(p){const hw=RW()/2,hl=RL()/2;drag.o.position.x=Math.max(-hw,Math.min(hw,p.x+drag.off.x));drag.o.position.z=Math.max(-hl,Math.min(hl,p.z+drag.off.z))}}
- else{yaw-=dx*.006*(inside?-1:1)*(inside?-1:1);pit=Math.max(-1.2,Math.min(1.4,pit+dy*.005*(inside?-1:1)))}});
-const up=e=>{P.delete(e.pointerId);drag=null};$('c').addEventListener('pointerup',up);$('c').addEventListener('pointercancel',up);
-$('c').addEventListener('wheel',e=>{dist=Math.max(2,Math.min(120,dist*(1+e.deltaY*.001)))});
+let P=new Map(),drag=null,pd=0;
+// ---- viewport gestures (design generation 18) ------------------------------------------------
+// one finger orbits (on empty canvas and on a model alike), two fingers pan and pinch together,
+// double tap fits, long press starts a selection box, three fingers do nothing. Object moving is the
+// gizmo's job now: a press on a model orbits instead of dragging it. The camera is written once per
+// frame in updCam, so any number of touch events costs one update per frame.
+const GST={deg:Math.PI/180,yawPx:1.0,pitPx:0.8,maxDegS:720,pitLim:85,fitW:.60,zMin:.25,zMax:4,
+  glideDecay:.92,glideStop:40,glideMs:600,boxMs:500,boxPx:6,tapMs:500,tapPx:8,dblMs:300,dragPx:8};
+const gs={id:null,x0:0,y0:0,t0:0,kind:null,moved:0,lt:0,yawV:0,pitV:0,releasedAt:0,lastTap:0,
+  boxEl:null,box0:null,box1:null,tm:null,c0:null,d0:0,tgt0:null,dist0:0,lim:null};
+function poke(){try{if(window.__kubeRender&&window.__kubeRender.requestDraw)window.__kubeRender.requestDraw();else draw()}catch(e){try{draw()}catch(_){}}}
+function fitOf(){
+ const box=new THREE.Box3();let o=null;try{o=(typeof sel!=='undefined')?sel:null}catch(e){}
+ if(o&&o.parent)box.setFromObject(o);else box.setFromObject(furn);
+ const s=box.getSize(new THREE.Vector3());const r=Math.max(.05,Math.hypot(s.x,s.y,s.z)/2);
+ const dim=Math.max(.05,s.x,s.y,s.z);
+ const tan=Math.tan(cam.fov*GST.deg/2),aspect=Math.max(.2,R.domElement.width/Math.max(1,R.domElement.height));
+ return {c:box.getCenter(new THREE.Vector3()),r:r,box:box,dim:dim,d:Math.max(1.5,(dim/2)/(GST.fitW*tan*aspect))};
+}
+function zoomLim(){const f=fitOf().d;return [f*GST.zMin,f*GST.zMax]}
+function projW(box){const v=new THREE.Vector3();let mn=1e9,mx=-1e9;
+ for(let i=0;i<8;i++){v.set(i&1?box.max.x:box.min.x,i&2?box.max.y:box.min.y,i&4?box.max.z:box.min.z).project(cam);
+  const sx=(v.x*.5+.5)*innerWidth;if(sx<mn)mn=sx;if(sx>mx)mx=sx}
+ return mx-mn}
+// fit: 60% of the canvas width. The bounding box is measured through the camera and the distance is
+// scaled until the projection lands on the target, so a rotated model fits as well as an upright one.
+function fitSel(){const f=fitOf();tgt.copy(f.c);
+ const target=GST.fitW*innerWidth;
+ dist=f.d;updCam();
+ for(let i=0;i<4;i++){const w=projW(f.box);if(!(w>1))break;const k=w/target;if(Math.abs(k-1)<.01)break;dist=Math.max(1.5,dist*k);updCam()}
+ gs.fitD=dist;poke()}
+function orbitBy(dx,dy,dt){
+ const cap=GST.maxDegS*GST.deg,t=Math.max(1/60,dt||1/60);
+ let dY=-dx*GST.yawPx*GST.deg,dP=dy*GST.pitPx*GST.deg;
+ let ay=dY/t,ap=dP/t;const m=Math.hypot(ay,ap);
+ if(m>cap){ay*=cap/m;ap*=cap/m;dY=ay*t;dP=ap*t}
+ yaw+=dY;pit=Math.max(-GST.pitLim*GST.deg,Math.min(GST.pitLim*GST.deg,pit+dP));
+ // the glide starts from the speed over the last 150ms of the gesture, not from the last event:
+ // a single event is one frame of noise, and the frame floor would inflate it
+ const now=performance.now();
+ if(!gs.hist)gs.hist=[];
+ gs.hist.push({t:now,y:yaw,p:pit});
+ while(gs.hist.length>2&&now-gs.hist[0].t>150)gs.hist.shift();
+ const h0=gs.hist[0],dtH=(now-h0.t)/1000;
+ if(dtH>0.02){
+  const vy=(yaw-h0.y)/dtH,vp=(pit-h0.p)/dtH,vm=Math.hypot(vy,vp);
+  if(vm>cap){gs.yawV=vy*cap/vm;gs.pitV=vp*cap/vm}else{gs.yawV=vy;gs.pitV=vp}
+ }else{gs.yawV=ay;gs.pitV=ap}
+}
+function glide(){
+ const now=performance.now();
+ const dt=Math.min(.05,(now-(gs.lt||now))/1000);gs.lt=now;
+ if(gs.id!==null)return 0;
+ if(!gs.releasedAt||now-gs.releasedAt>GST.glideMs)return 0;
+ if(Math.hypot(gs.yawV,gs.pitV)<GST.glideStop*GST.deg)return 0;
+ yaw+=gs.yawV*dt;pit=Math.max(-GST.pitLim*GST.deg,Math.min(GST.pitLim*GST.deg,pit+gs.pitV*dt));
+ const dec=Math.pow(GST.glideDecay,Math.max(1,dt*60));gs.yawV*=dec;gs.pitV*=dec;
+ return 1;
+}
+function centerInView(){
+ const v=fitOf().c.clone().project(cam);
+ return Math.abs(v.x)<.95&&Math.abs(v.y)<.95&&v.z<1;
+}
+function tapSelect(e){
+ if(typeof reditOn!=='undefined'&&reditOn)return;
+ ray.setFromCamera(ndc(e),cam);
+ const hs=ray.intersectObjects(furn.children,true);
+ const h=hs.find(x=>x.object&&x.object.isMesh&&!x.object.userData.shadow);
+ // go through window.select, not the local binding: the shell wraps it to open the properties window
+ const selFn=(typeof window.select==='function')?window.select:select;
+ if(!h){selFn(null);return}
+ let o=h.object;while(o&&o.parent!==furn)o=o.parent;
+ if(o&&o.parent===furn)selFn(((typeof sel!=='undefined')&&sel===o)?null:o);
+}
+function startBox(x,y){
+ const el=document.createElement('div');
+ el.id='kv-selbox';el.style.cssText='position:fixed;border:1px solid rgba(168,224,99,.85);background:rgba(168,224,99,.12);border-radius:6px;pointer-events:none;z-index:260;left:0;top:0;width:0;height:0';
+ document.body.appendChild(el);gs.boxEl=el;gs.box0={x:x,y:y};gs.box1={x:x,y:y};gs.kind='box';boxTo(x,y);
+}
+function boxTo(x,y){
+ const a=gs.box0,e=gs.boxEl;if(!a||!e)return;
+ const l=Math.min(a.x,x),t=Math.min(a.y,y);
+ e.style.left=l+'px';e.style.top=t+'px';e.style.width=Math.abs(x-a.x)+'px';e.style.height=Math.abs(y-a.y)+'px';
+ gs.box1={x:x,y:y};
+}
+function boxSelect(){
+ const el=gs.boxEl;if(el)el.remove();gs.boxEl=null;
+ const a=gs.box0,b=gs.box1||gs.box0;gs.kind=null;gs.box0=null;
+ if(!a||!b)return;
+ const l=Math.min(a.x,b.x),t=Math.min(a.y,b.y),r=Math.max(a.x,b.x),bo=Math.max(a.y,b.y);
+ if(r-l<4&&bo-t<4)return;
+ const v=new THREE.Vector3(),bx=new THREE.Box3(),hit=[];
+ const cand=(typeof furn!=='undefined'&&furn)?furn.children:[];
+ cand.forEach(o=>{if(!o||!o.visible)return;try{bx.setFromObject(o)}catch(e){return}
+  if(bx.isEmpty())return;bx.getCenter(v);v.project(cam);
+  const sx=(v.x*.5+.5)*innerWidth,sy=(-v.y*.5+.5)*innerHeight;
+  if(v.z<1&&sx>=l&&sx<=r&&sy>=t&&sy<=bo)hit.push(o)});
+ if(!hit.length)return;
+ const selFn=(typeof window.select==='function')?window.select:select;
+ if(hit.length===1){selFn(hit[0]);return}
+ try{setMulti(1)}catch(e){}
+ hit.forEach(o=>{try{MS.add(o)}catch(e){}});
+ try{selFn(hit[hit.length-1])}catch(e){}
+ try{paint()}catch(e){}
+}
+function gestureEnd(e){
+ const now=performance.now();
+ gs.at=now;
+ P.delete(e.pointerId);
+ clearTimeout(gs.tm);
+ if(gs.kind==='box'){boxSelect();gs.id=null;drag=null;return}
+ if(P.size>0)return;
+ if(gs.id!==null&&gs.kind!=='face'){
+  const wasTap=!gs.moved&&(now-gs.t0)<GST.tapMs;
+  if(wasTap){
+   if(gs.lastTap&&now-gs.lastTap<GST.dblMs){gs.lastTap=0;fitSel()}
+   else{gs.lastTap=now;tapSelect(e)}
+  }else{gs.releasedAt=now}
+ }
+ gs.id=null;gs.kind=null;drag=null;
+}
+$('c').addEventListener('pointerdown',e=>{
+ const now=performance.now();
+ if(gs.at&&now-gs.at>1000){P.clear();gs.kind=null;gs.id=null}
+ gs.at=now;
+ $('c').setPointerCapture(e.pointerId);
+ P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(P.size>2){gs.kind='none';gs.id=null;clearTimeout(gs.tm);drag=null;return}
+ if(P.size===1){
+  gs.id=e.pointerId;gs.x0=e.clientX;gs.y0=e.clientY;gs.t0=now;gs.moved=0;gs.lt=now;gs.yawV=0;gs.pitV=0;gs.releasedAt=0;
+  if(typeof reditOn!=='undefined'&&reditOn){
+   gs.kind='face';ray.setFromCamera(ndc(e),cam);
+   const hit=ray.intersectObjects(faceMesh.filter(m=>m.visible),false)[0];
+   if(!hit)selFace(-1);else selFace(hit.object.userData.face,(hit.face&&hit.face.materialIndex)||0);
+   return;
+  }
+  gs.kind='orbit';
+  clearTimeout(gs.tm);
+  const id=e.pointerId;
+  gs.tm=setTimeout(function(){if(gs.id===id&&gs.kind==='orbit'&&gs.moved<GST.boxPx)startBox(gs.x0,gs.y0)},GST.boxMs);
+  return;
+ }
+ if(P.size===2){
+  clearTimeout(gs.tm);gs.kind='two';gs.id=null;drag=null;
+  const a=[...P.values()];
+  gs.c0={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};
+  gs.d0=Math.max(1,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y));
+  gs.tgt0=tgt.clone();gs.dist0=dist;gs.lim=zoomLim();gs.inView=centerInView();
+  return;
+ }
+});
+$('c').addEventListener('pointermove',e=>{
+ const q=P.get(e.pointerId);if(!q)return;
+ const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
+ if(gs.kind==='box'){boxTo(e.clientX,e.clientY);return}
+ if(gs.kind==='two'&&P.size===2){
+  const a=[...P.values()];
+  const d=Math.max(1,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y));
+  const c={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};
+  dist=Math.max(gs.lim[0],Math.min(gs.lim[1],gs.dist0*(gs.d0/d)));
+  const wpp=2*Math.tan(cam.fov*GST.deg/2)*dist/Math.max(1,innerHeight);
+  const right=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0);
+  const upv=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1);
+  const prev=tgt.clone();
+  tgt.copy(gs.tgt0).addScaledVector(right,-(c.x-gs.c0.x)*wpp).addScaledVector(upv,(c.y-gs.c0.y)*wpp);
+  updCam();
+  if(gs.inView&&!centerInView())tgt.copy(prev);
+  updCam();poke();
+  return;
+ }
+ if(gs.kind==='orbit'&&P.size===1){
+  const d0=Math.hypot(e.clientX-gs.x0,e.clientY-gs.y0);
+  if(!gs.moved&&d0<GST.dragPx)return;
+  gs.moved=Math.max(gs.moved,d0);
+  if(gs.boxEl)return;
+  clearTimeout(gs.tm);
+  const now=performance.now();
+  orbitBy(dx,dy,(now-(gs.lt||now))/1000);gs.lt=now;
+  updCam();poke();
+ }
+});
+const _gEnd=gestureEnd;
+$('c').addEventListener('pointerup',_gEnd);
+$('c').addEventListener('pointercancel',_gEnd);
+$('c').addEventListener('wheel',e=>{const l=zoomLim();dist=Math.max(l[0],Math.min(l[1],dist*(1+e.deltaY*.001)));updCam();poke()},{passive:true});
+// read-only view of the camera and the gesture numbers, for the QA harness
+window.kvView={get:function(){return{yaw:yaw,pit:pit,dist:dist,tgt:[tgt.x,tgt.y,tgt.z],fit:gs.fitD||fitOf().d,lim:zoomLim(),pointers:P.size,kind:gs.kind,inView:gs.inView}},
+ fit:fitSel,width:function(){const f=fitOf(),v=new THREE.Vector3(),b=f.box;let mn=1e9,mx=-1e9,mnY=1e9,mxY=-1e9;
+  for(let i=0;i<8;i++){v.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).project(cam);
+   const sx=(v.x*.5+.5)*innerWidth,sy=(-v.y*.5+.5)*innerHeight;
+   mn=Math.min(mn,sx);mx=Math.max(mx,sx);mnY=Math.min(mnY,sy);mxY=Math.max(mxY,sy)}
+  return {w:+(mx-mn).toFixed(1),h:+(mxY-mnY).toFixed(1)}}};
 const ROOM={w:+($('W').value||4),l:+($('L').value||5),h:+($('H').value||2.8)};
 function roomPaint(){const sv=(id,v)=>{const e=$(id);if(e&&+e.value!==v)e.value=v};sv('W',ROOM.w);sv('L',ROOM.l);sv('H',ROOM.h)}
 function roomRebuild(){buildRoom();applyLight();faceUrl.forEach((u,k)=>u&&setFace(k,u));faceUrlX.forEach((u,k)=>u&&setFaceX(k,u))}
@@ -2082,7 +2262,7 @@ const actSHOT=()=>{const ow=innerWidth,oh=innerHeight,pr=R.getPixelRatio();const
 ACT['#shot']=actSHOT;$('shot').onclick=actSHOT;
 window.Q=Q;window.applyQ=applyQ;
 (function loop(){updCam();kfTick();if(window.__kubeRender)window.__kubeRender.frame();else draw();frames++;const n=performance.now();if(n-t0>1000){$('qfps').textContent=String(Math.round(frames*1000/(n-t0)));frames=0;t0=n}requestAnimationFrame(loop)})();
-</script><script src="models-data/kk-start-1.js?v=977cd7dd" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=977cd7dd" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=977cd7dd" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=977cd7dd"></script><script src="models-data/md-mods.js?v=977cd7dd"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
+</script><script src="models-data/kk-start-1.js?v=4aa1b752" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=4aa1b752" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=4aa1b752" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=4aa1b752"></script><script src="models-data/md-mods.js?v=4aa1b752"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
 <script>
 (function(){
  if(window.__labRail)return; window.__labRail=1;

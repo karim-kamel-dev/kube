@@ -49,7 +49,7 @@
  var FONT='"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif';
  var CSS=[
   '#kv-canvas{position:fixed!important;inset:0!important;z-index:0!important;pointer-events:none!important}',
-  '#kv-canvas>#c{pointer-events:auto!important}',
+  '#kv-canvas>#c{pointer-events:auto!important;touch-action:none!important}',
   '#kv-hud{position:fixed!important;left:0!important;right:0!important;top:0!important;height:0!important;z-index:240!important;pointer-events:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;padding-top:8px!important;box-sizing:border-box!important}',
   '#kv-hud .m{pointer-events:auto;height:44px;min-height:44px;box-sizing:border-box;max-width:min(354px,calc(100vw - 24px));background:rgba(11,14,18,.60);backdrop-filter:blur(12px);border:1px solid #1d2735;border-radius:12px;padding:0 12px;font:500 13px/19px '+FONT+';color:#dbe6f2;direction:rtl;display:flex;align-items:center;gap:8px;transform:translateY(-8px);opacity:0;transition:transform .18s ease,opacity .18s ease}',
   '#kv-hud .m.on{transform:none;opacity:1}',
