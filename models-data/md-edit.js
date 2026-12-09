@@ -710,9 +710,6 @@ const SEL_TITLE={f:'الوش',e:'الضلع',b:'الجسم'};
 let smRoot=null;
 function hideSelMenu(){if(smEl)smEl.style.display='none'}
 function selMenu(x,y,kind){
- // a menu click must not come back: the operation it ran selects what it made, and that re-opened the
- // sheet over the model. The stamp is the same one tapAt uses, so the whole gesture stays one gesture.
- if(window.__menuTapAt&&performance.now()-window.__menuTapAt<400)return;
  const items=SEL_MENU[kind];if(!items)return;
  // the page's sheet adopts any new child of body that holds a button and then flattens it
  // (position:static!important, 44px rows), so the column lives in a shadow root: the sheet's
@@ -759,10 +756,9 @@ function selMenu(x,y,kind){
   // document, not on the menu), which selected whatever sat under the sheet and re-opened it. The stamp
   // makes tapAt ignore that one gesture, so the sheet really closes after an operation.
   b.onclick=function(){window.__menuTapAt=performance.now();hideSelMenu();
-   try{pair[1]()}catch(e){if(window.alert)alert('فشل: '+((e&&e.message)||e))}
-   // the operation itself re-opens the sheet (it selects what it just made), which leaves the model
-   // covered by the menu it came from. The sheet belongs to a tap, not to an operation: close it again.
-   try{hideSelMenu()}catch(e){} };
+   // the operation re-opens the sheet on the face it left, which is the chain the app was built with:
+   // pick a tool, use it, and the tool list is back on the same face without a second tap.
+   try{pair[1]()}catch(e){if(window.alert)alert('فشل: '+((e&&e.message)||e))} };
   box.appendChild(b);
  });
  }
