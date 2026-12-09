@@ -6570,18 +6570,31 @@ function ringHole(segments,diameter,loops){
  // owns, and see whether the boundary walk runs that edge the same way; if it runs it backwards, every
  // ring quad is wound backwards too. Geometry votes were tried twice and both left faces inside out -
  // the diagonal cross product agreed with itself on 18 of 24 quads and not on the rest.
+ // The reference has to be a face that is actually written, not one of the block's own: the block's
+ // faces are dropped, so their loop order says nothing about what the write produces. Take a face
+ // OUTSIDE the block that shares a boundary edge, find that edge in its loop, and note the direction it
+ // runs there. Two faces that are wound the same way run their shared edge in opposite directions, so if
+ // the neighbour runs it the same way as the boundary walk, the band quads have to be reversed.
  let sameDir=null;
  try{
-  const fi0=selF.values().next().value;
-  const l=fi0===undefined?null:core.loopOf(fi0);
-  if(l&&l.length>2){
+  for(let q=0;q<bE.length&&sameDir===null;q++){
+   const e=core.E[bE[q]];
+   let fo=-1;
+   (e.t||[]).forEach(ti=>{const fi=core.fOf[ti];if(fi!==undefined&&!selF.has(fi)&&fo<0)fo=fi});
+   if(fo<0)continue;
+   const l=core.loopOf(fo);
+   if(!l||l.length<3)continue;
    const dirSet=new Set();
-   for(let q=0;q<l.length;q++)dirSet.add(l[q]+'>'+l[(q+1)%l.length]);
-   for(let q=0;q<loop.length&&sameDir===null;q++){
-    const r=(q+1)%loop.length;
-    if(dirSet.has(loop[q]+'>'+loop[r]))sameDir=true;
-    else if(dirSet.has(loop[r]+'>'+loop[q]))sameDir=false;
+   for(let i2=0;i2<l.length;i2++)dirSet.add(l[i2]+'>'+l[(i2+1)%l.length]);
+   // the boundary edge as this walk runs it
+   let a2=e.a,b2=e.b;
+   for(let i2=0;i2<loop.length;i2++){
+    const j2=(i2+1)%loop.length;
+    if(loop[i2]===e.a&&loop[j2]===e.b){a2=e.a;b2=e.b;break}
+    if(loop[i2]===e.b&&loop[j2]===e.a){a2=e.b;b2=e.a;break}
    }
+   if(dirSet.has(a2+'>'+b2))sameDir=false;       // neighbour runs it our way: we are the reversed one
+   else if(dirSet.has(b2+'>'+a2))sameDir=true;   // neighbour runs it the other way: we are right
   }
  }catch(e){}
  const quadFlip=(sameDir===false);
