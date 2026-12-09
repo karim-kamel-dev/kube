@@ -219,9 +219,8 @@
     b.addEventListener(t,function(e){e.stopPropagation()},false)});
    return b;
   }
-  var bUndo=fx(IC.undo,'تراجع',function(){try{var b=kuApi.find('↶');b&&b.click()}catch(e){}});
-  var bRedo=fx(IC.redo,'إعادة',function(){try{var b=kuApi.find('↷');b&&b.click()}catch(e){}});
-  var sep=mk('div','',bar,'ks-sep');
+  /* undo and redo stay where the app has them, in the top bar. They were mirrored here too, which
+     made two identical pairs on one screen. One control, one place. */
   bar.appendChild(tabs);            // the app's own tool tabs, now the selector
   var sw=mk('div','ks-sw',bar);     // the swatch list takes the selector's place in materials
   var sep2=mk('div','',bar,'ks-sep');
