@@ -5591,6 +5591,26 @@ function subdivideSel(){
  const uvOf=(m,vi)=>{const gi=localIdx(m,vi);const uv=m.geometry.attributes.uv;
   return (gi>=0&&uv)?[uv.getX(gi),uv.getY(gi)]:[0,0]};
  const lerp2=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+ /* m26: what the selection becomes after a rebuild. The old rule was "select every face that was
+    written", and a subdivide rewrites the whole body, so one selected face came back as sixteen and
+    the overlay drew a band round the lot. The children of the selected faces are the faces whose
+    centre lies inside one of the selected faces' own outlines. */
+ const selOutlines=[];
+ try{selF.forEach(fi=>{const l=core.loopOf(fi);if(!l||l.length<3)return;selOutlines.push(l.map(vi=>core.V[vi].p.clone()))})}catch(e){}
+ const inPoly=(q,P)=>{
+  let nx=0,ny=0,nz=0;
+  for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];
+   nx+=(a.y-b.y)*(a.z+b.z);ny+=(a.z-b.z)*(a.x+b.x);nz+=(a.x-b.x)*(a.y+b.y)}
+  const ax=Math.abs(nx),ay=Math.abs(ny),az=Math.abs(nz);
+  const k=ax>=ay&&ax>=az?0:(ay>=az?1:2);
+  const g=v=>k===0?[v.y,v.z]:(k===1?[v.z,v.x]:[v.x,v.y]);
+  const p2=g(q);let inside=false;
+  for(let i=0,j=P.length-1;i<P.length;j=i++){
+   const a=g(P[i]),b=g(P[j]);
+   if(((a[1]>p2[1])!==(b[1]>p2[1]))&&(p2[0]<(b[0]-a[0])*(p2[1]-a[1])/((b[1]-a[1])||1e-12)+a[0]))inside=!inside;
+  }
+  return inside;
+ };
  const cutPts=new Map();
  cutKeys.forEach(k=>{const pr=k.split('_').map(Number);const a=pr[0],b=pr[1];
   const A=core.V[a]&&core.V[a].p,B=core.V[b]&&core.V[b].p;if(!A||!B)return;
@@ -6127,8 +6147,35 @@ function subdivideSel(){
  seamCarry(storedSeamsWorld());
  core=buildCore(core.meshes);
  paintBase();
+ /* m26: the children of the selected faces are the faces that lie in the selected face's own plane
+    and whose centre is inside its outline. The plane test is what keeps the walls out: a box's side
+    face has its centre exactly on the edge of the top face, so an inside-the-outline test alone
+    counts it. */
  const want=new Set();
- tops.forEach(t=>{const ti=core.T.findIndex(x=>x.m===t.m&&x.g===t.fi);if(ti>=0)want.add(core.fOf[ti])});
+ if(selOutlines.length){
+  const c=new THREE.Vector3();
+  const pls=[];
+  selOutlines.forEach(P=>{
+   const n=new THREE.Vector3();const cx=new THREE.Vector3();
+   for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];
+    n.x+=(a.y-b.y)*(a.z+b.z);n.y+=(a.z-b.z)*(a.x+b.x);n.z+=(a.x-b.x)*(a.y+b.y);
+    cx.add(a)}
+   if(n.lengthSq()<1e-18)return;
+   n.normalize();cx.multiplyScalar(1/P.length);
+   pls.push({n,P,d:n.dot(cx)});
+  });
+  if(pls.length)core.F.forEach((F,fi)=>{
+   if(!F||!F.t||!F.t.length)return;
+   c.set(0,0,0);let k=0;
+   F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));
+   if(!k)return;c.multiplyScalar(1/k);
+   if(pls.some(pl=>Math.abs(pl.n.dot(c)-pl.d)<2e-3&&inPoly(c,pl.P)))want.add(fi);
+  });
+ }
+ if(!want.size){
+  tops.forEach(t=>{const ti=core.T.findIndex(x=>x.m===t.m&&x.g===t.fi);if(ti>=0)want.add(core.fOf[ti])});
+ }
+ try{window.__sdDbg={outlines:selOutlines.length,planes:selOutlines.length,want:want.size,faces:core.F.length,tops:tops.length}}catch(e){}
  selV.clear();selE.clear();selF.clear();want.forEach(f=>selF.add(f));
  setMode('f');paintSel();hud();
  if(obj){obj.userData.edited=true;
