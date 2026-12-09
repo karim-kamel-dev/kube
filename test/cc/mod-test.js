@@ -417,6 +417,49 @@ console.log('  verdict three modifiers (line 300 ms):         '+(g3<300?'pass':'
 console.log('  verdict bevel that cuts every edge (line 1.2 s): '+(g3b<1200?'pass':'OVER')+'  '+g3b.toFixed(1)+' ms');
 check('gate: the live prefix is the cheapest path',g3p<g3,'prefix '+g3p.toFixed(1)+' ms vs full '+g3.toFixed(1)+' ms');
 
+
+section('the bevel default is a share of the object, not a number of units');
+function scaleM(m,k){
+ var q={p:m.p.slice(),i:m.i.slice()};
+ if(m.g)q.g=JSON.parse(JSON.stringify(m.g));
+ for(var n=0;n<q.p.length;n++)q.p[n]*=k;
+ return q;
+}
+function thinM(){var m=cube();for(var n=2;n<m.p.length;n+=3)m.p[n]*=0.05;return m}
+function cornerMove(src,out){
+ var mx=[-1e9,-1e9,-1e9];
+ for(var k=0;k<src.p.length;k+=3)for(var a=0;a<3;a++)if(src.p[k+a]>mx[a])mx[a]=src.p[k+a];
+ var best=Infinity;
+ for(var k2=0;k2<out.p.length;k2+=3){
+  var d=Math.sqrt(Math.pow(out.p[k2]-mx[0],2)+Math.pow(out.p[k2+1]-mx[1],2)+Math.pow(out.p[k2+2]-mx[2],2));
+  if(d<best)best=d;
+ }
+ return best;
+}
+var dCube=Mods.defaultsFor('bevel',cube());
+check('a 1-unit cube gets a 0.15 width',near(dCube.w,0.15,1e-9),'w '+dCube.w);
+var dBig=Mods.defaultsFor('bevel',scaleM(cube(),100));
+check('a 100-unit model gets 100x that width, the same share of itself',near(dBig.w,15,1e-9),'w '+dBig.w);
+var dThin=Mods.defaultsFor('bevel',thinM());
+check('a thin part is measured on its smallest side, not its longest',near(dThin.w,0.0075,1e-9),'w '+dThin.w);
+var mCube=Mods.run('bevel',cube(),dCube),mBig=Mods.run('bevel',scaleM(cube(),100),dBig);
+var rCube=cornerMove(cube(),mCube),rBig=cornerMove(scaleM(cube(),100),mBig);
+check('the chamfer is the same share of both objects',near(rCube,rBig/100,1e-6),
+ 'corner moved '+rCube.toFixed(6)+' on a 1-unit cube and '+rBig.toFixed(6)+' on a 100-unit one (ratio '+(rBig/rCube).toFixed(3)+')');
+check('the default width cuts the cube: 12 triangles become 44, and the vertex count stays 24',
+ tris(mCube)===44&&mCube.p.length/3===24,
+ 'vertices '+mCube.p.length/3+' (a chamfered cube has 24, a BoxGeometry has 24 too)  triangles '+tris(mCube));
+var mThin=Mods.run('bevel',thinM(),dThin),tpThin=topo(mThin);
+check('the thin part bevels without inverting or opening',volume(mThin)>0&&tpThin.openEdges===0&&tpThin.badWinding===0,
+ 'volume '+volume(mThin).toFixed(6)+'  open edges '+tpThin.openEdges+'  bad winding '+tpThin.badWinding+'  triangles '+tris(mThin));
+var oD=obj(cube());
+Mods.add(oD,'bevel');
+check('adding a bevel with no parameters uses the relative default',near(oD.userData.mods[0].p.w,0.15,1e-9),
+ 'w '+oD.userData.mods[0].p.w+'  params '+JSON.stringify(oD.userData.mods[0].p));
+Mods.evaluate(oD);
+check('and that default really reaches the mesh through the stack',tris(oD.geometry)===44&&near(volume(oD.geometry),volume(mCube),1e-9),
+ 'triangles '+tris(oD.geometry)+'  volume '+volume(oD.geometry).toFixed(6)+' vs '+volume(mCube).toFixed(6)+' from the engine called straight  (a cube is 1)');
+
 // ===========================================================
 console.log('\n=================================');
 console.log(pass+' passed, '+fail+' failed');

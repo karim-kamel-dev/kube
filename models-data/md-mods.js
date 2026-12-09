@@ -33,6 +33,7 @@
 (function(global){
 'use strict';
 var VERSION=1;
+var BEVEL_SHARE=0.15; // bevel width as a share of the object's smallest side
 var now=(typeof performance!=='undefined'&&performance.now)?function(){return performance.now()}:function(){return Date.now()};
 
 function T(m){return m?(m.type||m.t):''}
@@ -897,6 +898,17 @@ function importBase(o,data){
  invalidate(o);
  return true;
 }
+// the smallest side of a mesh's bounding box: the size a relative default is measured against
+function sizeOf(m){
+ if(!m||!m.p||!m.p.length)return 1;
+ var mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+ for(var k=0;k<m.p.length;k+=3){
+  for(var a=0;a<3;a++){var v=m.p[k+a];if(v<mn[a])mn[a]=v;if(v>mx[a])mx[a]=v}
+ }
+ var s=Infinity;
+ for(var a2=0;a2<3;a2++){var d=mx[a2]-mn[a2];if(d<s)s=d}
+ return (isFinite(s)&&s>0)?s:1;
+}
 function defaults(type){
  if(type==='mirror')return {axis:'X',clip:false,merge:0.001};
  if(type==='array')return {count:2,dx:1,dy:0,dz:0};
@@ -905,9 +917,19 @@ function defaults(type){
  if(type==='solid')return {thick:0.05,offset:-1};
  return {};
 }
+// bevel width is a share of the object's own smallest side, not an absolute number of units:
+// a 1-unit cube and a 100-unit model then get the same chamfer, and a thin part cannot invert
+function defaultsFor(type,m){
+ var d=defaults(type);
+ if(type==='bevel'&&m){
+  var s=sizeOf(m);
+  d.w=+Math.max(1e-5,Math.min(s*BEVEL_SHARE,s*0.45)).toFixed(5);
+ }
+ return d;
+}
 function add(o,type,pr){
- baseOf(o);
- var p={},d=defaults(type);
+ var b=baseOf(o);
+ var p={},d=defaultsFor(type,b?readGeo(b):null);
  for(var k in d)p[k]=d[k];
  if(pr)for(var k2 in pr)p[k2]=pr[k2];
  modsOf(o).push({type:type,p:p});
@@ -941,6 +963,9 @@ global.Mods={
  built:function(o){return cacheOf(o).built},
  mesh:function(o){return o?readGeo(o.userData&&o.userData.__baseGeo):null},
  defaults:defaults,
+ defaultsFor:defaultsFor,
+ sizeOf:sizeOf,
+ BEVEL_SHARE:BEVEL_SHARE,
  run:function(type,mesh,pr,ctx){return applyOne(type,pr||{},readGeo(mesh)||mesh,ctx||{CC:global.CC})},
  polygons:polygons,
  tris:triFromPolys,
