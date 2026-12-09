@@ -1077,8 +1077,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var w=WINS.add; if(!w)return;
   var bd=w.body, ft=w.foot; bd.innerHTML=''; ft.innerHTML='';
   var sided=!!SIDED[name];
-  w.el.style.setProperty('height', sided?'226px':'140px','important');
-  w.el.style.setProperty('max-height', sided?'226px':'140px','important');
+  /* gen 42: a sided shape is 270 = 48 header + 44 chosen shape + 56 value row + 44 sides + 30 hint + 48 */
+  w.el.style.setProperty('height', sided?'270px':'140px','important');
+  w.el.style.setProperty('max-height', sided?'270px':'140px','important');
   bd.style.setProperty('padding','0','important');
   var st={n:24};
   if(!sided){
@@ -1091,6 +1092,13 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    sub.style.cssText='font:500 11px/16px '+FONT+';color:#9BA7B7';
    r.appendChild(nm); r.appendChild(sub); bd.appendChild(r);
   } else {
+   var sh=d.createElement('div');
+   sh.style.cssText='height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;box-sizing:border-box;direction:rtl';
+   var sn=d.createElement('span'); sn.textContent=name;
+   sn.style.cssText='font:600 13px/19px '+FONT+';color:#dbe6f2';
+   var ss=d.createElement('span'); ss.textContent='أضلاع';
+   ss.style.cssText='font:500 11px/16px '+FONT+';color:#9BA7B7';
+   sh.appendChild(sn); sh.appendChild(ss); bd.appendChild(sh);
    var row=d.createElement('div');
    row.style.cssText='height:56px;flex:0 0 56px;display:flex;gap:0;align-items:center;justify-content:space-between;padding:0 4px;box-sizing:border-box;direction:ltr';
    function mkBtn(txt,delta){
@@ -1900,12 +1908,13 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   if(rail2) rail2.style.setProperty('width',railWidth()+'px','important');
   /* gen 39 #7: the object/edit row is purple in edit mode, green in object mode */
   try{
+   /* rows[k] is the row button itself */
    var er=rows['edit'];
-   if(er&&er.el){
-    var dot=er.el.querySelector('.dot');
+   if(er&&er.querySelector){
+    var dot=er.querySelector('.dot');
     var col=edOn()?ACC_ED:'#A8E063';
     if(dot) dot.style.setProperty('background',col,'important');
-    er.el.style.setProperty('color',edOn()?ACC_ED:'','important');
+    er.style.setProperty('color',edOn()?ACC_ED:'#dbe6f2','important');
    }
   }catch(e){}
   var dlg2=d.getElementById('kv-dialog');
