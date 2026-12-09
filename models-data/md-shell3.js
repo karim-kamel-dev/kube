@@ -165,7 +165,7 @@
   '#kv-dim .v{font:600 15px/20px '+FONT+';font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}',
   '#kv-dim .u{font:400 11px/16px '+FONT+';color:#9BA7B7}',
   /* generation 22: the row name chip, 44 high, 13px/600, 8px from the rail's left edge */
-  '#kv-chip{position:fixed;display:none;height:44px;box-sizing:border-box;padding:0 12px;align-items:center;justify-content:center;background:rgba(20,22,26,.94);backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid #1d2735;border-radius:12px;font:600 13px/19px '+FONT+';color:#dbe6f2;white-space:nowrap;pointer-events:none;z-index:230;direction:rtl}',
+  '#kv-chip{position:fixed;display:none;height:44px;box-sizing:border-box;padding:0 12px;align-items:center;justify-content:center;background:rgba(20,22,26,.94);backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid #1d2735;border-radius:12px;font:600 13px/19px '+FONT+';color:#dbe6f2;white-space:nowrap;pointer-events:none;z-index:230;direction:rtl;max-width:229px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   /* generation 22: the count badge, 16x16, 10px/600, on the edit row, only above one */
   '#kv-rail .t .cnt{position:absolute;right:4px;top:4px;width:16px;height:16px;border-radius:8px;background:#A8E063;color:#0E1408;font:600 10px/16px '+FONT+';text-align:center;display:none;font-variant-numeric:tabular-nums}',
   '#kv-rail .t[data-cnt] .cnt{display:block}',
@@ -659,6 +659,14 @@
   var tp=null;
   try{ if(typeof window.__kubeTopo==='function') tp=window.__kubeTopo(obj) }catch(err){ tp=null }
   var topo=(tp&&isFinite(tp.v)&&tp.v>0&&tp.f>0)? (tp.v+' رؤوس · '+tp.e+' ضلع · '+tp.f+' وشوش') : '';
+  /* gen 58: with a face selected in edit mode the line reads the face, not the object: area and edge count,
+     and the topology line goes */
+  var fst=null; try{ if(edSel&&window.edApi&&edApi.selStat&&edApi.state().f>0) fst=edApi.selStat() }catch(err){ fst=null }
+  if(fst){
+   e.innerHTML='<div class="l1"><span class="l">المساحة</span><span class="v">'+fst.area.toFixed(2)+'</span><span class="u">م²</span></div>'+
+    '<div class="l2">'+fst.edges+' ضلوع</div>';
+   e.dataset.on='1'; return;
+  }
   e.innerHTML='<div class="l1"><span class="l">الأبعاد</span><span class="v">'+w.toFixed(2)+' × '+h.toFixed(2)+' × '+dd.toFixed(2)+'</span><span class="u">م</span></div>'+
    (topo? '<div class="l2">'+topo+'</div>' : '');
   e.dataset.on='1';
@@ -1323,13 +1331,18 @@
   /* chip.left === column.right + 8 */
   e.style.left=Math.round(cr.right+8)+'px';
   e.style.top=Math.round(b.getBoundingClientRect().top+2)+'px';
+  /* the chip stays while the finger is down and goes 1.2s after it lifts (gen 58), so the timer starts on release */
+  if(chipT){ clearTimeout(chipT); chipT=0 }
+ }
+ function lcolChipRelease(){
+  var e=chip; if(!e||e.style.display==='none')return;
   if(chipT)clearTimeout(chipT);
-  chipT=setTimeout(function(){ e.style.display='none' },1200);
+  chipT=setTimeout(function(){ e.style.display='none'; chipT=0 },1200);
  }
  function lcolBuild(){
   if(lcol&&lcol.parentNode)return lcol;
   lcol=d.createElement('div'); lcol.id='kv-lcol';
-  lcol.style.cssText='position:fixed;left:6px;bottom:8px;width:48px;height:492px;display:none;flex-direction:column;padding:4px 0 0;box-sizing:border-box;z-index:208;pointer-events:auto;direction:rtl;background:transparent';
+  lcol.style.cssText='position:fixed;left:6px;bottom:112px;width:48px;height:492px;display:none;flex-direction:column;padding:4px 0 0;box-sizing:border-box;z-index:208;pointer-events:auto;direction:rtl;background:transparent';
   LCOL.forEach(function(c,i){
    if(i===3||i===6){ var g=d.createElement('div'); g.style.cssText='height:16px;flex:0 0 16px'; lcol.appendChild(g) }
    else if(i>0){ var sp=d.createElement('div'); sp.style.cssText='height:4px;flex:0 0 4px'; lcol.appendChild(sp) }
@@ -1337,6 +1350,7 @@
    b.style.cssText='width:48px;height:48px;flex:0 0 48px;border:0;border-radius:12px;background:transparent;color:#A9B5C4;display:flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box';
    b.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+c[2]+'</svg>';
    b.addEventListener('pointerdown',function(){ lcolChip(b,c[1]) });
+   ['pointerup','pointercancel','pointerleave'].forEach(function(evn){ b.addEventListener(evn,lcolChipRelease) });
    /* a second tap on the armed row disarms it (and closes the panel), like the rail rows */
    b.addEventListener('click',function(){ if(lcolArmed===c[0]){ lcolArmed=null; paintLcol(); return } lcolArmed=c[0]; runCmd(c[0]); paintLcol() });
    lcol.appendChild(b);
@@ -1959,10 +1973,11 @@
     each way - so the two rectangles never overlap on screen */
  function ctxColumn(on){
   try{
+   /* gen 59: the left column stays visible and touchable in edit mode while the strip is up (the strip sits
+      above it: the column ends at H-112, the strip starts at H-104), so it no longer steps back */
    var lc=d.getElementById('kv-lcol'); if(!lc)return;
-   lc.style.setProperty('transition','opacity 120ms linear','important');
-   lc.style.setProperty('opacity', on?'0':'1','important');
-   lc.style.setProperty('pointer-events', on?'none':'auto','important');
+   lc.style.setProperty('opacity','1','important');
+   lc.style.setProperty('pointer-events','auto','important');
   }catch(e){}
  }
  function ctxIdle(){
