@@ -14,7 +14,7 @@
 #kk-load.bad .kkl-retry{display:inline-block}
 #kk-load.bad .kkl-spin{border-top-color:#f0724c;animation:none}
 </style><script>
-window.KKV='2026-12-07a';
+window.KKV='2026-12-09-0426';
 window.kkL=(function(){
 var FILES=['three.min.js','kk-start-1.js','kk-start-2.js','kk-start-3.js'];
 var TOTAL=FILES.length+1;
@@ -2903,6 +2903,75 @@ window.Q=Q;window.applyQ=applyQ;
  setInterval(tick,600); tick();
  window.__labStackEyeTick=tick;
  window.__labStackEyeState=function(){ var r=rowOf(); return {row:!!r, paused:!!(r&&r.classList.contains('paused')), edit:editOn(), mods:modsOf()} };
+})();
+</script>
+<script>
+/* lab: the share button measures the payload it actually produced, and hands over a file above 120 KB */
+(function(){
+ if(window.__labShareCap)return; window.__labShareCap=1;
+ var LIMIT=120*1024;
+ function say(m,acts){ try{ if(window.rsToast){ window.rsToast(m,0,acts); return } }catch(e){} try{ console.log('[share] '+m) }catch(e){} }
+ function wire(){
+  var api=window.kkSaveApi;
+  if(!api||typeof api.pack!=='function'||typeof api.share!=='function')return false;
+  if(api.share.__labWrapped)return true;
+  var _share=api.share;
+  var wrapped=async function(){
+   var p=null;
+   try{ p=await api.pack() }catch(e){ p=null }
+   if(p&&p.b64!=null){
+    var n=(location.origin+location.pathname+'#s='+p.b64).length;
+    window.__labShareLast={link:n, gz:p.bytes, json:p.json, limit:LIMIT, over:n>LIMIT};
+    if(n>LIMIT){
+     say('المش كبير ('+Math.round(n/1024)+' كيلو من '+LIMIT/1024+' كيلو) — بيطلع ملف بدل اللينك',0,
+      [['نزّل الملف',function(){try{document.getElementById('bs').click()}catch(e){}}],['قفل',function(){}]]);
+     return;
+    }
+   }
+   return _share.apply(this,arguments);
+  };
+  wrapped.__labWrapped=1;
+  api.share=wrapped;
+  return true;
+ }
+ if(!wire()){ var t=0; var iv=setInterval(function(){ if(wire()||++t>40) clearInterval(iv) },250) }
+ window.__labShareApi={limit:LIMIT,last:function(){return window.__labShareLast||null},wired:function(){var a=window.kkSaveApi;return !!(a&&a.share&&a.share.__labWrapped)},measure:async function(){var a=window.kkSaveApi;if(!a)return null;var p=await a.pack();var n=(location.origin+location.pathname+'#s='+p.b64).length;return {link:n,gz:p.bytes,json:p.json,limit:LIMIT,over:n>LIMIT}}};
+})();
+</script>
+<script>
+/* lab: the autosave prompt is adopted by the shell and loses its geometry; give it back */
+(function(){
+ if(window.__labSvToast)return; window.__labSvToast=1;
+ function fix(el){
+  if(!el)return;
+  try{
+   if(el.parentNode!==document.documentElement) document.documentElement.appendChild(el);
+   el.style.setProperty('position','fixed','important');
+   el.style.setProperty('left','50%','important');
+   el.style.setProperty('top','112px','important');
+   el.style.setProperty('transform','translateX(-50%)','important');
+   el.style.setProperty('opacity','1','important');
+   el.style.setProperty('pointer-events','auto','important');
+   el.style.setProperty('z-index','2147482000','important');
+   el.style.setProperty('visibility','visible','important');
+   el.style.setProperty('direction','rtl','important');
+   [].slice.call(el.querySelectorAll('button')).forEach(function(b){
+    b.style.setProperty('pointer-events','auto','important');
+    b.style.setProperty('cursor','pointer','important');
+   });
+  }catch(e){}
+ }
+ function scan(){ fix(document.getElementById('kksvtoast')) }
+ var mo=new MutationObserver(function(){ scan() });
+ try{ mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']}) }catch(e){}
+ setInterval(scan,400); scan();
+ window.__labSvToastFix=scan;
+ window.__labSvToastState=function(){
+  var t=document.getElementById('kksvtoast'); if(!t)return {present:false};
+  var cs=getComputedStyle(t);
+  return {present:true, parentIsRoot:t.parentNode===document.documentElement, display:cs.display, opacity:cs.opacity,
+   pointer:cs.pointerEvents, rect:t.getBoundingClientRect().toJSON(), buttons:[].slice.call(t.querySelectorAll('button')).map(function(b){return b.textContent})};
+ };
 })();
 </script>
 </body></html>
