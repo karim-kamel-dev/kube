@@ -350,7 +350,8 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  if (window.__labShell3) return; window.__labShell3 = 1;
  if (!/ready-room-lab\.html/.test(location.pathname) && !window.__labShell) return;
  /* the build fingerprint the hud shows for three seconds on load: the short commit that carries this file */
- window.__SHELL_BUILD = 'd349b67';
+ /* the build text is the stamp the page itself loaded (?v=xxxxxxxx on its scripts), so it can never drift from the published version */
+ window.__SHELL_BUILD = (function(){ try{ var sc=document.getElementsByTagName('script'); for(var i=0;i<sc.length;i++){ var m=/\?v=([0-9a-f]{8})/.exec(sc[i].getAttribute('src')||''); if(m) return m[1] } }catch(e){} return 'غير معروفة' })();
  var d = document;
  /* the page sets these before boot; set them here too so a regenerated page still gets them */
  ['Lib','ModsWin','Props','Rail','Ref','RefSave','ShareCap','StackEye','SvToast'].forEach(function(k){
@@ -2143,14 +2144,17 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    c.style.setProperty('text-align','right','important');
    c.style.setProperty('flex','0 0 auto','important');
   });
-  Array.prototype.forEach.call(t.querySelectorAll('button'),function(b){
+  Array.prototype.forEach.call(t.querySelectorAll('button'),function(b,bi){
+   /* the first button (restore) is the one accent; the others are quiet outlined buttons, so the one that
+      wipes the work is never the same weight as the one that keeps it */
+   var primary=(bi===0);
    /* the app writes width:100% on these buttons in its own sheet, so the box has to be set inline */
    b.style.setProperty('flex','0 0 auto','important');
    b.style.setProperty('width','96px','important');
    b.style.setProperty('max-width','96px','important');
-   b.style.setProperty('background',ink.fill,'important');
-   b.style.setProperty('color',ink.ink,'important');
-   b.style.setProperty('border','0','important');
+   b.style.setProperty('background',primary?ink.fill:'transparent','important');
+   b.style.setProperty('color',primary?ink.ink:'#dbe6f2','important');
+   b.style.setProperty('border',primary?'0':'1px solid #2a3647','important');
    b.style.setProperty('border-radius','12px','important');
    b.style.setProperty('min-width','96px','important');
    b.style.setProperty('height','48px','important');
@@ -2242,7 +2246,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   /* the page's sheet adopts any body child that holds a button and hides the adopted copy, so the strip
      lives in a shadow root: the sheet's observer cannot see these buttons and its rules cannot reach them */
   var el=d.createElement('div'); el.id='kv-ctx';
-  var geo={'position':'fixed','left':'12px','top':'680px','width':'284px','height':'44px','box-sizing':'border-box',
+  var geo={'position':'fixed','left':'12px','top':'auto','bottom':'60px','width':'284px','height':'44px','box-sizing':'border-box',
    'z-index':'190','opacity':'0','transform':'translateY(8px)','transition':'opacity 120ms linear,transform 120ms ease-out',
    'pointer-events':'auto','direction':'rtl'};
   Object.keys(geo).forEach(function(k){ el.style.setProperty(k,geo[k],'important') });
