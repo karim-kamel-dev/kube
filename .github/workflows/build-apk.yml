@@ -39,13 +39,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
+      # The runner image already ships the Android SDK with cmdline-tools in it, so this step
+      # only installs the two packages the project asks for. It is done by hand instead of with
+      # android-actions/setup-android@v3 because that action asks sdkmanager for the retired
+      # "tools" package, sdkmanager answers "Failed to find package 'tools'" and exits 1, and
+      # that failed this whole job on the first run of this workflow (run 48278735630).
       - name: Install the SDK packages the build asks for
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "no cmdline-tools under $SDK"; ls -la "$SDK" || true; exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
 
       # There is no gradle wrapper in the repo, so gradle itself comes from here.
       # AGP 8.5.2 needs gradle 8.7 or newer.
