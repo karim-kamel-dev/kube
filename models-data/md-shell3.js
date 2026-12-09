@@ -423,6 +423,9 @@
  }
  function crawlOpen(){
   var h=0;try{h=pw?pw.getBoundingClientRect().height:0}catch(e){}
+  /* the tallest surface on the left decides the crawl: the 240 edit panel is 460 (230px, cap 235),
+     the properties card is 358 (179px) */
+  try{ if(pnl&&getComputedStyle(pnl).display!=='none'){ var ph=pnl.getBoundingClientRect().height||0; if(ph>h) h=ph } }catch(e){}
   var px=Math.min(235,Math.round(h/2));
   if(CRAWL.on&&CRAWL.openPx===px)return;
   CRAWL.on=true;CRAWL.openPx=px;
@@ -808,7 +811,8 @@
    b.style.cssText='width:48px;height:48px;flex:0 0 48px;border:0;border-radius:12px;background:transparent;color:#A9B5C4;display:flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box';
    b.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+c[2]+'</svg>';
    b.addEventListener('pointerdown',function(){ lcolChip(b,c[1]) });
-   b.addEventListener('click',function(){ lcolArmed=c[0]; runCmd(c[0]); paintLcol() });
+   /* a second tap on the armed row disarms it (and closes the panel), like the rail rows */
+   b.addEventListener('click',function(){ if(lcolArmed===c[0]){ lcolArmed=null; paintLcol(); return } lcolArmed=c[0]; runCmd(c[0]); paintLcol() });
    lcol.appendChild(b);
   });
   (d.getElementById('kv-windows')||d.body).appendChild(lcol);
@@ -876,7 +880,7 @@
    var b=d.createElement('button'); b.dataset.k=c[0];
    b.style.cssText='width:72px;height:44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:transparent;color:#DCE4EE;display:flex;align-items:center;justify-content:center;gap:4px;padding:0';
    b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+c[2]+'</svg><span style="font:500 13px/19px '+FONT+'">'+c[1]+'</span>';
-   b.onclick=function(){ lcolArmed=c[0]; runCmd(c[0]); paintLcol(); paintPanel() };
+   b.onclick=function(){ if(lcolArmed===c[0]){ lcolArmed=null; paintLcol(); paintPanel(); return } lcolArmed=c[0]; runCmd(c[0]); paintLcol(); paintPanel() };
    g.appendChild(b);
   });
   gw.appendChild(g); pnl.appendChild(gw);
@@ -922,7 +926,7 @@
   var colShow=function(){ try{ if(lcol&&edOn()) lcol.style.display='flex' }catch(err){} };
   if(!e){ if(pnl){ pnl.style.display='none' } if(pnlRestore) pnlRestore.style.display='none'; return }
   var el=pnlEl();
-  if(!armed){ pnlHidden=false; el.style.display='none'; if(pnlRestore) pnlRestore.style.display='none'; return }
+  if(!armed){ pnlHidden=false; el.style.display='none'; if(pnlRestore) pnlRestore.style.display='none'; try{ crawlClose() }catch(err){}; return }
   if(pnlHidden){
    /* the restore button lands exactly on the hide button's rect: measure it while the panel is still shown */
    var hb=null; try{ hb=el.querySelector('#kv-pnl-hide').getBoundingClientRect() }catch(err){}
@@ -937,6 +941,7 @@
    return }
   if(pnlRestore) pnlRestore.style.display='none';
   el.style.display='flex';
+  try{ crawlOpen() }catch(err){}
   el.style.setProperty('height',(armed?460:430)+'px','important');
   var mode=''; try{ mode=window.edApi&&edApi.mode?edApi.mode():'' }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-modes button'),function(b){
