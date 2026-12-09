@@ -64,6 +64,9 @@
   '  height:'+STEP+'px;padding:0 6px;display:flex;align-items:center;gap:6px;z-index:91;',
   '  background:rgba(11,12,14,.88);border-top:1px solid rgba(255,255,255,.07);box-sizing:border-box}',
   '#ks-step.hide{display:none!important}',
+  /* the report sheet belongs to kk-diag: fixed at bottom:58, z-index 89, which puts its copy,
+     share and clear buttons under these two rows. While it is open they step aside. */
+  'html.kk-dg #ks-bar,html.kk-dg #ks-step{display:none!important}',
   '#ks-chips{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;',
   '  overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}',
   '#ks-chips::-webkit-scrollbar{display:none}',
@@ -225,6 +228,25 @@
   var sw=mk('div','ks-sw',bar);     // the swatch list takes the selector's place in materials
   var sep2=mk('div','',bar,'ks-sep');
   var bLayers=fx(IC.layers,'الطبقات',function(){act('#lyopen')});
+  /* the report sheet (kk-diag) is fixed at bottom:58 with z-index 89, so its bottom buttons sit
+     under these rows and stop taking taps. Watching its display moves the rows out of its way
+     without touching that file. */
+  (function(){
+   var seen=null;
+   function sync(){
+    var p=document.getElementById('kk-dg');
+    document.documentElement.classList.toggle('kk-dg',!!(p&&p.style.display==='block'));
+   }
+   function attach(){
+    var p=document.getElementById('kk-dg');
+    if(p&&p!==seen){
+     seen=p;
+     try{new MutationObserver(sync).observe(p,{attributes:true,attributeFilter:['style','class']})}catch(e){}
+    }
+    sync();
+   }
+   setInterval(attach,1000);attach();
+  })();
 
   /* ---------- row 2: the next step ---------- */
   var step=mk('div','ks-step',R);
