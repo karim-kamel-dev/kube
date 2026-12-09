@@ -2367,8 +2367,10 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var f=st?st.f:0, n=st?st.v:0;
   /* a card above the strip hides it (the props card reaches down to 776 and would sit over it) */
   var want=!!(st&&st.on&&(f>0||n>0)&&!WIN_OPEN&&!propsOpen()&&!CTX.mute);
-  var label=(f>0?'الوش · '+f:(n>0?'الرأس · '+n:'الوش'));
-  if(CTX.chip) CTX.chip.textContent=label;
+  /* no separator: in RTL the dot after the number dangles off the line. The number sits in a bdi so
+     it never flips against the Arabic word. */
+  var label=(f>0?'الوش '+f:(n>0?'الرأس '+n:'الوش'));
+  if(CTX.chip) CTX.chip.innerHTML=(f>0?'الوش <bdi>'+f+'</bdi>':(n>0?'الرأس <bdi>'+n+'</bdi>':'الوش'));
   /* a change of selection lifts the idle mute */
   if(CTX.lastKey!==label){ CTX.lastKey=label; CTX.mute=false }
   if(want){

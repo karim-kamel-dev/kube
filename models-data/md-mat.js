@@ -77,7 +77,11 @@ function boxUV(g){if(g.attributes.uv)return;const p=g.attributes.position,n=g.at
   if(ny>=nx&&ny>=nz){uv[i*2]=x;uv[i*2+1]=z}else if(nx>=nz){uv[i*2]=z;uv[i*2+1]=y}else{uv[i*2]=x;uv[i*2+1]=y}}
  g.setAttribute('uv',new THREE.BufferAttribute(uv,2))}
 function apply(o){const mt=o.userData.mt;if(!ok(o))return;
- meshesOf(o).forEach(m=>{const mat=m.material;if(!mat||Array.isArray(mat))return;
+ /* a mesh that carries per-face materials has m.material as an array (md-fm.js sets mats[0]=base,
+    mats[1..]=one clone per pushed face). The object's own material belongs to the base entry, so
+    resolve that instead of returning: skipping the array left every face frozen after the first
+    per-face material was pushed. */
+ meshesOf(o).forEach(m=>{const mat=Array.isArray(m.material)?(m.userData._fmbase||m.material[0]):m.material;if(!mat)return;
   if(!m.userData._o)m.userData._o={color:mat.color.getHex(),map:mat.map,bump:mat.bumpMap,bs:mat.bumpScale,ro:mat.roughness,me:mat.metalness,tr:mat.transparent,op:mat.opacity};
   let ev=0;try{ev=S.environment?1:0}catch(e){}const sig=JSON.stringify(mt)+(m.geometry.uuid)+ev;if(m.userData._ms===sig)return;
   const g=G.find(x=>x.k===mt.k);if(!g)return;boxUV(m.geometry);
@@ -89,7 +93,7 @@ function apply(o){const mt=o.userData.mt;if(!ok(o))return;
   mat.needsUpdate=true;m.userData._ms=sig});
  try{if(window.healUVsOf)window.healUVsOf(o)}catch(e){} // a legacy face gets its mapping back once the object has a texture
 }
-function reset(o){delete o.userData.mt;meshesOf(o).forEach(m=>{const s=m.userData._o,mat=m.material;if(s&&mat&&!Array.isArray(mat)){mat.color.setHex(s.color);mat.map=s.map;mat.bumpMap=s.bump;mat.bumpScale=s.bs;mat.roughness=s.ro;mat.metalness=s.me;mat.transparent=s.tr;mat.opacity=s.op;mat.needsUpdate=true}delete m.userData._ms;delete m.userData._tm;delete m.userData._tb;delete m.userData._mk})}
+function reset(o){delete o.userData.mt;meshesOf(o).forEach(m=>{const s=m.userData._o,mat=Array.isArray(m.material)?(m.userData._fmbase||m.material[0]):m.material;if(s&&mat){mat.color.setHex(s.color);mat.map=s.map;mat.bumpMap=s.bump;mat.bumpScale=s.bs;mat.roughness=s.ro;mat.metalness=s.me;mat.transparent=s.tr;mat.opacity=s.op;mat.needsUpdate=true}delete m.userData._ms;delete m.userData._tm;delete m.userData._tb;delete m.userData._mk})}
 setInterval(()=>{try{items.forEach(o=>{if(o.userData.mt)apply(o)})}catch(e){}},500);
 // panel
 const pd=document.createElement('div');pd.id='mtp';
