@@ -7406,7 +7406,20 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
     try{if(window.toast)window.toast('العملية دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت')}catch(e){}
     return false;
    }
-   if(!r&&!said){try{if(window.toast)window.toast('العملية دي مش ممكنة على الاختيار ده')}catch(e){}}
+   // The refusal names the mode instead of "not possible on this selection": the tester read that
+   // sentence in vertex mode and could not tell the tool wanted a face. The op's own sentence (the alert)
+   // says what it needs; this one says where the user is standing and what to do next.
+   if(!r&&!said){
+    try{
+     const nm={v:'رؤوس',e:'أضلاع',f:'أوش'}[window.edApi.mode()]||'رؤوس';
+     const lbl={inset:'الإنسِت',inseteach:'إنسِت لكل وش',insetregion:'إنسِت المنطقة',bevel:'الشطف',subdivide:'التقسيم',hole:'الفتحة',holeauto:'الفتحة'}[k]||'الأداة';
+     const need=(k==='bevel')?'ضلع أو وش':'وش';
+     const m2=(nm==='رؤوس')
+      ?(lbl+' محتاج '+need+' مختار — إنت في وضع «رؤوس»، حوّل لوضع «وش» واختار وش')
+      :(lbl+' مش لاقي '+need+' ينفّذ عليه في وضع «'+nm+'» — اختار '+need+' الأول');
+     if(window.toast)window.toast(m2);
+    }catch(e){}
+   }
    // the snapshot: the ops are wrapped inside the closure so a button call commits one, but edApi holds
    // the unwrapped function, so anything coming in through edApi changed the mesh and left the history
    // with nothing to go back to. Measured: subdivide through edApi returned true and undo() then

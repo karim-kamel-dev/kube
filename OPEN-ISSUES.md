@@ -323,3 +323,21 @@ cube bevel 0.15 seg 2 56V/108E/54F/108T, cube face subdivide 13V/28E/17F/22T, in
 
 Still open: the page's KKV (`fd283745`) has to move before a browser fetches the new md-edit.js, since
 the page asks for that file with the KKV as its query.
+
+## 14. A refusal said nothing about the mode (fixed 2026-12-09)
+
+In vertex mode, with a vertex selected, every wrapped tool answered «العملية دي مش ممكنة على الاختيار
+ده» and nothing else. The op's own sentence («اختار ضلع أو وش الأول وبعدها تقسيم») does fire, but the
+wrapper's generic toast lands second and replaces it, so the tester read the same useless line three
+times and could not tell the tool wanted a face.
+
+The wrapper now names the tool, what it needs and the mode the user is standing in: «التقسيم محتاج وش
+مختار — إنت في وضع «رؤوس»، حوّل لوضع «وش» واختار وش». In edge/face mode with nothing selected it says
+the tool found no face to work on and to select one first. Measured through edApi.subdivide in vertex
+mode: before, one message, the generic one; after, the sentence above. mod-test 70/0, and every
+round trip in §13 still matches live.
+
+Still open, and a design call rather than a fix: the «وجوه» button at the bottom-left of the edit
+screen is the cage-debug toggle (`cagedbgbtn`), not a mode switch. The tester tapped it three times
+expecting face mode. The three mode buttons themselves are icon-only (a dot, a line, a filled square)
+with a long-press tooltip, so nothing on screen reads as «وش».
