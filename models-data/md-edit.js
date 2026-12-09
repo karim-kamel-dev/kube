@@ -3768,12 +3768,15 @@ function bevelSel(){
  // a face selection means its boundary loop: that is what a person means by bevelling a face, and the
  // engine's bevel runs on edges. Derived here, not stored, so every restore-then-reapply pass of the
  // scrub rebuilds the same edge set from the snapshot instead of depending on the last pass's leftovers.
+ let fromFace=false,faceDiag=0;
  if(!selE.size&&selF.size&&core){
   const em=new Map();core.E.forEach((e,i)=>{em.set(e.a+'_'+e.b,i);em.set(e.b+'_'+e.a,i)});
+  const bb=new THREE.Box3();
   selF.forEach(fi=>{const l=core.loopOf(fi)||[];
+   l.forEach(vi=>{if(core.V[vi])bb.expandByPoint(core.V[vi].p)});
    for(let k=0;k<l.length;k++){const a=l[k],b=l[(k+1)%l.length],ei=em.get(a+'_'+b);
     if(ei!==undefined)selE.add(ei)}});
-  if(selE.size)paintSel();
+  if(selE.size){fromFace=true;if(!bb.isEmpty())faceDiag=bb.getSize(new THREE.Vector3()).length();paintSel()}
  }
  if(!selE.size){if(window.alert)alert('اختار ضلع أو أكتر (وضع الضلع) وبعدها شطف');return false}
  const BK=(a,b)=>a<b?a+'_'+b:b+'_'+a;
@@ -3796,7 +3799,10 @@ function bevelSel(){
  // the automatic width is a fraction of the model, not 22% of an edge: on the 1.4 m TV body the old
  // number was 0.22 m and one tap ate the shape. 3% of the selection's shortest side (3 mm floor),
  // still under the 42% caps below.
- const wAuto=edAutoMeters(0.03,0.003);
+ // a face's automatic width is a fraction of the face, not of its shortest boundary edge: on a 32-segment
+ // cylinder the rim edges are a tenth of the side, so the edge-based base collapsed to the 3 mm floor and a
+ // face bevel looked like nothing happened
+ const wAuto=fromFace?Math.max(0.003,0.03*faceDiag):edAutoMeters(0.03,0.003);
  let D=Math.max(1e-4,Math.min(wAuto,minL*.42,minAll*.42));
  // the spec matrix needs a chosen offset; the same hook becomes the UI's distance field
  const asked=window.BEVEL_D?+window.BEVEL_D:0;
