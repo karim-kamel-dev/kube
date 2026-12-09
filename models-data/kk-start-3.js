@@ -414,7 +414,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-dialog *{font-size:13px!important;line-height:19px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
   '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
-  '#kv-rail{position:fixed!important;right:6px!important;top:auto!important;bottom:8px!important;height:auto!important;background:#0B0E12!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:0!important;box-sizing:border-box!important;overflow:visible!important;overscroll-behavior:contain}',
+  '#kv-rail{position:fixed!important;right:6px!important;top:auto!important;bottom:8px!important;height:auto!important;background:rgba(11,14,18,.98)!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:0!important;box-sizing:border-box!important;overflow:visible!important;overscroll-behavior:contain}',
+  /* the rail background is .98 rather than opaque on purpose: Chrome culls the fixed canvas layer
+     wherever it treats the rail as a fully opaque occluder, and the culled rect comes out 295px too
+     high, which leaves a #0B0E12 strip over the canvas above the rail. At .98 the rendered colour
+     over the canvas is still rgb(11,14,18) (11.2/14.2/18.2 rounds to 11/14/18) and no cull happens. */
   '#kv-rail::-webkit-scrollbar{display:none}',
   '#kv-rail .t{position:relative;flex:0 0 auto;height:48px;justify-content:flex-start;padding:0 12px;gap:12px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;padding:0;color:#c7d2e0;font-size:24px;line-height:1}',
   '#kv-rail .t .ic{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:transparent;transition:transform .14s cubic-bezier(.2,0,0,1)}',
@@ -2036,7 +2040,10 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  var REG={
   'kv-canvas':['block','inset:0;pointer-events:none'],
   'kv-hud':['flex','left:0;right:0;top:0;height:0;pointer-events:none'],
-  'kv-rail':['flex','right:6px;top:0;bottom:0;width:48px'],
+  /* the rail is bottom-anchored and 384 tall (railGeometry). own() used to force top:0;bottom:0 here
+     every 500ms, which made the rail full height for one frame and left a stale #0B0E12 strip over
+     the canvas above the rail ---- */
+  'kv-rail':['flex','right:6px;top:auto;bottom:8px;width:48px'],
   'kv-rail-controls':['block','right:48px;top:0;bottom:0'],
   'kv-windows':['block','inset:0;pointer-events:none'],
   'qfps':['block','left:8px;top:8px;width:44px;height:12px'],
