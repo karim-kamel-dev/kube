@@ -728,15 +728,18 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    state: function(){ return {dragging: dragging, pr: R.getPixelRatio(), settled: settled, saved: savedPR} }
   };
   /* the loop calls window.draw; the wrapper decides whether this tick draws at all */
-  try {
-   window.draw = function(){
-    if (!api.frame()) return;
-    return draw.apply(this, arguments);
-   };
-  } catch (e) { warn('تعذر لف دالة الرسم: ' + (e && e.message)) }
+  if (!(window.__kubeRender && typeof window.__kubeRender.frame === 'function')) {
+   try {
+    window.draw = function(){
+     if (!api.frame()) return;
+     return draw.apply(this, arguments);
+    };
+   } catch (e) { warn('تعذر لف دالة الرسم: ' + (e && e.message)) }
+  }
   return api;
  }
- (function boot(){
+ (function boot(tries){
+  tries = tries || 0;
   /* the engine owns the loop and publishes one fixed point; the globals are only a fallback for a page
      that has not shipped the point yet. Either way, a missing handle is named out loud. */
   var hook = window.__kubeRender || null;
@@ -754,6 +757,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   if (!draw) missing.push('__kubeRender.draw / draw');
   if (!CAM) missing.push('__kubeRender.camera / cam');
   if (missing.length) {
+   if (!hook && tries < 40) { setTimeout(function(){ boot(tries + 1) }, 250); return }
    var msg = 'حلقة الرسم مش مربوطة (' + src + ') - ناقص: ' + missing.join(', ');
    try { console.warn('[kv-perf] ' + msg) } catch (e) {}
    var told = false;
@@ -763,8 +767,13 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
      frame: function(){ return true }, state: function(){ return {missing: missing} }};
    return;
   }
-  window.__perf3 = controller(R, CAM, draw);
-  window.__perf3.source = src;
+  var api = controller(R, CAM, draw);
+  api.source = src;
+  /* with the engine's handle the loop asks policy() before it paints; our policy is the idle stop */
+  if (hook && typeof hook.frame === 'function') {
+   hook.policy = function(){ return api.frame() ? 'draw' : 'skip' };
+  }
+  window.__perf3 = api;
  })();
 })();
 ;
