@@ -995,6 +995,18 @@ function bar_(){
   SOFT.shape=SOFT_SHAPES[(k+1)%SOFT_SHAPES.length][0];shb.textContent=shapeName();
   if(dragMv)softBuild(dragMv)};
  r1.appendChild(smb);r1.appendChild(shb);
+ const mvIn=document.createElement('input');mvIn.id='ed-mv';mvIn.type='number';mvIn.step='0.001';
+ mvIn.placeholder='م';mvIn.title='مسافة بالمتر';
+ mvIn.style.cssText='width:56px;height:26px;border-radius:8px;font:600 10px system-ui,sans-serif;text-align:center';
+ const axB=document.createElement('button');axB.id='ed-mvax';axB.textContent='Z';
+ axB.title='محور الحركة: X / Y / Z / عمودي على الوش';
+ axB.onclick=()=>{const k=MOVE_AXES.findIndex(x=>x[0]===moveAxis);
+  moveAxis=MOVE_AXES[(k+1)%MOVE_AXES.length][0];axB.textContent=MOVE_AXES.find(x=>x[0]===moveAxis)[1]};
+ const mvB=document.createElement('button');mvB.id='ed-mvgo';mvB.textContent='حرّك';
+ mvB.title='حرّك الاختيار بالمسافة المكتوبة على المحور المختار';
+ mvB.onclick=()=>{const v=parseFloat(mvIn.value);
+  if(!moveNum(v,moveAxis)&&window.alert)alert('اختار نقطة أو وش الأول، واكتب مسافة')};
+ r1.appendChild(mvIn);r1.appendChild(axB);r1.appendChild(mvB);
  const r2=document.createElement('div');r2.className='row';
  const ex=document.createElement('button');ex.id='ed-ex';ex.textContent='سحب +';
  let epx=null,epd=false,epr=false;
@@ -1434,6 +1446,48 @@ function softBuild(dv){
   if(w>0.002)out.push({i,w,base:p.clone()});
  });
  dv.soft=out;dv.softR=R;
+}
+// ---- numeric move: type the distance, pick an axis, and the selection moves exactly that ----
+// The same falloff the drag uses, so a numeric move of one vertex carries its neighbourhood by the
+// same weights instead of tearing the surface. A typed slide is also the only way to land a border
+// on an exact value when the drag quantises to whole pixels.
+const MOVE_AXES=[['x','X'],['y','Y'],['z','Z'],['n','\u22a5']];
+let moveAxis='z';
+function moveNum(dist,axis){
+ if(!core||!on)return null;
+ const vs=selVerts();if(!vs.length)return null;
+ dist=+dist;if(!isFinite(dist)||!dist)return null;
+ const ax=axis||moveAxis;
+ const dir=new THREE.Vector3(0,0,0);
+ if(ax==='n'){
+  let k=0;
+  selF.forEach(fi=>{const F0=core.F[fi];if(F0){dir.add(F0.n);k++}});
+  if(!k){
+   vs.forEach(vi=>core.V[vi].refs.forEach(r=>{
+    const nm=r.m.geometry.attributes&&r.m.geometry.attributes.normal;
+    if(nm)dir.add(new THREE.Vector3(nm.getX(r.gi),nm.getY(r.gi),nm.getZ(r.gi)).transformDirection(r.m.matrixWorld));
+   }));
+  }
+  if(dir.lengthSq()<1e-9)return null;
+  dir.normalize();
+ }else{
+  dir.set(ax==='x'?1:0,ax==='y'?1:0,ax==='z'?1:0);
+ }
+ const d=dir.clone().multiplyScalar(dist);
+ const p0=core.V.map(v=>v.p.clone());
+ const dv={vs,p0,base:vs.map(i=>p0[i].clone())};
+ if(SOFT.on)softBuild(dv);
+ hist.hold=true;
+ vs.forEach((vi,k)=>{core.V[vi].p.copy(dv.base[k]).add(d)});
+ const softVs=[];
+ if(dv.soft)dv.soft.forEach(s=>{if(s.sel)return;core.V[s.i].p.copy(s.base).addScaledVector(d,s.w);softVs.push(s.i)});
+ try{syncGeom(vs.concat(softVs),true)}catch(e){}
+ hist.hold=false;histCommit();
+ refreshOverlay();
+ try{hndPaint()}catch(e){}
+ return {axis:ax,dist:dist,moved:vs.length,soft:softVs.length,
+  softW:(dv.soft||[]).filter(s=>!s.sel).map(s=>+s.w.toFixed(3)),
+  at:vs.map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(4)))};
 }
 function selVerts(){const s=new Set();
  if(mode==='v')selV.forEach(i=>s.add(i));
@@ -6284,7 +6338,7 @@ window.edApi={enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:
   });
   return {V:o.V.length,E:o.E.length,F:o.F.length,HE:o.HE.length,edgeFaces:ef,twinOK,twinBad,boundary,
    ringBad,areaMax:+areaMax.toFixed(6),orphan:o.orphan.length,euler:o.V.length-o.E.length+o.F.length};
- },clearSel,snap:(on_,fix)=>{if(on_!==undefined)snapOn=!!on_;if(fix!==undefined)snapFix=+fix||0;paintSnap();return {on:snapOn,step:snapStep()}},snapState:()=>({on:snapOn,fix:snapFix,step:snapStep(),last:window.__snapLast||null}),cursor:()=>({on:window.cur3.on,p:window.cur3.p.toArray().map(v=>+v.toFixed(3)),armed:curArm}),arm:(v)=>{curArm=!!v;paintCur();return curArm},place:(x,y)=>{const r=placeCursor(x,y);if(r)curArm=false;paintCur();return {ok:r,p:window.cur3.p.toArray().map(v=>+v.toFixed(3))}},hist:()=>({i:hist.i,n:hist.list.length}),undo:()=>histUndo(),redo:()=>histRedo(),soft:(v)=>{if(v&&typeof v==='object'){if(v.on!==undefined)SOFT.on=!!v.on;if(v.radius!==undefined)SOFT.radius=+v.radius||0;if(v.shape)SOFT.shape=v.shape}return {on:SOFT.on,radius:softRadius(),shape:SOFT.shape}},dragTest:(sx,sy,tx,ty)=>{if(!hitSel(sx,sy)||!startMove(sx,sy))return null;const md=dragMv;applyMove(tx,ty);const p=selVerts().map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(3)));const l=window.__snapLast||null;
+ },clearSel,snap:(on_,fix)=>{if(on_!==undefined)snapOn=!!on_;if(fix!==undefined)snapFix=+fix||0;paintSnap();return {on:snapOn,step:snapStep()}},snapState:()=>({on:snapOn,fix:snapFix,step:snapStep(),last:window.__snapLast||null}),cursor:()=>({on:window.cur3.on,p:window.cur3.p.toArray().map(v=>+v.toFixed(3)),armed:curArm}),arm:(v)=>{curArm=!!v;paintCur();return curArm},place:(x,y)=>{const r=placeCursor(x,y);if(r)curArm=false;paintCur();return {ok:r,p:window.cur3.p.toArray().map(v=>+v.toFixed(3))}},moveNum:(d,a)=>moveNum(d,a),moveAxis:(a)=>{if(a)moveAxis=a;return moveAxis},proj:(p)=>{const q=new THREE.Vector3(p[0],p[1],p[2]).project(cam);const r=document.getElementById('c').getBoundingClientRect();return [(q.x*.5+.5)*r.width+r.left,(-q.y*.5+.5)*r.height+r.top]},hist:()=>({i:hist.i,n:hist.list.length}),undo:()=>histUndo(),redo:()=>histRedo(),soft:(v)=>{if(v&&typeof v==='object'){if(v.on!==undefined)SOFT.on=!!v.on;if(v.radius!==undefined)SOFT.radius=+v.radius||0;if(v.shape)SOFT.shape=v.shape}return {on:SOFT.on,radius:softRadius(),shape:SOFT.shape}},dragTest:(sx,sy,tx,ty)=>{if(!hitSel(sx,sy)||!startMove(sx,sy))return null;const md=dragMv;applyMove(tx,ty);const p=selVerts().map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(3)));const l=window.__snapLast||null;
  const softP=(md.soft||[]).filter(s=>!s.sel).map(s=>({i:s.i,w:+s.w.toFixed(3),p:core.V[s.i].p.toArray().map(v=>+v.toFixed(3))}));
  const sv=(md.soft||[]).filter(s=>!s.sel).map(s=>s.i);
  try{syncGeom(sv.length?md.vs.concat(sv):md.vs,true)}catch(e){}
