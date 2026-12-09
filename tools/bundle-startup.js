@@ -96,5 +96,28 @@ for (const b of bundles) {
   if (!tag) throw new Error("ready-room-v2.html does not load kk-start-" + (b.idx + 1) + ".js");
   if (tag !== kkv) throw new Error("version mismatch: window.KKV='" + kkv + "' but kk-start-" + (b.idx + 1) + " is requested with ?v=" + tag);
 }
+// A regeneration may only ever ADD to a bundle. If it would delete a line the committed bundle
+// carries, that bundle is ahead of its sources - someone edited the shipped file and not the module -
+// and writing would drop that code out of the page with nothing failing. Refuse and name the lines
+// unless --force says the deletion is intended.
+if (!process.argv.includes("--force")) {
+  const lost = [];
+  bundles.forEach((b) => {
+    let cur = "";
+    try { cur = fs.readFileSync(OUTS[b.idx], "utf8"); } catch (e) { return; }
+    const next = new Set(b.out.split("\n").map((l) => l.trim()));
+    cur.split("\n").forEach((line) => {
+      const t = line.trim();
+      if (t.length > 3 && !next.has(t)) lost.push("kk-start-" + (b.idx + 1) + ".js: " + t.slice(0, 120));
+    });
+  });
+  if (lost.length) {
+    console.error("refusing to write: the committed bundle carries " + lost.length + " line(s) its sources do not.");
+    console.error("The bundle is ahead of models-data/*.js. Port the change back into the module first,");
+    console.error("or pass --force when the deletion is what you mean.");
+    lost.slice(0, 20).forEach((l) => console.error("  " + l));
+    process.exit(2);
+  }
+}
 bundles.forEach((b) => fs.writeFileSync(OUTS[b.idx], b.out));
 console.log("wrote " + bundles.length + " bundles: " + bundles.map((b) => "kk-start-" + (b.idx + 1) + ".js " + b.out.length + "B/" + b.names.length + " files").join(", ") + " v=" + kkv);

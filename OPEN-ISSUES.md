@@ -149,3 +149,15 @@ Until this is reconciled, treat `models-data/kk-start-1.js` as the truth for the
 carries (md-mdl .. md-fx) and do not regenerate the bundle. A fix is either porting the bundle's
 `axSet` back into `models-data/md-mdl.js` or rebuilding the bundle deliberately and re-measuring
 every number in this file.
+
+Resolved 2026-12-09: the bundle's `md-mdl` section was copied back into `models-data/md-mdl.js`
+verbatim (the diff was exactly three hunks - `axSet`, the three `<input type=number>` fields, and
+`axUIv`/`axWire` - plus the generator's own marker and trailing `;`), and `node
+tools/bundle-startup.js --check` now passes: all three bundles regenerate byte-identical to the
+committed ones. The bundle files themselves did not change, so nothing the page runs changed.
+
+The guard that keeps it from happening again: `node tools/bundle-startup.js` now refuses to write
+when the regeneration would delete a line the committed bundle carries, names up to 20 of those
+lines and exits 2. `--force` writes anyway when the deletion is intended. Tested by appending one
+line to `kk-start-2.js` in a scratch copy: the run refused with exit 2 and named that line, and
+`--force` wrote through.
