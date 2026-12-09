@@ -2082,7 +2082,7 @@ const actSHOT=()=>{const ow=innerWidth,oh=innerHeight,pr=R.getPixelRatio();const
 ACT['#shot']=actSHOT;$('shot').onclick=actSHOT;
 window.Q=Q;window.applyQ=applyQ;
 (function loop(){updCam();kfTick();draw();frames++;const n=performance.now();if(n-t0>1000){$('qfps').textContent='FPS '+Math.round(frames*1000/(n-t0));frames=0;t0=n}requestAnimationFrame(loop)})();
-</script><script src="models-data/kk-start-1.js?v=2026-12-07a" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=2026-12-07a" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=2026-12-07a" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=2026-12-09a"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
+</script><script src="models-data/kk-start-1.js?v=2026-12-07a" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=2026-12-07a" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=2026-12-07a" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=2026-12-09a"></script><script src="models-data/md-mods.js?v=2026-12-09b"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
 <script>
 (function(){
  if(window.__labRail)return; window.__labRail=1;
@@ -2445,22 +2445,11 @@ window.Q=Q;window.applyQ=applyQ;
  var ms=0,lastMs=0;
  function keyOf(o){try{return JSON.stringify((o.userData.mods||[]).map(function(m){return [m.type,m.p]}))}catch(e){return ''}}
  function evaluate(o){
-  if(!o)return 0;
-  var t0=performance.now();
-  var base=baseOf(o),mods=modsOf(o);
-  if(!base)return 0;
-  var k=keyOf(o);
-  if(o.userData.__modKey===k&&o.geometry){ms=lastMs;return ms}
-  if(!mods.length){o.geometry=base.clone();ms=performance.now()-t0;o.userData.__modKey=k;lastMs=ms;return ms}
-  var g=base.clone();
-  mods.forEach(function(m){
-   if(m.type==='mirror')g=applyMirror(g,m.p);
-   else if(m.type==='array')g=applyArray(g,m.p);
-
-  });
-  o.geometry=g;
-  ms=performance.now()-t0;lastMs=ms;o.userData.__modKey=k;
-  return ms;
+  // the stack engine does the work: ordered modifiers, a cache on every step, uv carried through
+  if(typeof Mods==='undefined')return 0;
+  var t=Mods.evaluate(o);
+  ms=t;lastMs=t;
+  return t;
  }
  var pending=null;
  function schedule(){if(pending)return;pending=requestAnimationFrame(function(){pending=null;evaluate(SEL);render()})}
@@ -2513,16 +2502,16 @@ window.Q=Q;window.applyQ=applyQ;
  function applyMod(i){
   var o=SEL;if(!o)return;
   var m=modsOf(o)[i];if(!m)return;
-  evaluate(o);
-  o.userData.__baseGeo=o.geometry.clone();
-  o.userData.mods.splice(i,1);
-  evaluate(o);render();
+  if(typeof Mods!=='undefined')Mods.applyAt(o,i);else{evaluate(o);o.userData.__baseGeo=o.geometry.clone();o.userData.mods.splice(i,1);evaluate(o)}
+  render();
  }
  function add(type){
   if(!SEL)return -1;
   baseOf(SEL);
   var p=type==='mirror'?{axis:'X',clip:false,merge:0.001}:
-        (type==='solid'?{thick:0.05,offset:-1}:{count:2,dx:1,dy:0,dz:0});
+        (type==='solid'?{thick:0.05,offset:-1}:
+        (type==='bevel'?{w:0.05,seg:1,limit:30}:
+        (type==='subd'?{level:1}:{count:2,dx:1,dy:0,dz:0})));
   modsOf(SEL).push({type:type,p:p});
   schedule();return modsOf(SEL).length-1;
  }
@@ -2535,7 +2524,16 @@ window.Q=Q;window.applyQ=applyQ;
  function hookEd(){
   if(!window.edApi||_enter)return;
   _enter=edApi.enter;_exit=edApi.exit;
-  edApi.enter=function(o){try{if(o&&o.userData&&o.userData.__baseGeo&&o.userData.mods&&o.userData.mods.length)o.geometry=o.userData.__baseGeo.clone()}catch(e){};return _enter.apply(this,arguments)};
+  function stackPaused(){   // one line, so a mirror does not look like half the mesh vanished
+   try{
+    if(document.getElementById('lab-stack-pause'))return;
+    var d=document.createElement('div');d.id='lab-stack-pause';d.textContent='الستاك متوقف في الإديت مود';
+    d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:230;background:rgba(13,18,25,.96);border:1px solid #2f6ea8;border-radius:12px;padding:8px 14px;font-size:13px;color:#dbe6f2;direction:rtl;pointer-events:none;transition:opacity .45s;font-family:inherit';
+    document.body.appendChild(d);
+    setTimeout(function(){d.style.opacity='0';setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},500)},2600);
+   }catch(e){}
+  }
+  edApi.enter=function(o){try{if(o&&o.userData&&o.userData.__baseGeo&&o.userData.mods&&o.userData.mods.length){o.geometry=o.userData.__baseGeo.clone();stackPaused()}}catch(e){};return _enter.apply(this,arguments)};
   edApi.exit=function(){var r=_exit.apply(this,arguments);try{var o=(window.edApi.cur&&edApi.cur())||SEL;if(o&&o.userData&&o.userData.mods&&o.userData.mods.length){o.userData.__baseGeo=o.geometry.clone();evaluate(o)}}catch(e){};render();return r};
  }
  setInterval(function(){hookEd();
