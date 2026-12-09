@@ -1,0 +1,128 @@
+name: build-apk
+
+# Builds the APK that android/README.md promises: the page baked into assets/www, assembled
+# with the Android SDK, signed with the debug key unless a release key is in Actions Secrets.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write # the tag run attaches the APK to a release
+
+env:
+  KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+  KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+  KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+  KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # android/app/src/main/assets/www is gitignored, so the copy has to be baked here or
+      # gradle assembles an APK with no page in it. The script also vendors three.js and
+      # fails loudly if the page stops loading it from the expected CDN URL.
+      - name: Bake the page into android/app/src/main/assets/www
+        run: node tools/apk-assets.js
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install the SDK packages the build asks for
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      # There is no gradle wrapper in the repo, so gradle itself comes from here.
+      # AGP 8.5.2 needs gradle 8.7 or newer.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Tool versions
+        run: |
+          set -euo pipefail
+          node --version
+          java -version
+          gradle --version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+      - name: Pick the signing key
+        id: signing
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "task=assembleRelease" >> "$GITHUB_OUTPUT"
+            echo "name=release" >> "$GITHUB_OUTPUT"
+            echo "a release key is in Secrets: building a release APK"
+          else
+            echo "task=assembleDebug" >> "$GITHUB_OUTPUT"
+            echo "name=debug" >> "$GITHUB_OUTPUT"
+            echo "no release key in Secrets: building debug, signed with the debug key"
+          fi
+
+      - name: Build the APK
+        working-directory: android
+        run: gradle ${{ steps.signing.outputs.task }} --no-daemon --stacktrace
+
+      - name: Check the APK
+        run: |
+          set -euo pipefail
+          APK=$(ls android/app/build/outputs/apk/*/*.apk | head -1)
+          SIZE=$(stat -c%s "$APK")
+          echo "built $APK ($SIZE bytes)"
+          test "$SIZE" -gt 1000000
+          OUT="$RUNNER_TEMP/kube-${{ steps.signing.outputs.name }}-${{ github.run_number }}.apk"
+          cp "$APK" "$OUT"
+          ASSETS=$(unzip -l "$OUT" | grep -c 'assets/www/' || true)
+          echo "assets/www entries in the APK: $ASSETS"
+          test "$ASSETS" -gt 100
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$OUT"
+          echo "APK_OUT=$OUT" >> "$GITHUB_ENV"
+          echo "APK_NAME=$(basename "$OUT")" >> "$GITHUB_ENV"
+
+      - name: Summary
+        run: |
+          {
+            echo "### kube ${{ steps.signing.outputs.name }} APK"
+            echo
+            echo "file: \`${{ env.APK_NAME }}\`"
+            echo
+            echo "signed: ${{ steps.signing.outputs.name }} key"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kube-${{ steps.signing.outputs.name }}-apk
+          path: ${{ env.APK_OUT }}
+          if-no-files-found: error
+
+      - name: Attach the APK to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK_OUT" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK_OUT" \
+              --title "$GITHUB_REF_NAME" \
+              --notes "kube APK built from $GITHUB_SHA"
+          fi
