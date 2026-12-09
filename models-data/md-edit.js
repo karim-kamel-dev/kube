@@ -3956,6 +3956,17 @@ function histRedo(){
 // it, record where the model is now instead of pretending the old top is current
 function histAdopt(){
  let H=null;try{H=obj&&obj.userData?obj.userData.edHist:null}catch(e){}
+ // a stored stack belongs to the meshes it was recorded on. After a save and a load the object is
+ // rebuilt from new meshes, so every snapshot in it points at geometry that is no longer in the scene:
+ // restoring one wrote the old geometry onto dead meshes and left the live mesh, its seams and the face
+ // layer disagreeing - measured on a reloaded object, one undo took 72E/18F/66V/116T to
+ // 55E/9F/98V/192T with 50 orphan edges and a face holding a 20000-vertex ring. Only a stack recorded
+ // on the meshes this object has now is adopted.
+ if(H&&H.list&&H.list.length){
+  let ok=true;
+  try{H.list.forEach(s=>{if(!s||!s.g)return; s.g.forEach(o=>{if(!o||!o.m||meshes.indexOf(o.m)<0)ok=false})})}catch(e){ok=false}
+  if(!ok)H=null;
+ }
  if(H&&H.list&&H.list.length){hist.list=H.list;hist.i=Math.max(0,Math.min(H.i,H.list.length-1))}
  else{hist.list=[];hist.i=-1}
  const s=histCap();

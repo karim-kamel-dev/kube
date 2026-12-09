@@ -286,3 +286,18 @@ Still open: `undo()` after an op that came in through `edApi` answers false, so 
 The ops are wrapped inside the closure to commit a snapshot, but `edApi` holds the unwrapped
 function, so that path never commits. `histCommit()` was added to the edApi wrapper but this is not
 proven yet - the probe could not read the stack (`edApi.hist` is not the stack object).
+
+## 12. A stored undo stack outlives the meshes it was recorded on (hardened 2026-12-09)
+
+The history stack is saved on the object (`userData.edHist`) and adopted again when the object is
+entered. A snapshot holds `{m, g}` pairs - a mesh and a clone of its geometry - so after a save and a
+load every snapshot in the adopted stack points at meshes the rebuilt object no longer has. Applying
+one wrote the old geometry onto dead meshes while the live mesh, the seams and the face layer kept
+their own state: the tester saw an undo turn 72E/18F/66V/116T into 55E/9F/98V/192T with 50 orphan
+edges and a face holding a 20000-vertex ring.
+
+`histAdopt` now adopts a stored stack only when every snapshot in it was recorded on a mesh this
+object still has; otherwise it starts a fresh stack at the current state. Measured after: a cube with
+two insets saved and reloaded stays 16V/28E/14F/28T through two undos, 0 orphans, 0 bad twins,
+euler 2. Not reproduced here: the exact corruption the tester saw, so the case that produced it is
+still open.
