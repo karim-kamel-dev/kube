@@ -6514,6 +6514,18 @@ function ringHole(segments,diameter,loops){
  const say=m=>{try{if(window.toast)toast(m)}catch(e){}};
  if(!selF.size){say('اختار بلوك وشوش الأول');return false}
  const S=Math.max(4,Math.min(64,Math.round(+segments||8)));
+ // the guard below measures winding the way the audit does: an edge whose two triangles run it the same
+ // way is an inside-out pair, whatever direction the whole mesh faces. Counting faces against the hole's
+ // own axis was wrong: on a closed cube every side and bottom face points away from that axis, so the
+ // op refused every closed mesh it was asked to cut - measured, 5 of 5 remaining faces "flipped" on a
+ // plain cube and 20 of 20 on a subdivided one, with a message telling the user to subdivide first.
+ const flipCount=()=>{if(!core)return 0;const d=(ti,a,b)=>{const t=core.T[ti];if(!t)return 0;
+   for(let k=0;k<3;k++){const u=t.v[k],w=t.v[(k+1)%3];if(u===a&&w===b)return 1;if(u===b&&w===a)return -1}return 0};
+  const bad=new Set();core.E.forEach(e=>{if(!e.t||e.t.length!==2)return;
+   const d0=d(e.t[0],e.a,e.b),d1=d(e.t[1],e.a,e.b);if(d0&&d1&&d0===d1){bad.add(e.t[0]);bad.add(e.t[1])}});
+  return bad.size};
+ const flip0=flipCount();
+
  const L=Math.max(0,Math.min(3,(loops===undefined||loops===null)?1:Math.round(+loops)));
  const inR=ti=>{const fi=core.fOf[ti];return fi!==undefined&&selF.has(fi)};
  const bE=[];
@@ -6727,11 +6739,10 @@ function ringHole(segments,diameter,loops){
  // result and names the grid that works. Measured: 8 segments on a 2x2 block of the 4x4 plane, 3 of 28
  // faces at (0,0,-1) and two rings split by the T-junction repair; the same hole on the 8x8 grid, 0 of 79.
  try{
-  let bad=0;
-  core.F.forEach(F=>{if(F.n&&F.n.dot(nrm)<0.5)bad++});
+  const bad=Math.max(0,flipCount()-flip0);
   if(bad){
    try{window.edApi.undo()}catch(e){}
-   say('الشبكة دي خشنة على الفتحة دي: '+bad+' وش بيطلع مقلوب. قسّم الشبكة مرة (تقسيم) وبعدين اعمل الفتحة');
+   say('الشبكة دي خشنة على الفتحة دي: '+bad+' مثلث بيطلع مقلوب. قسّم الشبكة مرة (تقسيم) وبعدين اعمل الفتحة');
    return false;
   }
  }catch(e){}

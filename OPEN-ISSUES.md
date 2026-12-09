@@ -161,3 +161,31 @@ when the regeneration would delete a line the committed bundle carries, names up
 lines and exits 2. `--force` writes anyway when the deletion is intended. Tested by appending one
 line to `kk-start-2.js` in a scratch copy: the run refused with exit 2 and named that line, and
 `--force` wrote through.
+## 7. The hole tool refused every closed mesh (fixed 2026-12-09)
+
+`ringHole` measures its own result before committing it and undoes the write when it finds faces
+inside out. The measurement was `F.n.dot(nrm) < 0.5`, where `nrm` is the average normal of the
+selected block - the hole's own axis. On a plane every face points along that axis, so the test
+works there by luck. On any closed mesh the rest of the surface points away from it, so the op
+counted its own untouched faces as flipped and refused:
+
+- plain cube, one top face selected: refused with "5 وش بيطلع مقلوب" - 5 is exactly the 5 faces
+  the cube keeps (4 sides + bottom), and the advice to subdivide first cannot ever help.
+- cube with all faces subdivided once (24 faces, 0 open, 0 flipped before the op), top 2x2 block:
+  refused with 20 of 20 remaining faces "flipped".
+- 4x4 plane, 2x2 block: passes (28 faces, 0 flipped). 8x8 plane, 3x3 block: passes (79 faces,
+  0 flipped). So the op's geometry was fine; only the guard was wrong, and the 6-of-79 flip
+  measurement this file recorded earlier no longer reproduces on the current code.
+
+Fixed by measuring winding the way `topoAudit` does: an edge whose two triangles run it the same
+way is an inside-out pair, counted before the write and after it, and the op is undone when the
+count grows. Measured after the fix, all with 0 flipped edges / 0 flipped triangles / 0
+non-manifold / 0 n-gons / 0 duplicate or zero triangles:
+
+| case | faces before -> after | open after | flipped after |
+| --- | --- | --- | --- |
+| plain cube, top face (S=4) | 6 -> 13 | 4 (the hole's rim) | 0 |
+| cube, 24 faces, top 2x2 (S=8) | 24 -> 36 | 8 | 0 |
+| 8x8 plane, 3x3 block (S=12) | 64 -> 79 | 44 (32 border + 12 rim) | 0 |
+
+The cube bevel battery C1-C4 is unchanged (26 / 54 / 10 / 26 faces, 0 open, 0 over).
