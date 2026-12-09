@@ -854,7 +854,12 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  function paintDim(){
   var e=dimEl(); if(!e)return;
   var anyWin=false; try{ anyWin=!!WIN_OPEN||propsOpen()||!!(pnl&&pnl.style.display==='flex') }catch(err){}
-  if(!SEL||anyWin){ delete e.dataset.on; return }
+  /* gen 45: a face or edge tap in edit mode keeps the line on screen next to the context strip. The
+     shell's own selection is the object, so fall back to the app's current one and to its edit state. */
+  var obj=SEL, edSel=false;
+  try{ var st0=window.edApi&&edApi.state?edApi.state():null; edSel=!!(st0&&st0.on&&(st0.f>0||st0.e>0||st0.v>0)) }catch(err){}
+  if(!obj){ try{ if(edSel&&window.edApi&&edApi.cur) obj=edApi.cur() }catch(err){} }
+  if((!obj&&!edSel)||anyWin){ delete e.dataset.on; return }
   /* the collapsed card sits at the card's own x: 12 in object mode, 62 in edit mode */
   /* gen 39 #5: the line is at 60 in edit mode, clear of the panel's mirror row */
   try{ e.style.setProperty('left',(edOn()?60:12)+'px','important') }catch(err){}
@@ -879,7 +884,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     return false;
    };
    window.__kvDimSkip=[];
-   SEL.traverse(function(o){
+   obj.traverse(function(o){
     if(!o.isMesh||skipped(o))return;
     if(o.isLine||o.isLineSegments)return;
     if(o.userData&&o.userData.marker)return;
@@ -889,12 +894,12 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
        depthWrite:o.material?o.material.depthWrite:null}) }catch(e){}; return }
     tmp.setFromObject(o); box.union(tmp); any=true;
    });
-   if(!any)box.setFromObject(SEL);
+   if(!any)box.setFromObject(obj);
    if(isFinite(box.min.x)&&isFinite(box.max.x)){ box.getSize(sz); w=sz.x; h=sz.y; dd=sz.z }
   }catch(err){}
   /* generation 25: two lines in 44px - the dimensions at 15px and the topology at 11px */
   var tp=null;
-  try{ if(typeof window.__kubeTopo==='function') tp=window.__kubeTopo(SEL) }catch(err){ tp=null }
+  try{ if(typeof window.__kubeTopo==='function') tp=window.__kubeTopo(obj) }catch(err){ tp=null }
   var topo=(tp&&isFinite(tp.v)&&tp.v>0&&tp.f>0)? (tp.v+' رؤوس · '+tp.e+' ضلع · '+tp.f+' وشوش') : '';
   e.innerHTML='<div class="l1"><span class="l">الأبعاد</span><span class="v">'+w.toFixed(2)+' × '+h.toFixed(2)+' × '+dd.toFixed(2)+'</span><span class="u">م</span></div>'+
    (topo? '<div class="l2">'+topo+'</div>' : '');
