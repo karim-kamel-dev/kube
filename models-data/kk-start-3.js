@@ -393,20 +393,23 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-canvas{position:fixed!important;inset:0!important;z-index:0!important;pointer-events:none!important}',
   '#kv-canvas>#c{pointer-events:auto!important}',
   '#kv-hud{position:fixed!important;left:0!important;right:0!important;top:0!important;height:0!important;z-index:240!important;pointer-events:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;padding-top:8px!important;box-sizing:border-box!important}',
-  '#kv-hud .m{pointer-events:auto;min-height:44px;box-sizing:border-box;max-width:calc(100vw - 88px);background:rgba(11,14,18,.60);backdrop-filter:blur(12px);border:1px solid #1d2735;border-radius:12px;padding:6px 6px 6px 12px;font:500 13px/19px '+FONT+';color:#dbe6f2;direction:rtl;display:flex;align-items:center;gap:8px;transform:translateY(-8px);opacity:0;transition:transform .18s ease,opacity .18s ease}',
+  '#kv-hud .m{pointer-events:auto;height:44px;min-height:44px;box-sizing:border-box;max-width:min(354px,calc(100vw - 24px));background:rgba(11,14,18,.60);backdrop-filter:blur(12px);border:1px solid #1d2735;border-radius:12px;padding:0 12px;font:500 13px/19px '+FONT+';color:#dbe6f2;direction:rtl;display:flex;align-items:center;gap:8px;transform:translateY(-8px);opacity:0;transition:transform .18s ease,opacity .18s ease}',
   '#kv-hud .m.on{transform:none;opacity:1}',
   '#kv-hud .m button{width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px}',
   'html,body{font-family:'+FONT+'!important}',
+  /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
+  '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
   '#kv-rail{position:fixed!important;right:0!important;top:0!important;bottom:0!important;background:#0B0E12!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:6px 0!important;box-sizing:border-box!important;overflow:hidden!important;overscroll-behavior:contain}',
   '#kv-rail::-webkit-scrollbar{display:none}',
   '#kv-rail .t{position:relative;flex:0 0 auto;height:48px;justify-content:flex-start;padding:0 12px;gap:12px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;padding:0;color:#c7d2e0;font-size:24px;line-height:1}',
   '#kv-rail .t .ic{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:transparent;transition:transform .14s cubic-bezier(.2,0,0,1)}',
   '#kv-rail .t.down .ic{transform:scale(1.18)}',
-  '#kv-rail .t[data-on="1"] .ic{background:#1b3a5c!important;color:#eaf3ff!important;box-shadow:none!important}',
+  '#kv-rail .t[data-on="1"] .ic{background:rgba(168,224,99,.15)!important;color:#C9F58C!important;box-shadow:inset 0 0 0 1px rgba(168,224,99,.42)!important}',
   '#kv-rail .t .nm{position:absolute!important;right:52px;top:50%;transform:translateY(-50%);white-space:nowrap;background:rgba(13,18,25,.96);border:1px solid #1d2735;border-radius:10px;padding:4px 10px;font:500 13px/19px '+FONT+';color:#dbe6f2;opacity:0;transition:opacity .09s linear;pointer-events:none}',
   '#kv-rail .t.down .nm{opacity:1}',
   '#kv-rail:not(.armed) .t .nm{display:none!important}',
   '#kv-rail.armed .t .nm{position:static!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;padding:0!important}',
+  '#kv-rail.armed .t[data-on="1"] .nm{color:#C9F58C!important}',
   '#kv-rail-controls{position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:1px solid #1d2735!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:220!important;pointer-events:none!important}',
@@ -429,7 +432,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  window.kvApi={showMessage:function(text,kind,ms){
   if(!hud)return null;
   var m=d.createElement('div'); m.className='m'; m.textContent=text;
-  var b=d.createElement('button'); b.textContent='✕'; b.onclick=function(){kill()}; m.appendChild(b);
+  
   hud.appendChild(m);
   requestAnimationFrame(function(){m.classList.add('on')});
   var t=setTimeout(kill,ms||2400);
