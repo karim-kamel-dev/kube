@@ -1,3 +1,13 @@
+// ===== the face layer reads the polygons the ops write =====
+// Every op here writes polygons (writeBack hands commitMesh a ring per polygon) and then rebuilds the
+// face layer. With the coplanar merge alone the polygons are thrown away and rebuilt out of triangles,
+// which folds neighbouring cells back together. Measured on the app's flat mesh, two ways:
+//   subdividing all 16 faces: 64 four-sided faces with this on, 25 faces with 6- and 8-gons with it off;
+//   a hole, 8 segments and one support ring: 28 four-sided faces with this on, 15 faces with a 9-gon
+//   over the whole first band with it off.
+// The polygons are the op's own output, so they are the source of truth for its faces. On until the
+// owner says otherwise; it is one flag, and off is the state that breaks meshes silently.
+window.OSH_FACES=1;
 // the new bevel is the default: it is the only path that honours segments and profile, and its
 // corner patch closes at every segment count now (test/rim-open-edges.md). ready-room-v2.html?vm=0
 // puts the old single-chamfer path back (also ?seg=3 segments, ?prof=0.5 profile, ?d=0.2 distance).
@@ -6540,12 +6550,7 @@ function ringHole(segments,diameter,loops){
   wrote++;
  });
  if(!wrote){say('مفيش حاجة اتكتبت');return false}
- // The face layer has to come from the polygons this op wrote. Measured on a 4x4 plane with a 2x2
- // block, 8 segments and one support ring: with the coplanar merge alone the same 28 written polygons
- // come back as 15 faces, one of them a 9-gon over the whole first band; reading the polygons the write
- // left on the mesh (the flag below) gives 28 four-sided faces, no orphans, no bad twins. The rings are
- // the op's own output, so the op is the one place that has to read them.
- try{window.OSH_FACES=1}catch(e){}
+ // the face layer reads the polygons this write left on the mesh (see the flag at the top of this file)
  core=buildCore(core.meshes);
  paintBase();
  selF.clear();selE.clear();selV.clear();
