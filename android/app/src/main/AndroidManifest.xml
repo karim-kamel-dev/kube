@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No INTERNET permission: the page ships inside the APK, so the app cannot reach the network
-     even by accident. If a later feature needs it, add it deliberately. -->
+<!-- INTERNET is declared because the user asked for it (2026-12-08). The page ships inside the
+     APK and loads every asset from file://, so nothing in the app actually uses it today. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- INTERNET is here because the user asked for it (2026-12-08). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="kube"
