@@ -6082,6 +6082,108 @@ window.edApi={enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:
  try{creaseSel=wrap(creaseSel,'طية')}catch(e){}
  try{joinObjects=wrap(joinObjects,'ضم')}catch(e){}
 }
+// long press on empty canvas opens إضافة in place, without reaching for the bottom tab, and anything
+// added from there arrives selected with its strip open, so the next gesture is an edit.
+// It goes through the same selection-to-strip path as a tap: select, then enter, never a second flow.
+(function(){
+ let lp=null,watch=null,swallow=false,swAt=0,place=null,placeT=0;
+ // the object lands where the finger went down, not at the floor cursor: one rule, the press ray on the
+ // ground plane y=0. Nothing to hit (a press above the horizon) keeps the app's own default spot.
+ function ground(x,y){
+  try{
+   const cv=document.getElementById('c');if(!cv||!cam)return null;
+   const r=cv.getBoundingClientRect();
+   const nd=new THREE.Vector2(((x-r.left)/r.width)*2-1,-((y-r.top)/r.height)*2+1);
+   const rc=new THREE.Raycaster();rc.setFromCamera(nd,cam);
+   const hit=new THREE.Vector3();
+   if(!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit))return null;
+   return {x:+hit.x.toFixed(4),z:+hit.z.toFixed(4)};
+  }catch(e){return null}
+ }
+ // the add itself is untouched: the app reads the floor cursor for the spot, so the pressed point is
+ // handed to it through that cursor for the one add after a hold, then put back exactly as it was.
+ function withPlace(p,fn){
+  let prev=null;
+  try{if(window.cur3){prev={on:cur3.on,p:cur3.p.clone()};cur3.on=true;cur3.p.set(p.x,0,p.z)}}catch(e){prev=null}
+  try{return fn()}finally{try{if(prev){cur3.on=prev.on;cur3.p.copy(prev.p)}}catch(e){}}
+ }
+ function addHook(){
+  const wrap=(f)=>function(){if(place){const p=place;place=null;return withPlace(p,()=>f.apply(this,arguments))}return f.apply(this,arguments)};
+  try{if(window.kkAct&&typeof window.kkAct['#add']==='function')window.kkAct['#add']=wrap(window.kkAct['#add'])}catch(e){}
+  try{const b=document.getElementById('add');if(b&&typeof b.onclick==='function')b.onclick=wrap(b.onclick)}catch(e){}
+ }
+ addHook();setTimeout(addHook,1200);
+ // the hold ends with a finger lift, and the editor would read that lift as a tap and open the body menu
+ // on top of the panel it just opened. One tap is swallowed right after a hold fires, and a new touch clears it.
+ const _tap=tapAt;
+ tapAt=function(){if(swallow){swallow=false;return}return _tap.apply(this,arguments)};
+ function showAdd(){
+  // already showing the add grid: leave it alone, a second click on the tool would collapse it
+  try{const sh=document.getElementById('rs-sheet');
+   if(sh&&+sh.dataset.s>0&&Array.from(document.querySelectorAll('#rs-grid button')).some(b=>(b.textContent||'').trim()==='مكعب'))return true}catch(e){}
+  const m=document.querySelector('#rs-modes button[data-k="create"]');
+  if(m&&!m.classList.contains('on'))m.click();
+  const b=Array.from(document.querySelectorAll('#rs-tabs button')).find(x=>(x.textContent||'').trim()==='إضافة');
+  if(!b)return false;
+  b.click();return true;
+ }
+ function listNow(){try{return window.items||items||null}catch(e){return null}}
+ function watchAdds(){
+  const n0=(listNow()||[]).length,t0=Date.now();
+  if(watch)clearInterval(watch);
+  watch=setInterval(()=>{
+   const L=listNow();
+   if(!L){clearInterval(watch);watch=null;return}
+   if(L.length>n0){
+    const G=L[L.length-1];let n=0;
+    try{G.traverse(x=>{if(x.isMesh&&!x.userData.shadow)n++})}catch(e){}
+    if(n){
+     clearInterval(watch);watch=null;
+     try{if(on)exit()}catch(e){}
+     try{if(window.edApi&&window.edApi.enter)window.edApi.enter(G)}catch(e){}
+     // the panel gives the canvas back once the object is in, the same way the shape path leaves it
+     try{if(window.rsShell&&rsShell.setState)rsShell.setState(0)}catch(e){}
+     return;
+    }
+   }
+   // the panel went away without an add: the pressed spot must not wait for some later add
+   try{const sh=document.getElementById('rs-sheet');if(sh&&sh.dataset.s==='0'){place=null;clearInterval(watch);watch=null;return}}catch(e){}
+   if(Date.now()-t0>12000){clearInterval(watch);watch=null}
+  },120);
+ }
+ function overStuff(x,y){
+  try{
+   const cv=document.getElementById('c');if(!cv||!cam)return false;
+   const r=cv.getBoundingClientRect();
+   const nd=new THREE.Vector2(((x-r.left)/r.width)*2-1,-((y-r.top)/r.height)*2+1);
+   const rc=new THREE.Raycaster();rc.setFromCamera(nd,cam);
+   const list=[];(listNow()||[]).forEach(g=>{if(g&&g.visible!==false)g.traverse(o=>{if(o.isMesh&&!o.userData.shadow)list.push(o)})});
+   if(!list.length)return false;
+   return rc.intersectObjects(list,false).length>0;
+  }catch(e){return false}
+ }
+ window.addEventListener('pointerdown',e=>{
+  if(swallow&&Date.now()-swAt>120)swallow=false;
+  if(!on)return;
+  if(e.target&&e.target.closest&&e.target.closest('#ed-bar,#ed-hnd,#rs,#rs-tabs,#rs-modes,#rs-sheet,#ed-selm,#bot'))return;
+  let hit=false;
+  try{hit=hitSel(e.clientX,e.clientY)}catch(err){hit=false}
+  if(hit)return;
+  if(overStuff(e.clientX,e.clientY))return;
+  const o={x:e.clientX,y:e.clientY,id:e.pointerId,gp:ground(e.clientX,e.clientY)};
+  o.t=setTimeout(()=>{lp=null;swallow=true;swAt=Date.now();
+   if(o.gp){place=o.gp;placeT=Date.now();setTimeout(()=>{if(place&&Date.now()-placeT>=29000)place=null},30000)}
+   try{if(showAdd())watchAdds()}catch(err){}},560);
+  lp=o;
+ },true);
+ window.addEventListener('pointermove',e=>{
+  if(!lp||e.pointerId!==lp.id)return;
+  if(Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8){clearTimeout(lp.t);lp=null}
+ },true);
+ const off=()=>{if(lp){clearTimeout(lp.t);lp=null}};
+ window.addEventListener('pointerup',off,true);
+ window.addEventListener('pointercancel',off,true);
+})();
 })();
 
 // hidden hooks the sheet clicks. They live outside the edit-mode closure, so everything they use
