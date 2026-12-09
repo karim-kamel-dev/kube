@@ -1891,7 +1891,7 @@
   var f=st?st.f:0, n=st?st.v:0;
   /* a card above the strip hides it (the props card reaches down to 776 and would sit over it) */
   var want=!!(st&&st.on&&(f>0||n>0)&&!WIN_OPEN&&!propsOpen()&&!CTX.mute);
-  var label=(f>0?'الوش · '+f:'الرأس · '+n);
+  var label=(f>0?'الوش · '+f:(n>0?'الرأس · '+n:'الوش'));
   if(CTX.chip) CTX.chip.textContent=label;
   /* a change of selection lifts the idle mute */
   if(CTX.lastKey!==label){ CTX.lastKey=label; CTX.mute=false }

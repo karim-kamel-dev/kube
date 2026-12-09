@@ -56,7 +56,9 @@ const seams=new Set();
 const P4=v=>Math.round(v*1e4);
 const skey=(a,b)=>{const k1=P4(a.x)+','+P4(a.y)+','+P4(a.z),k2=P4(b.x)+','+P4(b.y)+','+P4(b.z);return k1<k2?k1+'|'+k2:k2+'|'+k1};
 let root=null,pV=null,lE=null,fF=null,bar=null;
-const COL={base:0x9fb4d6,sel:0xffd34d};
+/* gen 46: the edit overlay wears the mode's own colour - heads #DCE4EE, a selected element #C9A0F0,
+   the selected face tinted 20% of it - instead of the old blue/yellow pair */
+const COL={base:0xDCE4EE,sel:0xC9A0F0};
 
 // A cut splits the edges it crosses, and a seam that ran along one of them goes with it: the stored
 // segment no longer names an edge of the mesh, so the coplanar merge folds the cells it was keeping
@@ -646,7 +648,7 @@ function paintSel(){
   const a=[];
   selF.forEach(fi=>{const F0=core.F[fi];if(!F0)return;F0.t.forEach(ti=>{const t=core.T[ti];if(!t)return;t.v.forEach(vi=>{const p=core.V[vi].p;a.push(p.x,p.y,p.z)})})});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));
-  fF=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:COL.sel,transparent:true,opacity:.4,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
+  fF=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:COL.sel,transparent:true,opacity:.2,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
   fF.renderOrder=11;root.add(fF);
  }
  // the button says what it will actually do: with faces selected it cuts the border of the selection
@@ -755,7 +757,7 @@ function selMenu(x,y,kind){
  // a long column on a phone covers the model it belongs to, so a long list lays out in two columns
  box.className='m'+(items.length>6?' two':'');
  const head=document.createElement('div');head.className='h';
- const lab=document.createElement('span');lab.textContent=SEL_TITLE[kind]+' · '+items.length;head.appendChild(lab);
+ const lab=document.createElement('span');lab.textContent=SEL_TITLE[kind]+(items.length?' · '+items.length:'');head.appendChild(lab);
  // only while something is selected: with nothing selected there is nothing to deselect
  if(selV.size||selE.size||selF.size){
   const dz=document.createElement('button');dz.className='dz';dz.textContent='إلغاء التحديد';dz.dataset.op='إلغاء التحديد';
