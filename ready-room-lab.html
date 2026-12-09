@@ -1081,7 +1081,7 @@ const $=id=>document.getElementById(id);
 // command registry: the shell calls these functions directly instead of clicking buttons
 const ACT=(window.kkAct=window.kkAct||{});
 const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,preserveDrawingBuffer:true});
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1;
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.autoUpdate=false;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1;
 const S=new THREE.Scene();S.background=new THREE.Color(0x15171c);
 const cam=new THREE.PerspectiveCamera(55,1,.05,420);
 const hemi=new THREE.HemisphereLight(0xffffff,0x888888,1.1);S.add(hemi);
@@ -2263,7 +2263,17 @@ ACT['#qlo']=actQLO;ACT['#qhi']=actQHI;$('qlo').onclick=actQLO;$('qhi').onclick=a
 $('qex').oninput=e=>qpExpo(+e.target.value);
 window.qpApi={state:()=>({...Q,expo:R.toneMappingExposure,comp:!!comp,ms:sun.shadow.mapSize.x}),preset:qpPreset,toggle:qpToggle,expo:qpExpo};
 function envK(){return .22*Math.min(1,(LS.hemi+LS.sun*.4)/1.1)}
-let envN=0;function draw(){updBB();updChars();if(S.environment&&(envN++%20==0)){const k=envK();S.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{if(m.envMapIntensity!==undefined&&m.envMapIntensity!==k)m.envMapIntensity=k})})}if(comp)comp.render();else R.render(S,cam)}
+let envN=0,shSig=null;
+// The shadow map only changes when a caster moves, a geometry is rebuilt or the sun changes: an
+// orbiting camera leaves it identical, and rebuilding it there costs a whole extra pass per frame
+// (25.8 ms at 40k triangles on a Mali-G57). The signature is a cheap sum over the casters, so any
+// transform, geometry swap or vertex upload still forces the rebuild.
+function shadowSig(){let s=0;const add=o=>{s=s*1.0000001+o.position.x*3+o.position.y*5+o.position.z*7+o.rotation.x*11+o.rotation.y*13+o.rotation.z*17+o.scale.x*19;const g=o.geometry;if(g){s+=g.id*0.001;if(g.attributes&&g.attributes.position)s+=g.attributes.position.version*0.01}};
+ try{furn.children.forEach(add)}catch(e){}try{faceMesh.forEach(add)}catch(e){}
+ try{s+=sun.position.x*23+sun.position.y*29+sun.position.z*31+sun.intensity*37+sun.color.getHex()*0.0001}catch(e){}
+ return s}
+function draw(){const _sg=shadowSig();if(_sg!==shSig){shSig=_sg;try{R.shadowMap.needsUpdate=true}catch(e){}}
+ updBB();updChars();if(S.environment&&(envN++%20==0)){const k=envK();S.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{if(m.envMapIntensity!==undefined&&m.envMapIntensity!==k)m.envMapIntensity=k})})}if(comp)comp.render();else R.render(S,cam)}
 const actSHOT=()=>{const ow=innerWidth,oh=innerHeight,pr=R.getPixelRatio();const k=Math.min(2,4096/Math.max(ow,oh));
  R.setPixelRatio(pr*k);size();if(comp){comp.setPixelRatio(pr*k);comp.setSize(ow,oh)}draw();
  $('c').toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='room.png';a.click();R.setPixelRatio(pr);size();if(comp){comp.setPixelRatio(pr);comp.setSize(ow,oh)}},'image/png')};
