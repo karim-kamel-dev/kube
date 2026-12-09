@@ -549,6 +549,107 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   rail.style.setProperty('height','384px','important');
  }
  try{ if(rail&&window.MutationObserver){ new MutationObserver(railGeometry).observe(rail,{attributes:true,attributeFilter:['style']}) } }catch(e){}
+ /* ---- generation 32: the gizmo. Three 12x12 heads in the axis colours on 3px arms 56px from the
+    centre, an invisible 44x44 hit around each head, and a 44x44 centre carrying a 20px mode icon. It is
+    visible only while the transform row is armed, and it sits on the object centre in object mode or the
+    selection centre in edit mode. A tap on the centre selects; it never changes the mode (spec 507). ---- */
+ var GZ={mode:'move',el:null,built:false,axes:null,ctr:null};
+ var GZ_COL={x:'#F0918E',y:'#C9F58C',z:'#7FB3F0'};
+ var GZ_SVG={
+  move:'<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
+  rot:'<path d="M20 12a8 8 0 1 1-3.1-6.3"/><path d="M20 4v4h-4"/>',
+  scale:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 15 15 9M15 9h-4M15 9v4"/>'
+ };
+ function gzScreen(v){
+  try{
+   var c=d.getElementById('c'); if(!c)return null;
+   var r=c.getBoundingClientRect();
+   var q=v.clone().project(cam);
+   return [r.left+(q.x+1)/2*r.width, r.top+(1-q.y)/2*r.height];
+  }catch(e){return null}
+ }
+ function gzCentre(){
+  try{
+   if(window.edApi&&edApi.isOn&&edApi.isOn()){
+    var sf=(edApi.selFaces?edApi.selFaces():[]); if(!sf.length)return null;
+    var fc=edApi.fcent(), n=0, ax=0, ay=0, az=0;
+    sf.forEach(function(i){ var q=fc[i]; if(!q)return; ax+=q[0]; ay+=q[1]; az+=q[2]; n++ });
+    return n? new THREE.Vector3(ax/n, ay/n, az/n) : null;
+   }
+   if(!SEL)return null;
+   var w=new THREE.Vector3();
+   if(SEL.getWorldPosition) SEL.getWorldPosition(w); else w.copy(SEL.position);
+   return w;
+  }catch(e){return null}
+ }
+ function gzBuild(){
+  if(GZ.built&&GZ.el&&GZ.el.isConnected)return GZ.el;
+  var el=d.createElement('div'); el.id='kv-gizmo';
+  el.style.cssText='position:fixed!important;left:0!important;top:0!important;width:100%!important;height:100%!important;pointer-events:none!important;z-index:9001!important;display:none';
+  GZ.axes={};
+  ['x','y','z'].forEach(function(k){
+   var arm=d.createElement('div');
+   arm.style.cssText='position:absolute;width:3px;height:56px;border-radius:2px;transform-origin:50% 100%;pointer-events:none;background:'+GZ_COL[k];
+   var hit=d.createElement('div');
+   hit.style.cssText='position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;pointer-events:auto;touch-action:none';
+   var head=d.createElement('div');
+   head.style.cssText='position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:'+GZ_COL[k]+';pointer-events:none';
+   hit.appendChild(head);
+   el.appendChild(arm); el.appendChild(hit);
+   GZ.axes[k]={arm:arm,hit:hit,ax:new THREE.Vector3(k==='x'?1:0,k==='y'?1:0,k==='z'?1:0)};
+   gzWireHead(k,hit);
+  });
+  var ctr=d.createElement('div');
+  ctr.style.cssText='position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;color:#DCE4EE';
+  ctr.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+GZ_SVG[GZ.mode]+'</svg>';
+  el.appendChild(ctr); GZ.ctr=ctr;
+  (d.getElementById('kv-windows')||d.body).appendChild(el);
+  GZ.el=el; GZ.built=true; return el;
+ }
+ function gzPaint(){
+  var el=gzBuild();
+  var show=false; try{ show=(armed==='transform') }catch(e){}
+  var c=show?gzCentre():null, p=c?gzScreen(c):null;
+  if(!p){ el.style.display='none'; return }
+  el.style.display='block';
+  GZ.ctr.style.left=p[0]+'px'; GZ.ctr.style.top=p[1]+'px';
+  ['x','y','z'].forEach(function(k){
+   var o=GZ.axes[k], q=gzScreen(c.clone().add(o.ax));
+   var dx=q[0]-p[0], dy=q[1]-p[1], L=Math.hypot(dx,dy)||1, nx=dx/L, ny=dy/L;
+   o.nx=nx; o.ny=ny; o.px=L;
+   o.arm.style.left=(p[0]-1.5)+'px'; o.arm.style.top=(p[1]-56)+'px';
+   o.arm.style.transform='rotate('+((Math.atan2(ny,nx)*180/Math.PI)+90).toFixed(1)+'deg)';
+   o.hit.style.left=(p[0]+nx*56)+'px'; o.hit.style.top=(p[1]+ny*56)+'px';
+  });
+ }
+ function gzWireHead(k,hit){
+  var start=null;
+  hit.addEventListener('pointerdown',function(ev){
+   try{ if(window.edApi&&edApi.isOn&&edApi.isOn())return; if(!SEL)return }catch(e){return}
+   ev.preventDefault(); ev.stopPropagation();
+   var w=new THREE.Vector3(); if(SEL.getWorldPosition) SEL.getWorldPosition(w); else w.copy(SEL.position);
+   var o=GZ.axes[k];
+   start={sx:ev.clientX, sy:ev.clientY, pos:w.clone(), nx:o.nx, ny:o.ny, px:o.px||1};
+   try{ hit.setPointerCapture(ev.pointerId) }catch(e){}
+  },true);
+  hit.addEventListener('pointermove',function(ev){
+   if(!start)return;
+   ev.stopPropagation();
+   var dx=ev.clientX-start.sx, dy=ev.clientY-start.sy;
+   var along=dx*start.nx+dy*start.ny;          /* px along the projected axis */
+   var metres=along/(start.px||1);             /* the same axis is 1 unit long on screen */
+   if(GZ.mode==='move'){
+    SEL.position.copy(start.pos.clone().add(GZ.axes[k].ax.clone().multiplyScalar(metres)));
+    if(SEL.updateMatrixWorld) SEL.updateMatrixWorld(true);
+    try{ paintProps() }catch(e){}
+    try{ if(window.__kubeRender&&__kubeRender.requestDraw) __kubeRender.requestDraw() }catch(e){}
+    gzPaint();
+   }
+  },true);
+  ['pointerup','pointercancel'].forEach(function(e){ hit.addEventListener(e,function(){ start=null },true) });
+ }
+ try{ setInterval(gzPaint,100) }catch(e){}
+ try{ window.kvGizmo={paint:gzPaint,state:function(){return {mode:GZ.mode,shown:!!(GZ.el&&GZ.el.style.display==='block')}}} }catch(e){}
  /* the app writes an inline !important style on #qfps as well, so the shell sets the four values on the
     element itself: 44x12, 11px, and visible only on ?debug=1 */
  (function fpsBadge(){
@@ -931,6 +1032,14 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    buildProps(); paintProps(); crawlOpen();
    setTimeout(ensureVisible,220);   /* the fit runs after the crawl has landed */
   } else { crawlClose() }
+  /* the card is a bottom surface exactly like the edit panel: the canvas ends where it begins, so the
+     model is never hidden behind it. The app owns this inset in edit mode; here the shell does it. */
+  try{
+   if(!(window.edApi&&edApi.isOn&&edApi.isOn())){
+    window.edInset = on ? Math.max(0, Math.round(window.__kvInset())) : 0;
+    if(typeof window.size==='function') window.size();
+   }
+  }catch(e){}
   paintDim(); paintRail();
  }
  /* ---- generation 23: the selection has to be readable above the window. If it is not fully inside the
@@ -1139,6 +1248,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     var txt = dis?'0.000':v.toFixed(3);
     if(/^-0(\.0+)?$/.test(txt)) txt = txt.slice(1);
     c.v.textContent = txt;
+    /* «-12.500» and «1000.000» are wider than the 44px cell at 13px: they drop to 11px rather than
+       being clipped or spilling out of the rounded box */
+    c.v.style.fontSize = txt.length>5 ? '11px' : '13px';
    });
   });
  }
@@ -1437,7 +1549,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var sgn=d.createElement('button'); sgn.className='sgn'; sgn.id='kv-kp-sgn'; sgn.textContent='±';
   sgn.title='اقلب الإشارة';
   sgn.addEventListener('click',function(){ keyPress('±') });
-  vr.appendChild(l); vr.appendChild(nb); vr.appendChild(sgn); vr.appendChild(u); wrap.appendChild(vr);
+  /* the unit sits right after the name exactly as it does in the card's own rows, so it does not jump
+     when the pad opens */
+  vr.appendChild(l); vr.appendChild(u); vr.appendChild(nb); vr.appendChild(sgn); wrap.appendChild(vr);
   var kp=d.createElement('div'); kp.className='kpad';
   /* generation 32: twelve keys 72x44, four rows of three, 1 2 3 / 4 5 6 / 7 8 9 / . 0 ⌫, no Enter.
      «تطبيق» is not a key any more: it sits in the 52px footer under the pad. */
