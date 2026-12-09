@@ -616,10 +616,51 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  var pw=d.getElementById('kv-window-props');
  var fields={};
  function propsOpen(){ return !!(pw&&pw.dataset.on==='1') }
+ /* generation 21: opening a window moves the camera up by half the window's height (max 235) in 180ms and
+    keeps the zoom; closing brings it back, unless the user has moved the camera in the meantime. */
+ var CRAWL={px:0,raf:0,openPx:0,on:false};
+ function crawlAnimate(to,ms){
+  var from=CRAWL.px,t0=performance.now();
+  if(CRAWL.raf)cancelAnimationFrame(CRAWL.raf);
+  window.__crawlStat={from:from,to:to,t0:t0,ms:0,frames:0};
+  var done=false;
+  function finish(){
+   if(done)return; done=true;
+   if(CRAWL.raf){cancelAnimationFrame(CRAWL.raf);CRAWL.raf=0}
+   CRAWL.px=to; window.__crawlStat.ms=performance.now()-t0;
+   try{ if(window.kvView&&kvView.crawl) kvView.crawl(to) }catch(err){}
+  }
+  function step(){
+   if(done)return;
+   var k=Math.min(1,(performance.now()-t0)/Math.max(1,ms)),e=1-Math.pow(1-k,3);
+   CRAWL.px=from+(to-from)*e; window.__crawlStat.frames++;
+   try{ if(window.kvView&&kvView.crawl) kvView.crawl(CRAWL.px) }catch(err){}
+   if(k<1)CRAWL.raf=requestAnimationFrame(step); else finish();
+  }
+  /* the frame cadence decides when the last frame lands; a timer lands the final value on the 180ms mark */
+  setTimeout(finish,ms);
+  step();
+ }
+ function crawlOpen(){
+  var h=0;try{h=pw?pw.getBoundingClientRect().height:0}catch(e){}
+  var px=Math.min(235,Math.round(h/2));
+  if(CRAWL.on&&CRAWL.openPx===px)return;
+  CRAWL.on=true;CRAWL.openPx=px;
+  try{ if(window.kvView&&kvView.clearUserMoved) kvView.clearUserMoved() }catch(e){}
+  crawlAnimate(px,180);
+ }
+ function crawlClose(){
+  if(!CRAWL.on)return;
+  CRAWL.on=false;
+  var moved=false;try{moved=!!(window.kvView&&kvView.userMoved&&kvView.userMoved())}catch(e){}
+  if(moved){ try{ window.kvView&&kvView.crawlEnd&&kvView.crawlEnd() }catch(e){}; CRAWL.px=0; CRAWL.openPx=0; return }
+  crawlAnimate(0,180);
+  setTimeout(function(){ try{ window.kvView&&kvView.crawlEnd&&kvView.crawlEnd() }catch(e){} },200);
+ }
  function openProps(on){
   if(!pw)return;
   if(on) pw.dataset.on='1'; else delete pw.dataset.on;
-  if(on){ buildProps(); paintProps() }
+  if(on){ buildProps(); paintProps(); crawlOpen() } else { crawlClose() }
   paintRail();
  }
  function row(label,unit){
