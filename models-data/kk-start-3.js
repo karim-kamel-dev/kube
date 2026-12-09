@@ -934,13 +934,18 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     clean rectangle above the window, the camera fits it to 70% of that rectangle, after the crawl. ---- */
  function cleanRect(){
   var top=innerHeight||784;
-  try{ if(pw&&propsOpen()) top=pw.getBoundingClientRect().top }catch(e){}
+  try{ if(pw&&propsOpen()) top=Math.min(top,pw.getBoundingClientRect().top) }catch(e){}
+  /* the edit panel is a bottom surface too: the clean rectangle ends at whichever comes first */
+  try{ if(pnl&&pnl.style.display==='flex'){ var pt=pnl.getBoundingClientRect().top; if(pt>40) top=Math.min(top,pt) } }catch(e){}
   /* the clean rectangle above the window: 8 to the window top, right of the rail, and right of the left
      column when edit mode shows it (366 - 6 - 48 - 6 - 48 = 258) */
   var col=false; try{ col=!!(lcol&&lcol.parentNode&&getComputedStyle(lcol).display!=='none') }catch(e){}
   if(col) return {x:60,y:8,w:258,h:Math.max(120,Math.round(top)-8)};
   return {x:6,y:8,w:(innerWidth||366)-48-12,h:Math.max(120,Math.round(top)-8)};
  }
+ /* the app reserves canvas space for its own bar; the shell publishes the inset of its clean rectangle
+    instead, so the fit and the renderer size follow the shell's surfaces, not #ed-bar */
+ try{ window.__kvInset=function(){ var r=cleanRect(); return Math.max(0, Math.round((innerHeight||784)-(r.y+r.h))) } }catch(e){}
  function selScreen(){
   try{
    var b=new THREE.Box3().setFromObject(SEL), cam=window.__kubeRender.camera, v=new THREE.Vector3();

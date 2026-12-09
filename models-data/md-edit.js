@@ -1405,6 +1405,11 @@ function meshesOf(o){const out=[];o.traverse(x=>{if(x.isMesh&&!x.userData.shadow
 // every pixel above the bar belongs to the model, and picking (which measures against the canvas
 // rect, not the window) stays exact.
 function edReserve(){
+ // the shell owns the layout: when it publishes its clean rectangle the reserve comes from that, not
+ // from the old bar's top edge (which used to squeeze the canvas into the strip above a 513px bar)
+ if(typeof window.__kvInset==='function'){
+  try{ window.edInset=Math.max(0,Math.round(window.__kvInset())); if(typeof size==='function')size(); return }catch(e){}
+ }
  let inset=0;
  try{
   const b=document.getElementById('ed-bar');
@@ -1428,6 +1433,10 @@ function edReserveTick(start){
  edRT=0;
  if(!start)return;
  edRT=setInterval(()=>{try{
+  if(typeof window.__kvInset==='function'){
+   const want2=Math.max(0,Math.round(window.__kvInset()));
+   if(Math.abs((window.edInset|0)-want2)>2){window.edInset=want2;if(typeof size==='function')size()}
+   return }
   const b=document.getElementById('ed-bar');
   if(!b||b.style.display==='none')return;
   const r=b.getBoundingClientRect();
