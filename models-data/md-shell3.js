@@ -225,7 +225,11 @@
   var le=null,lm=null,lc=null;
   setInterval(function(){
    var e=edOn(), m=gizMode(), c=selCount();
-   if(e!==le||m!==lm||c!==lc){ le=e; lm=m; lc=c; paintRail() }
+   if(e!==le||m!==lm||c!==lc){ le=e; lm=m; lc=c; paintRail();
+    var el=lcolBuild();
+    if(el) el.style.display = e?'flex':'none';
+    if(e) paintLcol();
+   }
   },400);
  })();
  /* the gizmo shows only while the transform row is armed, so the page starts with it disarmed */
@@ -500,7 +504,7 @@
     var nm=d.createElement('span'); nm.textContent=name;
     nm.style.cssText='font:500 13px/19px '+FONT+';color:#DCE4EE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
     var vl=d.createElement('span'); vl.textContent=val;
-    vl.style.cssText='margin-inline-start:auto;font:400 11px/16px '+FONT+';color:#6E7887;white-space:nowrap';
+    vl.style.cssText='margin-inline-start:auto;font:400 11px/16px '+FONT+';color:#8A96A5;white-space:nowrap';
     b.appendChild(ic); b.appendChild(nm); b.appendChild(vl);
     return b;
    }
@@ -585,7 +589,10 @@
  function cleanRect(){
   var top=innerHeight||784;
   try{ if(pw&&propsOpen()) top=pw.getBoundingClientRect().top }catch(e){}
-  /* the clean rectangle above the window: 8 to the window top, right of the rail */
+  /* the clean rectangle above the window: 8 to the window top, right of the rail, and right of the left
+     column when edit mode shows it (366 - 6 - 48 - 6 - 48 = 258) */
+  var col=false; try{ col=!!(lcol&&lcol.parentNode&&getComputedStyle(lcol).display!=='none') }catch(e){}
+  if(col) return {x:60,y:8,w:258,h:Math.max(120,Math.round(top)-8)};
   return {x:6,y:8,w:(innerWidth||366)-48-12,h:Math.max(120,Math.round(top)-8)};
  }
  function selScreen(){
@@ -741,6 +748,72 @@
    });
   });
  }
+
+ /* ---- generation 25: the left column - edit tools only. 48 wide, left 6, bottom 8, nine 48x48 rows in
+    three groups (4 inside a group, 16 between), 492 tall, icons only, the name on a 44 chip to its right. ---- */
+ var ACC_ED='#C9A0F0', ACC_ED_FILL='rgba(201,160,240,.20)';
+ var LCOL=[
+  ['bevel','شطف','<path d="M5 19V9l6-6h8v10l-6 6H5Z"/><path d="M11 3v6h8"/>'],
+  ['extrude','بثق','<rect x="4" y="9" width="10" height="10" rx="1"/><path d="M14 9V4h6v6h-5"/>'],
+  ['inset','إنسِت','<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>'],
+  ['merge','دمج','<circle cx="9" cy="12" r="4"/><circle cx="15" cy="12" r="4"/>'],
+  ['split','تفكيك','<path d="M12 3v18"/><path d="M6 8l-3 4 3 4M18 8l3 4-3 4"/>'],
+  ['mirror','مرآة','<path d="M12 3v18"/><path d="M9 7 4 12l5 5M15 7l5 5-5 5"/>'],
+  ['subdiv','تقسيم','<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/>'],
+  ['loop','حلقة','<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M12 4v3M12 17v3"/>'],
+  ['repeat','كرّر','<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/>']
+ ];
+ var lcol=null, lcolArmed=null, lastCmd=null;
+ var OPS={bevel:'bevel',extrude:'extrude',inset:'inset',merge:'merge',split:'dissolve',mirror:'symmetrize',subdiv:'subdivide',loop:'loopcut'};
+ function runCmd(k){
+  try{
+   if(k==='repeat'){ if(lastCmd) return runCmd(lastCmd); return }
+   if((k==='merge'||k==='split')&&edApi&&edApi.mode&&edApi.mode()==='f') return;
+   var fn=window.edApi&&edApi[OPS[k]];
+   if(typeof fn==='function'){ fn.call(edApi); lastCmd=k }
+  }catch(e){ try{ kvApi.showMessage('الأداة محتاجة تحديد وش أو ضلع') }catch(err){} }
+ }
+ function paintLcol(){
+  if(!lcol)return;
+  var mode=''; try{ mode=window.edApi&&edApi.mode?edApi.mode():'' }catch(e){}
+  [].forEach.call(lcol.querySelectorAll('button'),function(b){
+   var k=b.dataset.k;
+   var off=((k==='merge'||k==='split')&&mode==='f');
+   b.disabled=off;
+   b.style.setProperty('opacity',off?'0.4':'1','important');
+   if(lcolArmed===k){ b.style.setProperty('background',ACC_ED_FILL,'important'); b.style.setProperty('color',ACC_ED,'important') }
+   else { b.style.setProperty('background','transparent','important'); b.style.setProperty('color','#A9B5C4','important') }
+  });
+ }
+ function lcolChip(b,name){
+  var e=chipEl(); if(!e||!b)return;
+  e.textContent=name; e.style.display='flex';
+  var w=e.getBoundingClientRect().width||120;
+  var cr=lcol.getBoundingClientRect();
+  /* chip.left === column.right + 8 */
+  e.style.left=Math.round(cr.right+8)+'px';
+  e.style.top=Math.round(b.getBoundingClientRect().top+2)+'px';
+  if(chipT)clearTimeout(chipT);
+  chipT=setTimeout(function(){ e.style.display='none' },1200);
+ }
+ function lcolBuild(){
+  if(lcol&&lcol.parentNode)return lcol;
+  lcol=d.createElement('div'); lcol.id='kv-lcol';
+  lcol.style.cssText='position:fixed;left:6px;bottom:8px;width:48px;height:492px;display:none;flex-direction:column;padding:4px 0 0;box-sizing:border-box;z-index:208;pointer-events:auto;direction:rtl;background:transparent';
+  LCOL.forEach(function(c,i){
+   if(i===3||i===6){ var g=d.createElement('div'); g.style.cssText='height:16px;flex:0 0 16px'; lcol.appendChild(g) }
+   else if(i>0){ var sp=d.createElement('div'); sp.style.cssText='height:4px;flex:0 0 4px'; lcol.appendChild(sp) }
+   var b=d.createElement('button'); b.dataset.k=c[0]; b.setAttribute('aria-label',c[1]);
+   b.style.cssText='width:48px;height:48px;flex:0 0 48px;border:0;border-radius:12px;background:transparent;color:#A9B5C4;display:flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box';
+   b.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+c[2]+'</svg>';
+   b.addEventListener('pointerdown',function(){ lcolChip(b,c[1]) });
+   b.addEventListener('click',function(){ lcolArmed=c[0]; runCmd(c[0]); paintLcol() });
+   lcol.appendChild(b);
+  });
+  (d.getElementById('kv-windows')||d.body).appendChild(lcol);
+  return lcol;
+ }
+ window.__kvLcol={el:function(){return lcol},run:runCmd,armed:function(){return lcolArmed}};
 
  /* ---- generation 22: the numeric keypad in the card. 4x4 = 16 keys 52x44 in 220x188, the card 240x352
     (48 header + 56 value row + 196 keypad + 52 footer). Digits read left to right, the numbers are LTR. ---- */
