@@ -6542,28 +6542,55 @@ function ringHole(segments,diameter,loops){
  // band quad a plain trapezoid - its two radial edges are the lines the boundary already has - and the
  // rim stays a true circle because every point of it is the same distance from the centre.
  const dirs=loop.map(vi=>{const d=core.V[vi].p.clone().sub(c);d.addScaledVector(nrm,-d.dot(nrm));return d.lengthSq()<1e-12?U.clone():d.normalize()});
+ // Each ring sits a fixed fraction of the way from the rim to the boundary, measured along the boundary
+ // point it is stitched to. A flat multiple of the rim radius was wrong: on a 3x3 block of the 8x8 grid
+ // the boundary is only 0.1875 from the centre at the mid-sides, and one support ring at 1.35x a 0.17
+ // rim came out at 0.2295 - outside the block. The band then folded through the boundary, the repair pass
+ // found ring points lying on its edges and split those rings, and the faces that lost their ring came
+ // back out of the triangle merge inside out: measured, 6 of 79 faces at (0,0,-1). Keeping every ring
+ // strictly between the rim and the boundary is what makes a ring match its polygon one for one.
+ // The support rings are circles: one radius for the whole ring, taken from the CLOSEST the boundary
+ // comes, so every ring is inside the block everywhere. Per-direction radii were tried and they distort
+ // the ring where the boundary points are unevenly spaced - on the coarse 4x4 plane the corners sit at
+ // 0.354 and the mid-sides at 0.25, and the distorted ring made three quads cross each other: measured,
+ // 3 of 28 faces at (0,0,-1) and black wedges in the render. One radius per ring leaves the quads
+ // stretched at the corners, which is what the sheet's own panels show, and no face crosses another.
+ const dists=loop.map(vi=>core.V[vi].p.clone().sub(c).length());
+ const dmin=dists.length?Math.min.apply(null,dists):rad*1.5;
  const rings=[loop.slice()];
  for(let k=0;k<=L;k++){
-  const rr=rad*(1+0.35*(L-k));
+  const t=(L-k)/(L+1);           // k=L is the rim itself, k=0 the outermost support ring
+  const rr=rad+(Math.max(rad*1.02,dmin)-rad)*t;
   const ids=dirs.map(d=>newVert(c.clone().addScaledVector(d,rr)));
   rings.push(ids);
  }
- // Each quad is wound by the cross product of its two diagonals, which for a trapezoid is twice its
- // area normal and cannot collapse the way a three-point cross product can. Measured on the app's flat
- // mesh, 12 segments, one support ring, counting faces whose normal is (0,0,-1): a single vote taken
- // from the loop's own winding left a whole band inside out (12 of 79), a vote from three of the quad's
- // four points left 6, and this leaves 0. The two bands do not want the same sign - the ring set runs
- // outside in, so a vote has to be per quad and has to be geometric.
- const ptOf=id=>id<0?new THREE.Vector3().fromArray(rec0.verts[-id-1].p):core.V[id].p.clone();
- const dg1=new THREE.Vector3(),dg2=new THREE.Vector3(),nq=new THREE.Vector3();
+ // The winding is read off the core itself, not from geometry: a face's loop, as core.loopOf gives it,
+ // is the order that face's normal is computed from, so a quad wound the same way round as a face the
+ // core already holds is right by construction. Take a selected face, find the block boundary edge it
+ // owns, and see whether the boundary walk runs that edge the same way; if it runs it backwards, every
+ // ring quad is wound backwards too. Geometry votes were tried twice and both left faces inside out -
+ // the diagonal cross product agreed with itself on 18 of 24 quads and not on the rest.
+ let sameDir=null;
+ try{
+  const fi0=selF.values().next().value;
+  const l=fi0===undefined?null:core.loopOf(fi0);
+  if(l&&l.length>2){
+   const dirSet=new Set();
+   for(let q=0;q<l.length;q++)dirSet.add(l[q]+'>'+l[(q+1)%l.length]);
+   for(let q=0;q<loop.length&&sameDir===null;q++){
+    const r=(q+1)%loop.length;
+    if(dirSet.has(loop[q]+'>'+loop[r]))sameDir=true;
+    else if(dirSet.has(loop[r]+'>'+loop[q]))sameDir=false;
+   }
+  }
+ }catch(e){}
+ const quadFlip=(sameDir===false);
  for(let k=0;k<rings.length-1;k++){
   const A1=rings[k],B1=rings[k+1];
   for(let i=0;i<S;i++){
    const j=(i+1)%S;
    const ia=A1[i],ib=A1[j],ic=B1[j],id=B1[i];
-   const pA=ptOf(ia),pB=ptOf(ib),pC=ptOf(ic),pD=ptOf(id);
-   dg1.subVectors(pC,pA);dg2.subVectors(pD,pB);nq.crossVectors(dg1,dg2);
-   const quad=nq.dot(nrm)<0?[ia,id,ic,ib]:[ia,ib,ic,id];
+   const quad=quadFlip?[ia,id,ic,ib]:[ia,ib,ic,id];
    rec0.polys.push({v:quad,mat:0,top:0,nrm:[nrm.x,nrm.y,nrm.z]});
   }
  }
