@@ -440,6 +440,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-rail.ctx.armed .t[data-on="1"]{justify-content:center!important;padding:0!important}',
   '#kv-rail.ctx.armed .t[data-on="1"] .ic{transform:none!important;flex:0 0 48px}',
   '#kv-rail.ctx.armed .t[data-on="1"] .nm{display:none!important}',
+  /* gen 48 kept the rail closed in edit mode on the arithmetic (an expanded rail starts at 256 and the
+     edit card runs 60..300), so edit mode never wears the name even when the row is armed. */
+  '#kv-rail.ed.armed .t[data-on="1"]{justify-content:center!important;padding:0!important}',
+  '#kv-rail.ed.armed .t[data-on="1"] .ic{transform:none!important;flex:0 0 48px}',
+  '#kv-rail.ed.armed .t[data-on="1"] .nm{display:none!important}',
   '#kv-rail-controls{border-left:0!important;box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:0!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:9002!important;pointer-events:none!important}',
@@ -579,7 +584,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var held=!!(v||(ctxGoneAt&&(now-ctxGoneAt)<120));
   if(held!==ctxHeld){ ctxHeld=held; applyRailWidth(); try{ if(rail) rail.classList.toggle('ctx',held) }catch(err){} }
  }
- function railWidth(){ return dragging?180:((armed&&!ctxHeld)?104:48) }
+ function railWidth(){ if(dragging)return 180; try{ if(rail&&rail.classList.contains('ed'))return 48 }catch(err){} return (armed&&!ctxHeld)?104:48 }
  function applyRailWidth(){ if(rail) rail.style.setProperty('width', railWidth()+'px','important'); try{ anchorChip() }catch(e){} }
  /* the app writes top/bottom/height on #kv-rail as an inline !important style, which beats the stylesheet.
     Generation 21 anchors the rail at the bottom with seven rows (7*48 + 6*8 = 384), so the shell owns those
