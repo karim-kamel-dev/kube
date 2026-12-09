@@ -846,7 +846,16 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    /* meshes only: the app hangs the selection outline (a LineSegments) and other helpers off the object,
       and setFromObject(SEL) would include them - a 1m cube read 1.40 with its outline */
    var box=new THREE.Box3(), tmp=new THREE.Box3(), any=false, sz=new THREE.Vector3();
-   SEL.traverse(function(o){ if(!o.isMesh||(o.userData&&o.userData.marker))return; tmp.setFromObject(o); box.union(tmp); any=true });
+   /* the app's gizmo is excluded by reference, every node under it, not by name or type: its 56px arms are
+      ~0.7 world units and they widened a 1m cube's box to 1.40 */
+   var skip=[]; try{ var gz=S.getObjectByName('rs-gizmo'); if(gz)gz.traverse(function(o){ skip.push(o) }) }catch(e){}
+   var skipped=function(o){ for(var i=0;i<skip.length;i++) if(skip[i]===o)return true; return false };
+   SEL.traverse(function(o){
+    if(!o.isMesh||skipped(o))return;
+    if(o.isLine||o.isLineSegments)return;
+    if(o.userData&&o.userData.marker)return;
+    tmp.setFromObject(o); box.union(tmp); any=true;
+   });
    if(!any)box.setFromObject(SEL);
    if(isFinite(box.min.x)&&isFinite(box.max.x)){ box.getSize(sz); w=sz.x; h=sz.y; dd=sz.z }
   }catch(err){}
@@ -1036,7 +1045,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var cw=d.createElement('div');
   cw.style.cssText='display:flex;width:224px;flex:0 0 auto;margin-top:8px';
   var go=d.createElement('button'); go.textContent='إنشاء';
-  go.style.cssText='width:224px;height:44px;flex:0 0 44px;box-sizing:border-box;border:0;border-radius:12px;background:#A8E063;color:#0E1408;font:600 13px/19px '+FONT+';padding:0';
+  go.style.cssText='width:224px;height:44px;flex:0 0 224px;box-sizing:border-box;border:0;border-radius:12px;background:#A8E063;color:#0E1408;font:600 13px/19px '+FONT+';padding:0';
   go.onclick=function(){
    try{ if(window.addShape) window.addShape(name,st.n) }catch(e){}
    closeWin();
@@ -1313,9 +1322,10 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  function hdBtn(kind,path,title){
   var b=d.createElement('button'); b.className='hd'; b.dataset.hd=kind; b.setAttribute('aria-label',title);
   /* the box is set on the element itself: a stylesheet rule lost to whatever else styles buttons here */
-  ['width','min-width','max-width'].forEach(function(k){ b.style.setProperty(k,'44px','important') });
-  b.style.setProperty('height','44px','important');
-  b.style.setProperty('flex','0 0 44px','important');
+  /* the document's touch minimum is 48, and the header row is 48 tall, so the three header buttons are 48 */
+  ['width','min-width','max-width'].forEach(function(k){ b.style.setProperty(k,'48px','important') });
+  b.style.setProperty('height','48px','important');
+  b.style.setProperty('flex','0 0 48px','important');
   b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
   b.onclick=function(){ var on=b.dataset.on==='1'; if(on) delete b.dataset.on; else b.dataset.on='1'; window['__kv'+kind]=!on };
   return b;
@@ -1326,8 +1336,8 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var tb=d.createElement('div'); tb.className='tb';
   var title=d.createElement('span'); title.id='kv-props-title'; title.textContent='خصائص أوبجكت';
   var x=d.createElement('button'); x.className='x'; x.textContent='✕'; x.onclick=function(){ openProps(false) };
-  ['width','min-width','max-width'].forEach(function(k){ x.style.setProperty(k,'44px','important') });
-  x.style.setProperty('height','44px','important'); x.style.setProperty('flex','0 0 44px','important');
+  ['width','min-width','max-width'].forEach(function(k){ x.style.setProperty(k,'48px','important') });
+  x.style.setProperty('height','48px','important'); x.style.setProperty('flex','0 0 48px','important');
   tb.appendChild(title);
   tb.appendChild(hdBtn('Chain','<path d="M9.5 14.5 14.5 9.5"/><path d="M11 7l1.5-1.5a3.5 3.5 0 0 1 5 5L16 12"/><path d="M13 17l-1.5 1.5a3.5 3.5 0 0 1-5-5L8 12"/>','سلسلة النسب'));
   tb.appendChild(hdBtn('Lock','<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>','قفل'));
@@ -1785,7 +1795,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   'kv-rail-controls':['block','right:48px;top:0;bottom:0'],
   'kv-windows':['block','inset:0;pointer-events:none'],
   'qfps':['block','left:8px;top:8px;width:44px;height:12px'],
-  'kv-library':['none',''],'kv-uv2d':['none',''],'kv-load':['none',''],'kv-dialog':['none','top:8px;left:6px;width:min(240px,calc(100vw - 120px))'],'kv-window-stack':['none','']
+  'kv-library':['none',''],'kv-uv2d':['none',''],'kv-load':['none',''],'kv-dialog':['none','top:8px;left:6px;width:160px;z-index:200'],'kv-window-stack':['none','']
  };
  function own(){
   Object.keys(REG).forEach(function(id){
