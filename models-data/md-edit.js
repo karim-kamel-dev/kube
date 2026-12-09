@@ -1915,6 +1915,10 @@ function refreshOverlay(){
  if(fF){const a=fF.geometry.attributes.position;let k=0;
   selF.forEach(fi=>core.F[fi].t.forEach(ti=>core.T[ti].v.forEach(vi=>{const p=core.V[vi].p;a.setXYZ(k++,p.x,p.y,p.z)})));
   a.needsUpdate=true}
+ // m23: the pink border round the selection is its own geometry and was only rebuilt when the
+ // selection changed, so a grab left it behind at the old place and it read as a detached wedge.
+ try{const t=performance.now();
+  if(selF.size&&(!window.__bfT||t-window.__bfT>28)){window.__bfT=t;paintFaceBorder()}}catch(e){}
 }
 // ---- snap: the move lands on a grid step, or sticks onto a vertex that is not moving ----
 let snapOn=false,snapFix=0;
@@ -4294,7 +4298,9 @@ window.addEventListener('pointerdown',e=>{
  d0={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
  // a press on an already-selected face arms a drag but runs nothing: the press has to stay a tap,
  // because tapping that face again is what steps the surface down to the single face
- if(core&&selF.size&&(selAuto||mode==='f')){
+ // m23: a drag on a selected face is the plain grab now - the face and its neighbours move, no
+ // geometry is built (Karim: «ايوه زي بليندر»). The extrude lives on the سحب tile, not on the drag.
+ if(selAuto&&core&&selF.size){
   try{
    const fi=pickFace(e.clientX,e.clientY);
    if(fi>=0&&selF.has(fi)){
