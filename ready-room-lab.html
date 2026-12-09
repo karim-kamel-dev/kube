@@ -2731,6 +2731,24 @@ window.Q=Q;window.applyQ=applyQ;
    {get:function(){return +S2.x.toFixed(3)},set:function(v){S2.x=v;o.updateMatrixWorld(true)}},
    {get:function(){return +S2.y.toFixed(3)},set:function(v){S2.y=v;o.updateMatrixWorld(true)}},
    {get:function(){return +S2.z.toFixed(3)},set:function(v){S2.z=v;o.updateMatrixWorld(true)}}]));
+  var pr=row(), pl=lab('محور'); pl.style.flex='0 0 auto'; pr.appendChild(pl);
+  var pnote=document.createElement('span'); pnote.className='pt'; pnote.style.flex='1 1 100%';
+  function hookOK(){ return window.edApi&&typeof edApi.setPivot==='function'&&typeof edApi.getPivot==='function' }
+  function pbtn(t,fn){var b=document.createElement('button');b.textContent=t;
+   b.style.cssText='height:32px;border-radius:8px;font-size:12px;background:#101822;border:1px solid #22303f;color:#c7d2e0;font-family:inherit;padding:0 8px';
+   b.onclick=fn;return b}
+  function refreshNote(){
+   if(!hookOK()){pnote.textContent='الـhook لسه مش موجود';return}
+   try{var p=edApi.getPivot();pnote.textContent=p?('X '+(+p.x).toFixed(2)+' · Y '+(+p.y).toFixed(2)+' · Z '+(+p.z).toFixed(2)):'المركز الافتراضي'}catch(e){pnote.textContent='—'}
+  }
+  pr.appendChild(pbtn('تعيين من التحديد',function(){
+   if(!hookOK()){refreshNote();return}
+   try{var a=(edApi.pts?edApi.pts():[]);if(!a.length){pnote.textContent='مفيش تحديد';return}
+    var v=new THREE.Vector3();a.forEach(function(q){v.add(new THREE.Vector3(q.p[0],q.p[1],q.p[2]))});v.multiplyScalar(1/a.length);
+    edApi.setPivot(v);refreshNote()}catch(e){pnote.textContent='فشل'}
+  }));
+  pr.appendChild(pbtn('تصفير',function(){ if(!hookOK()){refreshNote();return} try{edApi.setPivot(null);refreshNote()}catch(e){} }));
+  refreshNote(); pr.appendChild(pnote); win.appendChild(pr);
   if(o.userData&&o.userData.shape){
    var rr=document.createElement('div');rr.className='pr';
    var rb=document.createElement('button');rb.textContent='استعادة الشكل الأصلي';
