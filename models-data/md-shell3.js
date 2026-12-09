@@ -887,6 +887,27 @@
   (d.getElementById('kv-windows')||d.body).appendChild(pnl);
   return pnl;
  }
+ function pnlInputs(){ var bar=d.getElementById('ed-bar'); if(!bar)return [];
+  return [].slice.call(bar.querySelectorAll('input[type=number]')).slice(0,3) }
+ /* the document asks for the profile as a percentage: 50, not 0.50 */
+ function pnlFmt(i,v){ var n=parseFloat(v); if(!isFinite(n))return '\u2014';
+  if(i===2) return String(Math.round(n*100));
+  return String(+(+n).toFixed(3)) }
+ function pnlNudge(i,dir){
+  var inp=pnlInputs()[i]; if(!inp)return null;
+  var st=Math.abs(parseFloat(inp.step))||0.01, cur=parseFloat(inp.value); if(!isFinite(cur))cur=0;
+  var v=cur+dir*st, dec=(String(inp.step||'').split('.')[1]||'').length;
+  inp.value=dec?+v.toFixed(dec):Math.round(v);
+  /* the app's own path: the value, then input and change, both bubbling */
+  inp.dispatchEvent(new Event('input',{bubbles:true}));
+  inp.dispatchEvent(new Event('change',{bubbles:true}));
+  pnlSyncParams(); return inp.value }
+ function pnlSyncParams(){
+  if(!pnl)return; var ins=pnlInputs();
+  [].forEach.call(pnl.querySelectorAll('.prow'),function(r,ri){
+   var c=r.querySelectorAll('.pcell'); if(!c.length)return;
+   if(c[1]) c[1].textContent=ins[ri]?pnlFmt(ri,ins[ri].value):'\u2014';
+  }) }
  function pnlParams(tool){
   var pr=pnl&&pnl.querySelector('#kv-pnl-params'); if(!pr)return;
   var rows=PTOOLS[tool]||[]; pr.innerHTML='';
@@ -901,13 +922,18 @@
    for(var j=0;j<3;j++){
     var c=d.createElement('button'); c.className='pcell'; c.disabled=!rows.length;
     c.style.cssText='width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#DCE4EE;font:500 13px/19px '+FONT+';padding:0;opacity:'+(rows.length?'1':'0.4');
-    c.textContent='—';
+    /* [minus][value][plus]: the three 44 cells are one stepper, and the 20px cell beside the name is the unit */
+    c.textContent=(j===1)?(rows[i]?pnlFmt(i,0):'—'):(j===0?'\u2212':'+');
+    if(j!==1){ (function(rowIdx,dir,btn){ btn.onclick=function(){ pnlNudge(rowIdx,dir) } })(i,j===0?-1:1,c) }
+    else { c.style.cursor='default' }
     r.appendChild(c);
     if(j<2){ var sp=d.createElement('span'); sp.style.cssText='width:4px;flex:0 0 4px'; r.appendChild(sp) }
    }
    pr.appendChild(r);
   }
  }
+ var pnlTimer=null;
+ function pnlStopSync(){ if(pnlTimer){ clearInterval(pnlTimer); pnlTimer=null } }
  function pnlOpen(){ return !!(pnl&&pnl.style.display==='flex') }
  var pnlRestore=null;
  function pnlRestoreEl(){
@@ -918,7 +944,7 @@
   (d.getElementById('kv-windows')||d.body).appendChild(pnlRestore);
   return pnlRestore;
  }
- function pnlClose(){ pnlHidden=false; if(pnl) pnl.style.display='none'; paintLcol() }
+ function pnlClose(){ pnlHidden=false; pnlStopSync(); if(pnl) pnl.style.display='none'; paintLcol() }
  function paintPanel(){
   var e=edOn(), armed=lcolArmed;
   /* the panel takes the column's place at left 6: while it is open the column is display:none, not covered */
@@ -956,6 +982,7 @@
   if(tcs){ var nm=''; LCOL.forEach(function(c){ if(c[0]===armed) nm=c[1] });
    if(nm){ tcs.textContent=nm; tcs.style.display='flex' } else { tcs.style.display='none' } }
   if(armed!==pnlTool){ pnlTool=armed; pnlParams(armed) }
+  try{ pnlSyncParams(); if(!pnlTimer) pnlTimer=setInterval(pnlSyncParams,300) }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-grid button'),function(b){
    var k=b.dataset.k, off=((k==='merge'||k==='split')&&mode==='f')||(k==='repeat'&&!lastCmd);
    b.disabled=off; b.style.opacity=off?'0.4':'1';
