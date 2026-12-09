@@ -128,3 +128,24 @@ byte-identical at width 0.12.
 puppeteer-core by absolute path from `/tmp/pt`, so keep the folder there or edit that line (its
 README says the same). `car_tear4.js` prints DUSED, the width actually used, on every run, because a
 width that never reaches `bevelSel` is what hid the tear for hours.
+
+## 6. The bundle the page runs is ahead of the sources (measured 2026-12-09)
+
+`ready-room-lab.html` and `ready-room-v2.html` run `models-data/kk-start-1..3.js`, not the module
+files. `node tools/bundle-startup.js --check` fails on `kk-start-1.js`: the committed bundle is
+stale against its sources.
+
+Regenerated in a scratch copy and diffed: `kk-start-2.js` and `kk-start-3.js` come back
+byte-identical, and `kk-start-1.js` differs by 22 lines. The difference is a shipped feature the
+source does not have: the bundle's `md-mdl` carries `axSet` and types the three axis fields
+(`mxv`, `myv`, `mzv`) as `<input type=number>` with a 0.05-20 m range and a toast on a bad value;
+`models-data/md-mdl.js` still renders those three fields as `<span>` labels that only the +/- buttons
+move.
+
+Consequence: running `node tools/bundle-startup.js` as this repo documents would delete the typed
+metre fields from the page, silently, and no test in `test/` would catch it.
+
+Until this is reconciled, treat `models-data/kk-start-1.js` as the truth for the 29 modules it
+carries (md-mdl .. md-fx) and do not regenerate the bundle. A fix is either porting the bundle's
+`axSet` back into `models-data/md-mdl.js` or rebuilding the bundle deliberately and re-measuring
+every number in this file.
