@@ -498,6 +498,27 @@ function hndFaceCentre(fi){
  F0.t.forEach(ti=>{const t=core.T[ti];if(!t)return;t.v.forEach(vi=>{const v=core.V[vi];if(v){c.add(v.p);k++}})});
  return k?c.multiplyScalar(1/k):null;
 }
+/* gen 48: no handle in the DOM unless it is showing, and a window over it takes it away at 0ms */
+var hndTick=null;
+function hndMount(){
+ if(!hndEl)return;
+ if(!hndTick){hndTick=setInterval(function(){try{if(!hnd)hndPaint();if(selF.size)paintFaceBorder()}catch(e){}},150)}
+ if(!hndStalkEl.isConnected)document.body.appendChild(hndStalkEl);
+ if(!hndBaseEl.isConnected)document.body.appendChild(hndBaseEl);
+ if(!hndEl.isConnected)document.body.appendChild(hndEl);
+}
+function hndUnmount(){
+ if(!hndEl)return;
+ hndEl.classList.remove('on','drag');hndStalkEl.classList.remove('on');hndBaseEl.classList.remove('on');
+ try{ hndEl.remove();hndStalkEl.remove();hndBaseEl.remove() }catch(e){}
+}
+function hndWinOpen(){
+ try{
+  const w=document.querySelectorAll('#kv-window-props,section.kv-win');
+  for(let i=0;i<w.length;i++){const st=getComputedStyle(w[i]);if(st.display!=='none'&&st.visibility!=='hidden'&&st.opacity!=='0')return true}
+ }catch(e){}
+ return false
+}
 function hndPaint(){
  if(!hndEl){
   hndEl=document.createElement('div');hndEl.id='ed-hnd';
@@ -511,7 +532,8 @@ function hndPaint(){
   window.addEventListener('pointercancel',hndUp,true);
  }
  const edgeMode=!!(selE.size===1&&selF.size===0);
- if(!on||!core||(selF.size!==1&&!edgeMode&&!hnd)){hndEl.classList.remove('on');hndStalkEl.classList.remove('on');hndBaseEl.classList.remove('on');return}
+ if(!on||!core||(selF.size!==1&&!edgeMode&&!hnd)||hndWinOpen()){hndUnmount();return}
+ hndMount();
  let fi=-1,ax=null,c=null;
  if(edgeMode){
   const ei=selE.values().next().value,E0=core.E[ei];
@@ -587,6 +609,7 @@ function hndDown(e){
   fixed:hndEl.dataset.fixed==='1',axis:hndEl.dataset.axis,dot:+hndEl.dataset.dot,
   fi:+hndEl.dataset.fi,started:0,tri0:0,diag:0,last:null,blocked:null,armed:!!hndPend&&hndPend===hndTool};
  try{hndEl.setPointerCapture(e.pointerId)}catch(err){}
+ try{hndEl.classList.add('drag')}catch(err){}
 }
 function hndMove(e){
  if(!hnd||e.pointerId!==hnd.id)return;
@@ -622,7 +645,9 @@ function hndUp(e){
  if(!hnd||e.pointerId!==hnd.id)return;
  // a scale only wrote positions during the drag: normals and bounds land once, here
  if(hndTool==='scale'&&hndScaleSnap){try{syncGeom(hndScaleSnap.vs.map(o=>o.i),true)}catch(err){}hndScaleSnap=null}
- hnd=null;hndPend=null;hist.hold=false;histCommit();hndPaint();
+ hnd=null;hndPend=null;hist.hold=false;histCommit();
+ try{hndEl.classList.remove('drag')}catch(err){}
+ hndPaint();
  selMenuBack();
 }
 /* The viewport draws on demand: R.render(S,cam) runs inside the app's draw(), and nothing redraws
@@ -635,6 +660,56 @@ function edFrame(){
  if(edFramePend)return; edFramePend=true;
  const run=function(){edFramePend=false;try{if(typeof draw==='function')draw()}catch(e){}};
  try{requestAnimationFrame(run)}catch(e){run()}
+}
+/* gen 48: the selected face carries its own 2px border in the mode colour on top of the 20% tint.
+   WebGL lines are 1px whatever width you ask for, so the border is a ribbon laid inside the face whose
+   width is 2 CSS px converted to world units at the face's own depth - recomputed, so it holds when the
+   camera zooms. */
+var bF=null;
+function paintFaceBorder(){
+ if(!root)return;
+ if(bF){root.remove(bF);try{bF.geometry.dispose()}catch(e){}bF=null}
+ if(!selF.size||!core||!core.loopOf)return;
+ const pos=[];
+ const nrm=new THREE.Vector3(),e1=new THREE.Vector3(),e2=new THREE.Vector3();
+ selF.forEach(fi=>{
+  const loop=core.loopOf(fi);if(!loop||loop.length<3)return;
+  const P=loop.map(vi=>core.V[vi]?core.V[vi].p:null).filter(Boolean);
+  if(P.length<3)return;
+  const cc=new THREE.Vector3();P.forEach(q=>cc.add(q));cc.multiplyScalar(1/P.length);
+  nrm.set(0,0,0);
+  for(let i=0;i<P.length;i++){
+   const a=P[i],b=P[(i+1)%P.length],d=P[(i+2)%P.length];
+   e1.subVectors(b,a);e2.subVectors(d,b);
+   nrm.add(new THREE.Vector3().crossVectors(e1,e2));
+  }
+  if(nrm.lengthSq()<1e-14)return;
+  nrm.normalize();
+  let sum=0,n=0;
+  for(let i=0;i<P.length;i++){
+   const a=P[i],b=P[(i+1)%P.length],wd=a.distanceTo(b);
+   if(wd<1e-6)continue;
+   const sa=scr(a),sb=scr(b);if(!sa||!sb)continue;
+   sum+=Math.hypot(sb.x-sa.x,sb.y-sa.y)/wd;n++;
+  }
+  if(!n||sum<=0)return;
+  const w=2/(sum/n);
+  for(let i=0;i<P.length;i++){
+   const a=P[i],b=P[(i+1)%P.length];
+   const mid=new THREE.Vector3().addVectors(a,b).multiplyScalar(.5);
+   const inw=new THREE.Vector3().subVectors(cc,mid);
+   inw.addScaledVector(nrm,-inw.dot(nrm));
+   if(inw.lengthSq()<1e-14)continue;
+   inw.normalize().multiplyScalar(w);
+   const a2=new THREE.Vector3().addVectors(a,inw),b2=new THREE.Vector3().addVectors(b,inw);
+   pos.push(a.x,a.y,a.z,b.x,b.y,b.z,b2.x,b2.y,b2.z, a.x,a.y,a.z,b2.x,b2.y,b2.z,a2.x,a2.y,a2.z);
+  }
+ });
+ if(!pos.length)return;
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ bF=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:COL.sel,side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,opacity:1}));
+ bF.renderOrder=12;root.add(bF);
 }
 function paintSel(){
  if(!root)return;
@@ -658,6 +733,7 @@ function paintSel(){
  if(sb){const fOnly=!selE.size&&selF.size>0;
   sb.textContent=fOnly?'تقسيم الحدود':'تقسيم';
   sb.title=fOnly?'Subdivide: حواف حدود الوش المختار بس - جوه الوش محتاج grid fill ولسه مش موجود':'Subdivide: قسّم الحواف المختارة (القطع = عدد النقط في كل حرف)';}
+ paintFaceBorder();
  edFrame();
 }
 function clearSel(){selV.clear();selE.clear();selF.clear();paintSel();hud()}
@@ -1069,11 +1145,18 @@ function bar_(){
 #ed-bar .row::-webkit-scrollbar{display:none}
 #ed-bar #ed-params{flex-wrap:wrap;overflow-x:visible;row-gap:4px}
 #ed-bar #ed-bvrow{flex-wrap:wrap;overflow-x:visible;row-gap:4px}
-#ed-hnd{position:fixed;left:-99px;top:-99px;width:30px;height:30px;display:none;align-items:center;justify-content:center;border-radius:50%;background:rgba(10,11,13,.82);border:1px solid rgba(76,201,240,.78);color:#7fd8f7;z-index:9000;touch-action:none;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+/* the pull handle in the design's own language: the panel fill, the panel border, and #DCE4EE for the
+   arrow, the stalk and the base dot (it was cyan on near-black, which is the app's palette, not ours) */
+/* gen 48: the pull handle wears the edit mode's colour like every other edit tool - a 30x30 circle with
+   a 2px #C9A0F0 border over a 20% fill (no solid disc, no white border), a 48x48 invisible touch area
+   around it, a 3x91 stem and a 12x12 dot. While dragging the fill goes to 36% and nothing else changes. */
+#ed-hnd{position:fixed;left:-99px;top:-99px;width:30px;height:30px;display:none;align-items:center;justify-content:center;border-radius:50%;background:rgba(201,160,240,.20);border:2px solid #C9A0F0;color:#C9A0F0;box-sizing:border-box;z-index:9000;touch-action:none}
+#ed-hnd::before{content:'';position:absolute;left:-9px;top:-9px;width:48px;height:48px;border-radius:50%}
+#ed-hnd.drag{background:rgba(201,160,240,.36)}
 #ed-hnd.on{display:flex}
-#ed-hndl{position:fixed;height:2px;border-radius:2px;background:rgba(76,201,240,.8);transform-origin:0 50%;z-index:8999;pointer-events:none;display:none}
+#ed-hndl{position:fixed;height:3px;border-radius:2px;background:#C9A0F0;transform-origin:0 50%;z-index:8999;pointer-events:none;display:none}
 #ed-hndl.on{display:block}
-#ed-hndb{position:fixed;width:7px;height:7px;border-radius:50%;background:#7fd8f7;box-shadow:0 0 0 2px rgba(10,11,13,.6);z-index:8999;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#ed-hndb{position:fixed;width:12px;height:12px;border-radius:50%;background:#C9A0F0;z-index:8999;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 #ed-hndb.on{display:block}
 #ed-hnd.blocked{border-color:rgba(255,120,120,.8);color:#ff9a9a}
 #ed-bar button[data-m]{min-width:46px;padding:0 8px;display:flex;align-items:center;justify-content:center}

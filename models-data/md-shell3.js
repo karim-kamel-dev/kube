@@ -182,7 +182,7 @@
  /* gen 36: the app selects the object itself (a group for a model, a mesh for a cube) and its gizmo moves
     that object. The shell used to keep the first mesh inside it, so the card read a child's local position
     and the app's gizmo moved the parent: two selections. SEL is now the same reference the app holds. */
- if(_sel){ window.select=function(o){ SEL=o||null; paintRail(); paintProps(); paintDim(); return _sel.apply(this,arguments) } }
+ if(_sel){ window.select=function(o){ SEL=o||null; paintRail(); paintProps(); paintDim(); try{ selframePaint() }catch(e){}; return _sel.apply(this,arguments) } }
 
  /* ---- kv-rail: rows generated from the tool registry ---- */
 
@@ -284,13 +284,13 @@
   GZ.el=el; GZ.built=true; return el;
  }
  function gzPaint(){
-  /* generation 35 kept one gizmo on screen and it was the app's: in object mode the app draws arrows
-     for move, rings for rotate and handles for scale, and owns the drag. In edit mode the app's gizmo
-     is off (md-edit sets it to none on enter), so the shell draws its own there - three 56px arms with
-     12x12 heads in the axis colours, standing on the selected face's centre. */
+  /* gen 48 is explicit: one gizmo in the whole app, and it is the app's. No second overlay gizmo, so the
+     shell's three arms stay off (generation 35's rule, kept after the 2026-12-09 experiment that drew
+     them in edit mode). */
+  if(GZ.el)GZ.el.style.display='none';
+  return;
   var el=gzBuild();
   var show=false;
-  try{ show=!!(window.edApi&&edApi.isOn&&edApi.isOn()&&edApi.selFaces&&edApi.selFaces().length) }catch(e){ show=false }
   var c=show?gzCentre():null, p=c?gzScreen(c):null;
   if(!p){ el.style.display='none'; return }
   el.style.display='block';
@@ -304,6 +304,56 @@
    o.hit.style.left=(p[0]+nx*56)+'px'; o.hit.style.top=(p[1]+ny*56)+'px';
   });
  }
+ /* gen 48, the selection in object mode: a 2px frame in the mode colour around the whole mesh, no fill.
+    It is a DOM outline over the object's projected bounds, because WebGL lines are 1px whatever width
+    you ask for. Meshes only: the app hangs its own outline (a LineSegments) off the selected object and
+    setFromObject would grow the box by it. */
+ var SELF_EL=null;
+ function selframeEl(){
+  if(SELF_EL&&SELF_EL.isConnected)return SELF_EL;
+  var e=d.createElement('div'); e.id='kv-selframe';
+  var g={'position':'fixed','left':'0px','top':'0px','width':'0px','height':'0px','box-sizing':'border-box',
+   'outline':'2px solid #A8E063','background':'none','border':'0','border-radius':'0',
+   'pointer-events':'none','display':'none','z-index':8998};
+  Object.keys(g).forEach(function(k){ e.style.setProperty(k,g[k],'important') });
+  d.body.appendChild(e); SELF_EL=e; return e;
+ }
+ function selframeBox(obj){
+  try{
+   var b=new THREE.Box3(), tmp=new THREE.Box3(), any=false;
+   obj.updateMatrixWorld&&obj.updateMatrixWorld();
+   obj.traverse(function(o){
+    if(!o.isMesh||!o.geometry)return;
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    if(!o.geometry.boundingBox)return;
+    tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    if(any)b.union(tmp); else { b.copy(tmp); any=true }
+   });
+   return any?b:null;
+  }catch(e){return null}
+ }
+ function selframePaint(){
+  try{
+   var el=selframeEl();
+   var inEdit=false; try{ inEdit=!!(window.edApi&&edApi.isOn&&edApi.isOn()) }catch(e){}
+   var b=(!inEdit&&SEL)?selframeBox(SEL):null;
+   var c=d.getElementById('c');
+   if(!b||!c){ el.style.setProperty('display','none','important'); return }
+   var r=c.getBoundingClientRect();
+   var mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;
+   [b.min.x,b.max.x].forEach(function(x){[b.min.y,b.max.y].forEach(function(y){[b.min.z,b.max.z].forEach(function(z){
+    var v=new THREE.Vector3(x,y,z).project(cam);
+    var sx=r.left+(v.x+1)/2*r.width, sy=r.top+(1-v.y)/2*r.height;
+    if(sx<mnx)mnx=sx; if(sx>mxx)mxx=sx; if(sy<mny)mny=sy; if(sy>mxy)mxy=sy;
+   })})});
+   el.style.setProperty('left',Math.round(mnx)+'px','important');
+   el.style.setProperty('top',Math.round(mny)+'px','important');
+   el.style.setProperty('width',Math.max(0,Math.round(mxx-mnx))+'px','important');
+   el.style.setProperty('height',Math.max(0,Math.round(mxy-mny))+'px','important');
+   el.style.setProperty('display','block','important');
+  }catch(e){}
+ }
+ try{ window.kvSelframe={paint:selframePaint} }catch(e){}
  function gzWireHead(k,hit){
   var start=null;
   hit.addEventListener('pointerdown',function(ev){
@@ -330,7 +380,7 @@
   },true);
   ['pointerup','pointercancel'].forEach(function(e){ hit.addEventListener(e,function(){ start=null },true) });
  }
- try{ setInterval(gzPaint,100) }catch(e){}
+ try{ setInterval(function(){ gzPaint(); selframePaint() },100) }catch(e){}
  try{ window.kvGizmo={paint:gzPaint,state:function(){return {mode:GZ.mode,shown:!!(GZ.el&&GZ.el.style.display==='block')}}} }catch(e){}
  /* the app writes an inline !important style on #qfps as well, so the shell sets the four values on the
     element itself: 44x12, 11px, and visible only on ?debug=1 */
