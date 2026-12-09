@@ -1389,6 +1389,81 @@ function exit(){
 }
 // ---- move tool: drag a selected vertex / edge / face ----
 let dragMv=null;
+// ---- numeric stepper: every numeric field is a typed value with a - and a + beside it ----
+// One component, everywhere: the value stays typeable, the buttons step it by the field's own step
+// (0.001 m for distances, 1 for counts), they fire the same input/change events the field already
+// fires so nothing downstream changes, and holding one repeats.
+(function(){
+ const HOLD_MS=380, REPEAT_MS=90;
+ function stepper(inp){
+  if(!inp||inp.dataset.ns==='1'||inp.type!=='number')return;
+  const parent=inp.parentNode;if(!parent)return;
+  inp.dataset.ns='1';
+  const wrap=document.createElement('span');
+  wrap.className='ns-wrap';
+  wrap.style.cssText='display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap';
+  const mk=(txt,dir)=>{
+   const b=document.createElement('button');
+   b.type='button';b.textContent=txt;b.className='ns-btn';b.dataset.nsdir=String(dir);
+   b.style.cssText='width:24px;height:24px;border-radius:7px;border:0;font:700 13px system-ui,sans-serif;'+
+    'line-height:1;background:rgba(255,255,255,.10);color:inherit;flex:0 0 auto';
+   let t1=null,t2=null;
+   const step=()=>{
+    const st=Math.abs(parseFloat(inp.step))||0.001;
+    const cur=parseFloat(inp.value);
+    const v=(isFinite(cur)?cur:0)+dir*st;
+    const dec=(String(inp.step||'').split('.')[1]||'').length;
+    inp.value=dec?+v.toFixed(dec):Math.round(v);
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+   };
+   const stop=()=>{if(t1)clearTimeout(t1);if(t2)clearInterval(t2);t1=t2=null};
+   b.addEventListener('pointerdown',e=>{e.preventDefault();step();
+    t1=setTimeout(()=>{t2=setInterval(step,REPEAT_MS)},HOLD_MS)});
+   ['pointerup','pointerleave','pointercancel','blur'].forEach(ev=>b.addEventListener(ev,stop));
+   b.addEventListener('click',e=>e.preventDefault());
+   return b;
+  };
+  parent.insertBefore(wrap,inp);
+  wrap.appendChild(mk('\u2212',-1));wrap.appendChild(inp);wrap.appendChild(mk('+',1));
+  // third way to set the same value: a slider you drag, sharing the field's min/max/step
+  const st=Math.abs(parseFloat(inp.step))||0.001;
+  const cur0=parseFloat(inp.value);
+  const lo=(inp.min!==''&&isFinite(parseFloat(inp.min)))?parseFloat(inp.min):(st>=1?1:0);
+  const hiA=(inp.max!==''&&isFinite(parseFloat(inp.max)))?parseFloat(inp.max):(st>=1?Math.max(64,isFinite(cur0)?cur0:64):Math.max(isFinite(cur0)?cur0*2:1,1));
+  const sl=document.createElement('input');
+  sl.type='range';sl.className='ns-slider';
+  sl.min=String(lo);sl.max=String(hiA);sl.step=String(st);
+  sl.value=String(isFinite(cur0)?cur0:lo);
+  sl.style.cssText='flex:1 1 100%;min-width:60px;height:16px;accent-color:currentColor;margin:2px 0 0';
+  const sync=()=>{
+   const v=parseFloat(inp.value);
+   if(!isFinite(v))return;
+   if(v<parseFloat(sl.min))sl.min=String(Math.min(v,lo));
+   if(v>parseFloat(sl.max))sl.max=String(v);
+   sl.value=String(v);
+  };
+  inp.addEventListener('input',sync);
+  inp.addEventListener('change',sync);
+  sl.addEventListener('input',()=>{
+   inp.value=sl.value;
+   inp.dispatchEvent(new Event('input',{bubbles:true}));
+   inp.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  wrap.appendChild(sl);
+ }
+ window.numStepper={apply(root){try{(root||document).querySelectorAll('input[type=number]').forEach(stepper)}catch(e){}},count(){return document.querySelectorAll('input[type=number][data-ns="1"]').length}};
+ try{
+  const mo=new MutationObserver(muts=>{muts.forEach(m=>m.addedNodes.forEach(n=>{
+   if(!n||n.nodeType!==1)return;
+   if(n.matches&&n.matches('input[type=number]'))stepper(n);
+   if(n.querySelectorAll)window.numStepper.apply(n);
+  }))});
+  mo.observe(document.body,{childList:true,subtree:true});
+  setTimeout(()=>window.numStepper.apply(document),500);
+  setTimeout(()=>window.numStepper.apply(document),2200);
+ }catch(e){}
+})();
 // ---- soft move (proportional editing): the drag carries a falloff neighbourhood with it ----
 // Blender's proportional edit is the reference: pick a vertex or a small selection, drag it, and
 // everything inside a radius follows with a smooth weight curve. The radius is adjustable mid-drag
