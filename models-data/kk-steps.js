@@ -226,8 +226,109 @@
   var step=mk('div','ks-step',R);
   var back=mk('button','ks-back',step);back.type='button';back.innerHTML=svg(IC.back)+'<span>أدوات النمذجة</span>';
   var cats=mk('div','ks-cats',step);
+  /* الجودة helpers: the cinema panel has no id, so it is found by its own title text once and then
+     remembered. Nothing here reimplements quality; it presses the app's own button. */
+  function cinePanel(){
+   var c=document.getElementById('cinpanel');
+   if(c&&c.isConnected)return c;
+   var kids=[].slice.call(document.body.children);
+   for(var i=0;i<kids.length;i++){
+    var k=kids[i];
+    if(k.id==='ks-card'||k.id==='kk-strip'||k.tagName==='SCRIPT'||k.tagName==='STYLE')continue;
+    var t=(k.textContent||'').trim();
+    if(t.indexOf('\u{1F39E}')===0||t.indexOf('سينما')===0){k.id='cinpanel';return k}
+   }
+   return null;
+  }
+  function qualBtn(p){
+   if(!p)return null;
+   var bs=[].slice.call(p.querySelectorAll('button'));
+   for(var i=0;i<bs.length;i++){if(/^الجودة/.test((bs[i].textContent||'').trim()))return bs[i]}
+   return null;
+  }
+  function qualLabel(){
+   try{var C=window.cineApi&&window.cineApi.C;if(!C)return 'الجودة';
+    return 'الجودة: '+(C.half?'خفيفة':(C.quality>12?'عالية':'سريعة'))}catch(e){return 'الجودة'}
+  }
+  function qualPanelIntoCard(){
+   var p=cinePanel();if(!p||!card)return;
+   if(!p.__origCss)p.__origCss=p.style.cssText;
+   if(p.parentElement!==card){p.__home=p.parentElement;card.appendChild(p)}
+   p.style.cssText='position:static;display:flex;flex-direction:column;gap:6px;width:auto;max-width:none;'+
+    'max-height:none;overflow:visible;background:transparent;border:0;padding:0;color:#dde';
+  }
+  function qualPanelOut(){
+   var p=document.getElementById('cinpanel');if(!p)return;
+   if(p.__home&&p.parentElement===card)p.__home.appendChild(p);
+   if(p.__origCss){p.style.cssText=p.__origCss;p.__origCss=''}
+   p.style.display='none';
+  }
+  /* الأداء: the chip points at #lmopen, a button the app inserted next to a hidden control, and it
+     opens #lmp - a floating panel. The row carries the four levels the panel itself has (mirrored,
+     so LM.tier stays the app's), and ⋯ brings the rest of that panel into the card. */
+  function perfPanel(){var p=document.getElementById('lmp');return p||null}
+  var TIER_KEY={'تلقائي':'auto','خفيف':'weak','متوسط':'mid','قوي':'strong'};
+  function perfTierBtns(p){
+   if(!p)return [];
+   // the panel has more than one row of buttons with these labels (the lamp cap row has its own
+   // تلقائي), so the four levels are the group of exactly four siblings.
+   var bs=[].slice.call(p.querySelectorAll('button'));
+   var byParent=[];
+   bs.forEach(function(b){
+    if(!TIER_KEY[(b.textContent||'').trim()])return;
+    var pe=b.parentElement;if(!pe)return;
+    var g=byParent.filter(function(x){return x.pe===pe})[0];
+    if(!g){g={pe:pe,bs:[]};byParent.push(g)}
+    g.bs.push(b);
+   });
+   for(var i=0;i<byParent.length;i++){if(byParent[i].bs.length===4)return byParent[i].bs}
+   return byParent.length?byParent[0].bs:[];
+  }
+  function perfTierNow(){
+   try{return (window.lmInfo&&window.lmInfo().tier)||null}catch(e){return null}
+  }
+  function perfPanelIntoCard(){
+   var p=perfPanel();if(!p||!card)return;
+   if(!p.__origCss)p.__origCss=p.style.cssText;
+   if(p.parentElement!==card){p.__home=p.parentElement;card.appendChild(p)}
+   p.style.cssText='position:static;display:flex;flex-direction:column;gap:6px;width:auto;max-width:none;'+
+    'max-height:none;overflow:visible;background:transparent;border:0;padding:0;color:#dde';
+   // the panel's own drag handle and title row belong to a floating window; in the card the row
+   // above already carries the levels and the close, so both would only repeat themselves
+   [].slice.call(p.children).forEach(function(ch){
+    var t=(ch.textContent||'').trim();
+    if(t.indexOf('اسحب')>=0||t.indexOf('أداء الجهاز')>=0)ch.style.display='none';
+   });
+  }
+  function perfPanelOut(){
+   var p=document.getElementById('lmp');if(!p)return;
+   if(p.__home&&p.parentElement===card)p.__home.appendChild(p);
+   if(p.__origCss){p.style.cssText=p.__origCss;p.__origCss=''}
+   p.style.display='none';
+  }
+  function openPerf(){
+   var p=perfPanel();
+   if(!p||!p.style.display||p.style.display==='none'){
+    var b=document.getElementById('lmopen');
+    if(b){try{b.click()}catch(e){}}
+    p=perfPanel();
+   }
+   if(p)p.style.display='none';
+   perfOpen=true;perfMore=false;qualOpen=false;lightMore=false;matMore=false;paint();
+  }
+  function openQual(){
+   try{window.cineApi&&window.cineApi.open()}catch(e){}
+   var p=cinePanel();if(p)p.style.display='none';
+   qualOpen=true;qualMore=false;lightMore=false;matMore=false;paint();
+  }
   var chips=mk('div','ks-chips',step);
   chips.appendChild(grid);          // the app's own item grid, on its side
+  chips.addEventListener('click',function(ev){
+   var b=ev.target&&ev.target.closest?ev.target.closest('button'):null;if(!b)return;
+   var t=(b.textContent||'').trim();
+   if(t==='أداء'){ev.preventDefault();ev.stopPropagation();openPerf();return}
+  },true);
+
   back.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();forceChips=false;paint()});
 
   /* ---------- the size step for the mesh panel ---------- */
@@ -284,11 +385,11 @@
   });
   var moreBtn=mk('button','',meshRow,'ks-more');moreBtn.type='button';moreBtn.title='باقي الإعدادات';moreBtn.textContent='⋯';
   moreBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();meshMore=true;paint()});
-  var meshMore=false,matMore=false,lightMore=false,lmir=null;
+  var meshMore=false,matMore=false,lightMore=false,lmir=null,qmir=null,qualOpen=false,qualMore=false,pmir=null,perfOpen=false,perfMore=false;
   var listMore=mk('button','ks-listmore',step);listMore.type='button';listMore.textContent='⋯';listMore.title='باقي الإعدادات';
   listMore.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
-   if(matOpenNow)matMore=!matMore;else lightMore=!lightMore;
+   if(matOpenNow)matMore=!matMore;else if(qualOpen)qualMore=!qualMore;else if(perfOpen)perfMore=!perfMore;else lightMore=!lightMore;
    paint();
   });
   var matOpenNow=false;
@@ -412,7 +513,63 @@
     m.classList.toggle('on',!!on);
    });
    if(!lightOpen)lmir.__built=false;
-   var listRow=matOpen||lightOpen;
+   /* الجودة: the chip's own target (#bq) does not exist in the app, so quality has never been
+      reachable. The app's quality control is the button inside the cinema panel (opened by the
+      hidden #cinopen). The row mirrors that button - press it and the app changes the level - and
+      the ⋯ chip brings the rest of that panel into the card, with its own styling overridden so it
+      reads as part of the card instead of a floating window. */
+   if(!qmir){
+    qmir=mk('div','ks-lmir',cats);
+    qmir.style.cssText='display:none;flex:1 1 auto;align-items:center;gap:8px;min-width:0';
+   }
+   if(qualOpen){
+    var p2=cinePanel();
+    var qb=p2?qualBtn(p2):null;
+    if(!qmir.__built){
+     var qbtn=mk('button','ks-lbtn',qmir);qbtn.type='button';qbtn.__q=1;
+     qbtn.addEventListener('click',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      var pp=cinePanel();var bb=pp?qualBtn(pp):null;
+      if(bb){try{bb.click()}catch(e){}}
+      if(pp)pp.style.display='none';
+      setTimeout(paint,80);
+     });
+     var qx=mk('button','ks-lbtn',qmir);qx.type='button';qx.textContent='✕';qx.style.padding='0 10px';
+     qx.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();qualOpen=false;qualMore=false;qualPanelOut();paint()});
+     qmir.__built=true;
+    }
+    var qlab=qmir.querySelector('button');if(qlab)qlab.textContent=qualLabel();
+    if(qualMore)qualPanelIntoCard();else qualPanelOut();
+   }else{
+    qmir.__built=false;qualPanelOut();
+   }
+   qmir.style.display=qualOpen?'flex':'none';
+   if(!pmir){
+    pmir=mk('div','ks-lmir',cats);
+    pmir.style.cssText='display:none;flex:1 1 auto;align-items:center;gap:6px;min-width:0';
+   }
+   if(perfOpen){
+    var lp2=perfPanel();
+    var tb=perfTierBtns(lp2);
+    pmir.innerHTML='';
+    tb.forEach(function(src){
+     var m=mk('button','ks-lbtn',pmir);m.type='button';
+     m.textContent=(src.textContent||'').trim();
+     m.classList.toggle('on',perfTierNow()===TIER_KEY[(src.textContent||'').trim()]);
+     m.addEventListener('click',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      var pp=perfPanel();var bb=perfTierBtns(pp).filter(function(x){return (x.textContent||'').trim()===m.textContent})[0];
+      if(bb){try{bb.click()}catch(e){}}
+      if(pp)pp.style.display='none';
+      setTimeout(paint,80);
+     });
+    });
+    var px=mk('button','ks-lbtn',pmir);px.type='button';px.textContent='✕';px.style.padding='0 10px';
+    px.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();perfOpen=false;perfMore=false;perfPanelOut();paint()});
+    if(perfMore)perfPanelIntoCard();else perfPanelOut();
+   }else{perfPanelOut()}
+   pmir.style.display=perfOpen?'flex':'none';
+   var listRow=matOpen||lightOpen||qualOpen||perfOpen;
    if(matOpen){tabs.style.setProperty('display','none','important');sw.style.display='flex'}
    else{sw.style.display='none'}
    cats.style.display=listRow?'flex':'none';
@@ -425,7 +582,7 @@
    step.classList.toggle('hide',((meshVis||!items)&&!sizeStep&&!listRow)||(listRow&&!cats.children.length));
    card.classList.toggle('nostep',(!items||meshVis)&&!listRow);
    back.style.display=(appMesh&&forceChips&&items&&!sizeStep)?'flex':'none';
-   card.classList.toggle('show',!!openEl&&!(meshPanel&&!meshMore)&&!(matOpen&&!matMore)&&!(lightOpen&&!lightMore));
+   card.classList.toggle('show',(!!openEl||(qualOpen&&qualMore)||(perfOpen&&perfMore))&&!(meshPanel&&!meshMore)&&!(matOpen&&!matMore)&&!(lightOpen&&!lightMore)&&!(qualOpen&&!qualMore)&&!(perfOpen&&!perfMore));
    var chevEl=document.getElementById('ks-chev');
    var over=card.classList.contains('show')&&(card.scrollHeight-card.clientHeight>6)&&(card.scrollTop+card.clientHeight<card.scrollHeight-8);
    card.classList.toggle('more',!!over);
