@@ -89,7 +89,7 @@
   '#kv-window-props .row{display:flex;align-items:center;gap:4px;width:224px;height:56px;flex:0 0 56px;box-sizing:border-box;min-width:0}',
   '#kv-window-props .row .lb{flex:0 0 56px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right;white-space:nowrap}',
   '#kv-window-props .row .u{flex:0 0 20px;background:none!important;border:0!important;font:400 11px/16px '+FONT+';color:#9BA7B7;text-align:center;direction:ltr}',
-  '#kv-window-props .cell{flex:0 0 44px;width:44px;height:44px;box-sizing:border-box;padding:4px;border-radius:12px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;touch-action:none;cursor:ew-resize}',
+  '#kv-window-props .cell{flex:0 0 44px;width:44px;height:44px;box-sizing:border-box;padding:2px;border-radius:12px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;touch-action:none;cursor:ew-resize}',
   '#kv-window-props .cell .ax{font:600 10px/12px '+FONT+';color:#9BA7B7}',
   '#kv-window-props .cell .v{font:500 13px/16px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}',
   /* generation 22: the numeric keypad, 4x4 = 16 keys 52x44 in 220x188, inside the 352-tall input state */
@@ -993,10 +993,9 @@
     c.v.textContent = txt;
     /* «-12.500» and «1000.000» are wider than the 44px cell at 13px: they drop to 11px rather than
        being clipped or spilling out of the rounded box */
-    /* generation 33: the type steps down one size per extra character, 13 for 5, 11 for 6, 10 for 7,
-       9 for 8. «-999.999» is the longest value at 8 characters and still fits 36px inside the 44px cell,
-       so nothing is squeezed and nothing is clipped. */
-    var L=txt.length, fs=(L<=5?13:(L===6?11:(L===7?10:9)));
+    /* generation 35: 13px up to 5 characters, 11 at 6, 10 at 7 and 8. The document's width check is
+       number.width <= 40 with 2px padding, so nothing is squeezed and nothing is clipped. */
+    var L=txt.length, fs=(L<=5?13:(L===6?11:10));
     c.v.style.fontSize=fs+'px';
    });
   });
