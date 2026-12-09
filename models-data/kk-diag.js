@@ -352,6 +352,10 @@
   try{
    if(!el||el.nodeType!==1||!el.closest)return false;
    if(el.closest('#kk-dg,#kk-dg-btn,#rs-modes,#rs-tabs,#rs-top,#ku-top,#rs-nav,#kk-box,#kk-load'))return false;
+   // a tab he is already on changes nothing, and that is correct: tapping «خامات» while the
+   // materials grid is open must not be reported as a dead control
+   if(el.id==='rs-grid'||el.id==='rs-sheet'||el.getAttribute('role')==='tab')return false;
+   if(el.parentElement&&el.parentElement.id==='rs-grid'&&!el.getAttribute('data-sw')&&!el.querySelector('canvas,img'))return false;
    var c=el.closest('button,[role=button],[data-tool],canvas');
    if(!c)return false;
    if(c.closest('#kk-strip')){
