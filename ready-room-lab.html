@@ -2146,7 +2146,7 @@ window.Q=Q;window.applyQ=applyQ;
   for(var i=0;i<bs.length;i++){var t=(bs[i].textContent||'').trim();
    if(t===name){bs[i].click();return}}
  }}
- var SEC=[['＋','إضافة','',tab('إضافة')],['✎','التعديل','',tab('التعديل')],['▤','الطبقات','',tab('الطبقات')],['☺','الشخصيات','',tab('الشخصيات')],['⟷','قياس','',tab('قياس')]];
+ var SEC=[['＋','إضافة','',tab('إضافة')],['✎','التعديل','',function(){var e=document.getElementById('edopen');if(e&&typeof e.click==='function'){e.click();return}var o=null;try{o=window.__labSelObj||(items&&items[0])||null}catch(x){}try{window.edApi&&edApi.enter&&edApi.enter(o)}catch(x){}}],['▤','الطبقات','',tab('الطبقات')],['☺','الشخصيات','',tab('الشخصيات')],['⟷','قياس','',tab('قياس')]];
  var side='right';try{var _sv=localStorage.getItem('kube-lab-rail-side');if(_sv==='left'||_sv==='right')side=_sv}catch(e){}
  var HIST=[['↶','تراجع','',function(){window.edApi&&edApi.undo&&edApi.undo()}],['↷','إعادة','',function(){window.edApi&&edApi.redo&&edApi.redo()}],['⚙','موديفايرز','',function(){window.__labModsOpen&&window.__labModsOpen()}],['▥','ثخّن','',function(){window.__labThicken&&window.__labThicken()}],['☰','المكتبة','',function(){window.__labLibOpen&&window.__labLibOpen()}],['▤','خصائص','',function(){window.__labPropsOpen&&window.__labPropsOpen()}],['▦','مرجع','',function(){window.__labRefOpen&&window.__labRefOpen()}],['⇄','مرآة','',function(){side=(side==='right'?'left':'right');try{localStorage.setItem('kube-lab-rail-side',side)}catch(e){};build()}]];
  var SETS={'شطف':['العرض','القطع','البروفايل','#ed-bvcl','#ed-bvmt','#ed-bvhd'],
@@ -2873,6 +2873,38 @@ window.Q=Q;window.applyQ=applyQ;
  function close(){ win.classList.remove('on') }
  window.__labLibOpen=function(){ if(!win.classList.contains('on')){ place(); build(); } else { close(); return false } win.classList.add('on'); return true };
  window.__labLibApi={flat:flat,recents:recents,count:function(){var n=0;flat().forEach(function(s){n+=s.items.length});return n},win:function(){return win.classList.contains('on')},run:run};
+})();
+</script>
+<script>
+/* lab: the stack icon shows a closed eye while the stack is paused in edit mode */
+(function(){
+ if(window.__labStackEye)return; window.__labStackEye=1;
+ var stl=document.createElement('style');
+ stl.textContent=[
+  '#labrail .lr .eyepause{position:absolute;right:3px;top:2px;font-size:11px;line-height:1.4;color:#e0a34a;display:none}',
+  '#labrail .lr.paused{border-color:#6b4a1e}',
+  '#labrail .lr.paused .eyepause{display:block}'
+ ].join('');
+ document.documentElement.appendChild(stl);
+ function rowOf(){
+  var rows=document.querySelectorAll('#labrail .lr');
+  for(var i=0;i<rows.length;i++){ if((rows[i].textContent||'').indexOf('موديفايرز')>=0) return rows[i] }
+  return null;
+ }
+ function modsOf(){
+  try{ var m=window.__labMods&&window.__labMods.mesh&&window.__labMods.mesh(); if(!m)return 0; return (m.userData&&m.userData.mods)?m.userData.mods.length:0 }catch(e){ return 0 }
+ }
+ function editOn(){ try{ var s=edApi.state(); return !!(s&&s.on) }catch(e){ return false } }
+ function tick(){
+  var r=rowOf(); if(!r)return;
+  var b=r.querySelector('.eyepause');
+  if(!b){ b=document.createElement('span'); b.className='eyepause'; b.textContent='🚫'; b.title='الستاك متوقف في الإديت مود'; r.appendChild(b) }
+  var paused=editOn()&&modsOf()>0;
+  r.classList.toggle('paused',paused);
+ }
+ setInterval(tick,600); tick();
+ window.__labStackEyeTick=tick;
+ window.__labStackEyeState=function(){ var r=rowOf(); return {row:!!r, paused:!!(r&&r.classList.contains('paused')), edit:editOn(), mods:modsOf()} };
 })();
 </script>
 </body></html>
