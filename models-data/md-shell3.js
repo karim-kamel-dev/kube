@@ -419,11 +419,31 @@
  function fillWin(k){
   var w=winBox(k,''), bd=w.body; bd.innerHTML='';
   if(k==='library'){
-   [['شخصيات',function(){ kvApi.showMessage('الشخصيات هتيجي في المكتبة'); closeWin() }],
-    ['UV',function(){ kvApi.showMessage('UV هتيجي في المكتبة'); closeWin() }],
-    ['قياس',function(){ kvApi.showMessage('القياس بقى أرقام حيّة في سطر الأبعاد'); closeWin() }],
+   /* generation 22: the view-mode bar is the first thing after the library header: 224x44, three 72x44
+      cells with two 4px gaps (سوليد | ماتيريال | رندر) */
+   var bar=d.createElement('div'); bar.id='kv-lib-modes';
+   bar.style.cssText='display:flex;gap:4px;width:224px;height:44px;flex:0 0 44px;margin:8px 0 4px;padding:0;box-sizing:border-box';
+   ['سوليد','ماتيريال','رندر'].forEach(function(nm,i){
+    var c=d.createElement('button'); c.className='vm'; c.textContent=nm;
+    c.style.cssText='width:72px;height:44px;flex:0 0 72px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 13px/19px '+FONT+';padding:0';
+    if(i===0){ c.dataset.on='1'; c.style.borderColor='rgba(168,224,99,.42)'; c.style.background='rgba(168,224,99,.15)'; c.style.color='#C9F58C' }
+    c.onclick=function(){
+     [].forEach.call(bar.querySelectorAll('.vm'),function(o){ delete o.dataset.on; o.style.borderColor='rgba(255,255,255,.07)'; o.style.background='rgba(0,0,0,.26)'; o.style.color='#dbe6f2' });
+     c.dataset.on='1'; c.style.borderColor='rgba(168,224,99,.42)'; c.style.background='rgba(168,224,99,.15)'; c.style.color='#C9F58C';
+     window.__kvViewMode=nm;
+    };
+    bar.appendChild(c);
+   });
+   bd.appendChild(bar);
+   [['UV',function(){ kvApi.showMessage('UV هتيجي في المكتبة'); closeWin() }],
     ['عرض',function(){ kvApi.showMessage('العرض دخل نافذة الرندر'); closeWin() }]
    ].forEach(function(r){ bd.appendChild(winRow(r[0],r[1])) });
+   /* the list ends with the two sections; their rows are not in the document yet */
+   ['قياس','شخصيات'].forEach(function(nm){
+    var h=d.createElement('div'); h.className='sec'; h.textContent=nm;
+    h.style.cssText='width:224px;height:32px;flex:0 0 32px;display:flex;align-items:center;padding:0 2px;font:600 12px/18px '+FONT+';color:#9BA7B7;box-sizing:border-box;border-top:1px solid rgba(255,255,255,.05)';
+    bd.appendChild(h);
+   });
   }
   if(k==='add'){
    ['مكعب','كورة','أسطوانة','مستوى'].forEach(function(n){
