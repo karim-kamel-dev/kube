@@ -6849,7 +6849,7 @@ window.edApi={topo:topoAudit,enter,exit,
   try{if(k==='scale')hndScaleBegin()}catch(e){}
   return {tool:hndTool,armed:true}},
  setPivot:(v)=>{pivotOverride=v?(v.isVector3?v.clone():(Array.isArray(v)?new THREE.Vector3(+v[0]||0,+v[1]||0,+v[2]||0):new THREE.Vector3(+v.x||0,+v.y||0,+v.z||0))):null;return pivotOverride?pivotOverride.toArray():null},
- getPivot:()=>pivotOverride?pivotOverride.toArray():null,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:()=>lastSurf,mark:surfMark,knife:knifeCut,knifepath:knifePath,kpts:()=>kpPts.map(p=>p.map(v=>+v.toFixed(4))),karm:(v)=>{if(v===true){kpArm=true;kpPts=[];kpPaint()}else if(v===false)kpOff();return {arm:kpArm,n:kpPts.length}},spin:spinSel,cur:()=>obj,mode:()=>mode,setMode,tapAt,extrude:extrudeSel,extrudeslide:extrudeSlide,extrudenorm:extrudeNormalSel,extrudeindiv:extrudeIndivSel,inset:insetSel,subdivide:subdivideSel,bridge:bridgeSel,symmetrize:symmetrizeSel,inseteach:insetEach,insetregion:insetRegion,holeauto:holeSel,merge:mergeByDistance,shade:shadeSel,weld:weldTJunctions,crease:creaseSel,del:deleteSel,dissolve:dissolveFaces,fill:fillSel,insetslide:insetSlide,bevel:bevelSel,loopcut:loopCutSel,loopslide:loopSlide,lock:(a)=>{lockAxis=a||null;paintBar();return lockAxis},lockAxis:()=>lockAxis,screen:()=>core?core.V.map(v=>{const s=scr(v.p);return [Math.round(s.x),Math.round(s.y)]}):[],pts:()=>selVerts().map(i=>({i,p:core.V[i].p.toArray().map(v=>+v.toFixed(3))})),moves:()=>window.__edMoves||0,tj:()=>{if(!core)return 0;let n=0;const ab=new THREE.Vector3(),ap=new THREE.Vector3();core.E.forEach(e=>{const A=core.V[e.a].p,B=core.V[e.b].p;ab.subVectors(B,A);const L2=ab.lengthSq();if(L2<1e-12)return;core.V.forEach((v,i)=>{if(i===e.a||i===e.b)return;const t=ap.subVectors(v.p,A).dot(ab)/L2;if(t<=.02||t>=.98)return;const q=A.clone().addScaledVector(ab,t);if(q.distanceTo(v.p)<1.5e-3)n++})});return n},dragpx:()=>({loop:(lcSnap&&lcSnap.px)||0,inset:(inSnap&&inSnap.px)||0}),faces:()=>core?core.F.map((f,i)=>({i,n:f.n.toArray().map(v=>+v.toFixed(2))})):[],fcent:()=>core?core.F.map(F=>{const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));return k?[+(c.x/k).toFixed(3),+(c.y/k).toFixed(3),+(c.z/k).toFixed(3)]:null}):[],selVset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.V[i]);if(L.length&&mode!=='v')setMode('v');selV.clear();L.forEach(i=>selV.add(i));paintSel();hud();return selV.size},selFset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.F[i]);if(L.length&&mode!=='f')setMode('f');selF.clear();L.forEach(i=>selF.add(i));paintSel();hud();return selF.size},selEset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.E[i]);if(L.length&&mode!=='e')setMode('e');selE.clear();L.forEach(i=>selE.add(i));paintSel();hud();return selE.size},faceLoop:(fi)=>{if(!core)return null;const l=core.loopOf(fi);return l?l.slice():null},join:joinObjects,joinAudit:()=>window.__joinAudit||null,faceUnion:(fi)=>{if(!core||!core.F[fi])return null;return core.unionLoops(core.F[fi].t)},mergeAudit:()=>{window.__mergeAudit=[];return true},merged:()=>window.__mergeAudit||[],cageSrc:()=>{if(!core)return null;const out=[];core.meshes.forEach(m=>{const rr=(m.userData&&m.userData.edCage&&m.userData.edCage.rings)||[];rr.forEach((x,i)=>{if(x&&x.src)out.push({ring:i,n:x.v.length,src:x.src.length})})});return out},faceLoops:()=>core?core.F.map((f,i)=>core.loopOf(i)||[]):[],edges:()=>core?core.E.map(e=>({a:e.a,b:e.b,t:(e.t||[]).length,pa:core.V[e.a].p.toArray().map(v=>+v.toFixed(4)),pb:core.V[e.b].p.toArray().map(v=>+v.toFixed(4))})):[],state:()=>({on,mode,obj:obj&&obj.userData&&obj.userData.name,v:selV.size,e:selE.size,f:selF.size,V:core?core.V.length:0,E:core?core.E.length:0,F:core?core.F.length:0,T:core?core.T.length:0}),
+ getPivot:()=>pivotOverride?pivotOverride.toArray():null,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:()=>lastSurf,mark:surfMark,knife:knifeCut,knifepath:knifePath,kpts:()=>kpPts.map(p=>p.map(v=>+v.toFixed(4))),karm:(v)=>{if(v===true){kpArm=true;kpPts=[];kpPaint()}else if(v===false)kpOff();return {arm:kpArm,n:kpPts.length}},spin:spinSel,cur:()=>obj,mode:()=>mode,setMode,tapAt,extrude:extrudeSel,extrudeslide:extrudeSlide,extrudenorm:extrudeNormalSel,extrudeindiv:extrudeIndivSel,inset:insetSel,subdivide:subdivideSel,bridge:bridgeSel,symmetrize:symmetrizeSel,inseteach:insetEach,insetregion:insetRegion,holeauto:holeSel,merge:mergeByDistance,shade:shadeSel,weld:weldTJunctions,crease:creaseSel,del:deleteSel,dissolve:dissolveFaces,fill:fillSel,insetslide:insetSlide,bevel:bevelSel,loopcut:loopCutSel,loopslide:loopSlide,lock:(a)=>{lockAxis=a||null;paintBar();return lockAxis},lockAxis:()=>lockAxis,screen:()=>core?core.V.map(v=>{const s=scr(v.p);return [Math.round(s.x),Math.round(s.y)]}):[],pts:()=>selVerts().map(i=>({i,p:core.V[i].p.toArray().map(v=>+v.toFixed(3))})),moves:()=>window.__edMoves||0,tj:()=>{if(!core)return 0;let n=0;const ab=new THREE.Vector3(),ap=new THREE.Vector3();core.E.forEach(e=>{const A=core.V[e.a].p,B=core.V[e.b].p;ab.subVectors(B,A);const L2=ab.lengthSq();if(L2<1e-12)return;core.V.forEach((v,i)=>{if(i===e.a||i===e.b)return;const t=ap.subVectors(v.p,A).dot(ab)/L2;if(t<=.02||t>=.98)return;const q=A.clone().addScaledVector(ab,t);if(q.distanceTo(v.p)<1.5e-3)n++})});return n},dragpx:()=>({loop:(lcSnap&&lcSnap.px)||0,inset:(inSnap&&inSnap.px)||0}),faces:()=>core?core.F.map((f,i)=>({i,n:f.n.toArray().map(v=>+v.toFixed(2))})):[],fcent:()=>core?core.F.map(F=>{const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));return k?[+(c.x/k).toFixed(3),+(c.y/k).toFixed(3),+(c.z/k).toFixed(3)]:null}):[],selVset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.V[i]);if(L.length&&mode!=='v')setMode('v');selV.clear();L.forEach(i=>selV.add(i));paintSel();hud();return selV.size},selFset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.F[i]);if(L.length&&mode!=='f')setMode('f');selF.clear();L.forEach(i=>selF.add(i));paintSel();hud();return selF.size},selEset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.E[i]);if(L.length&&mode!=='e')setMode('e');selE.clear();L.forEach(i=>selE.add(i));paintSel();hud();return selE.size},faceLoop:(fi)=>{if(!core)return null;const l=core.loopOf(fi);return l?l.slice():null},join:joinObjects,joinAudit:()=>window.__joinAudit||null,faceUnion:(fi)=>{if(!core||!core.F[fi])return null;return core.unionLoops(core.F[fi].t)},mergeAudit:()=>{window.__mergeAudit=[];return true},merged:()=>window.__mergeAudit||[],cageSrc:()=>{if(!core)return null;const out=[];core.meshes.forEach(m=>{const rr=(m.userData&&m.userData.edCage&&m.userData.edCage.rings)||[];rr.forEach((x,i)=>{if(x&&x.src)out.push({ring:i,n:x.v.length,src:x.src.length})})});return out},faceLoops:()=>core?core.F.map((f,i)=>core.loopOf(i)||[]):[],selFaces:()=>[...selF],edges:()=>core?core.E.map(e=>({a:e.a,b:e.b,t:(e.t||[]).length,pa:core.V[e.a].p.toArray().map(v=>+v.toFixed(4)),pb:core.V[e.b].p.toArray().map(v=>+v.toFixed(4))})):[],state:()=>({on,mode,obj:obj&&obj.userData&&obj.userData.name,v:selV.size,e:selE.size,f:selF.size,V:core?core.V.length:0,E:core?core.E.length:0,F:core?core.F.length:0,T:core?core.T.length:0}),
  // the osh layer's own numbers, for the tests: edge face counts, twin symmetry, ring closure, and the
  // ring's area against the area of the triangles the face was built from
  osh:()=>core&&core.osh?{V:core.osh.V.length,E:core.osh.E.length,F:core.osh.F.length,HE:core.osh.HE.length,orphan:core.osh.orphan.length}:null,
@@ -7322,7 +7322,25 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
      const st=window.edApi.state();
      const cuts=Math.max(1,Math.min(6,(window.SUBD_CUTS|0)||1));
      const sel=st.f||0;
-     pre={F:st.F,sel,cuts,exp:st.F-sel+sel*Math.pow(cuts+1,2)};
+     // the neighbours move too. A cut edge belongs to two faces, and the face on the far side is split
+     // by Blender's own pattern (bmo_subdivide.cc, quad_1edge_split): numcuts+2 faces when the count is
+     // odd, numcuts+1 when it is even. Counting only the selected face's cells is why this guard wanted
+     // 9 faces on a cube where Blender's rule gives 17, and refused every real cut on a closed mesh.
+     let neigh=0;
+     try{
+      const L=window.edApi.faceLoops();
+      const sf=new Set(window.edApi.selFaces?window.edApi.selFaces():[]);
+      const ekk=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+      const owner=new Map();
+      L.forEach((l,fi)=>{for(let i=0;i<l.length;i++){const kk=ekk(l[i],l[(i+1)%l.length]);let arr=owner.get(kk);if(!arr){arr=[];owner.set(kk,arr)}arr.push(fi)}});
+      const nb=new Set();
+      sf.forEach(fi=>{const l=L[fi];if(!l)return;
+       for(let i=0;i<l.length;i++){const kk=ekk(l[i],l[(i+1)%l.length]);
+        (owner.get(kk)||[]).forEach(fj=>{if(!sf.has(fj))nb.add(fj)})}});
+      neigh=nb.size;
+     }catch(e){neigh=0}
+     const gain=(cuts%2)?cuts+1:cuts;
+     pre={F:st.F,sel,cuts,neigh,exp:st.F-sel+sel*Math.pow(cuts+1,2)+neigh*gain};
     }catch(e){pre=null}
    }
    let r=false;
@@ -7331,8 +7349,10 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
    if(r&&pre){
     try{
      const st=window.edApi.state(),o=window.edApi.oshCheck(),L=window.edApi.faceLoops();
-     const allQuads=L.every(function(l){return l.length===4});
-     const bad=(st.F!==pre.exp)||(o&&o.orphan&&o.orphan.length)||!allQuads;
+     // not "every face is a quad": Blender's own pattern leaves triangles when the cut count is odd
+     // ("if it's odd, the middle face is a quad, otherwise it's a triangle"), so that test refused
+     // correct results on any odd count.
+     const bad=(st.F!==pre.exp)||(o&&o.orphan&&o.orphan.length);
      if(bad){
       // undo() needs a snapshot newer than the one it restores, and the op has not committed one yet,
       // so this branch used to say "اترجع زي ما كان" while the mesh stayed exactly as the op left it.
@@ -7349,6 +7369,11 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
     return false;
    }
    if(!r&&!said){try{if(window.toast)window.toast('العملية دي مش ممكنة على الاختيار ده')}catch(e){}}
+   // the snapshot: the ops are wrapped inside the closure so a button call commits one, but edApi holds
+   // the unwrapped function, so anything coming in through edApi changed the mesh and left the history
+   // with nothing to go back to. Measured: subdivide through edApi returned true and undo() then
+   // answered false.
+   if(r){try{histCommit()}catch(e){}}
    return r;
   };
  });

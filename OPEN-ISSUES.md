@@ -266,3 +266,23 @@ did nothing. Now the same op returns false and the mesh is back to 8V/12E/6F/12T
 The subdivide itself still produces 17 faces where the rule wants 9 - that is the next thing to fix;
 the rollback at least tells the truth while it is broken. `edApi.restore()` restores the current
 snapshot and is what the guard uses now.
+
+## 11. The subdivide guard expected 9 faces where Blender's rule gives 17 (fixed 2026-12-09)
+
+The guard around `subdivide` counted only the selected face's cells: `F - sel + sel*(cuts+1)^2`,
+which is 9 for one cut on one face of a cube. A cut edge belongs to two faces, and Blender splits the
+face on the far side too - `bmo_subdivide.cc`, `quad_1edge_split`: "if it's odd, the middle face is a
+quad, otherwise it's a triangle", giving numcuts+2 faces for an odd count and numcuts+1 for an even
+one. On a cube that is 4 cells + four neighbours at 3 faces each + the face opposite = 17, and the
+guard refused every one of those as a wreck.
+
+The guard now counts the faces on the far side of every cut edge (four neighbours, gain 2 each at one
+cut, so 9 + 8 = 17) and no longer demands that every face be four-sided, because Blender's own odd
+pattern leaves triangles. Measured after: a cube with one face selected and one cut returns true and
+lands 13V/28E/17F/22T (12 three-sided faces, 5 quads), 0 open, 0 flipped, 0 non-manifold, 0
+duplicate, 0 zero-area. mod-test 70/0.
+
+Still open: `undo()` after an op that came in through `edApi` answers false, so nothing goes back.
+The ops are wrapped inside the closure to commit a snapshot, but `edApi` holds the unwrapped
+function, so that path never commits. `histCommit()` was added to the edApi wrapper but this is not
+proven yet - the probe could not read the stack (`edApi.hist` is not the stack object).
