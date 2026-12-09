@@ -326,7 +326,7 @@ var hndEl=null,hndStalkEl=null,hndBaseEl=null,hnd=null,hndTool='extrude',hndPend
 // one handle, one gesture: a tool declares how screen pixels become its own parameter, so adding a
 // tool is adding a line here and never a branch inside the drag. extrude is wired; inset, scale and
 // bevel get their begin/slide the day those tools grow one, and their map is already written.
-let hndScaleSnap=null;
+let hndScaleSnap=null,hndBvTap=null,hndBvWidth=null;
 var HND_TOOLS={
  extrude:{label:'سحب',p:'extrude',begin:()=>extrudeSel(),slide:()=>extrudeSlide(),
   map:(dx,c)=>dx/Math.max(40,c.px||180)*c.diag},
@@ -334,7 +334,8 @@ var HND_TOOLS={
   map:(dx,c)=>Math.abs(dx)/Math.max(40,c.px||180)*c.diag},
  scale:{label:'حجم',p:'hndscale',begin:()=>hndScaleBegin(),slide:()=>hndScaleSlide(),
   map:(dx)=>Math.max(.1,1+dx/220)},
- bevel:{label:'شطف',p:null,begin:null,slide:null,map:(dx,c)=>Math.max(0,dx/Math.max(40,c.px||180)*c.diag)}
+ bevel:{label:'شطف',p:'hndbevel',begin:()=>hndBvTap?hndBvTap():false,slide:()=>hndBvWidth?hndBvWidth(pGet('hndbevel')):false,
+  map:(dx,c)=>Math.max(0,dx/Math.max(40,c.px||180)*c.diag)}
 };
 // scale: the same drag distance as the extrude, read as a factor about the selection's own centre.
 // The start positions are kept so every move scales the original, never the last frame.
@@ -346,6 +347,21 @@ function hndScaleBegin(){
  const c=new THREE.Vector3();vs.forEach(i=>c.add(core.V[i].p));c.multiplyScalar(1/vs.length);
  hndScaleSnap={c:c,vs:vs.map(i=>({i:i,p:core.V[i].p.clone()}))};
  return true;
+}
+function edgeBisector(ei){
+ const E0=core&&core.E[ei];if(!E0)return null;
+ const ns=[];
+ (E0.t||[]).forEach(ti=>{const fi=core.fOf[ti];const F0=core.F[fi];if(F0&&F0.n)ns.push(F0.n.clone())});
+ if(!ns.length)return null;
+ const a=new THREE.Vector3();ns.forEach(n=>a.add(n));
+ if(a.lengthSq()<1e-9)return null;
+ a.normalize();
+ let nx=0,ny=-1,px=0;
+ try{const p0=core.V[E0.a].p.clone();const s0=scr(p0),s1=scr(p0.clone().add(a.clone().multiplyScalar(0.05)));
+  const L=Math.hypot(s1.x-s0.x,s1.y-s0.y);px=L;
+  if(L>0.5){nx=(s1.x-s0.x)/L;ny=(s1.y-s0.y)/L}}catch(e){}
+ let dot=1;try{const vd=cam.getWorldDirection(new THREE.Vector3());dot=Math.abs(a.dot(vd))}catch(e){}
+ return {axis:'n',sign:1,nx:nx,ny:ny,px:px,dir:a,dot:dot};
 }
 function hndSelVerts(){
  const s=new Set();
@@ -383,10 +399,17 @@ function hndPaint(){
   window.addEventListener('pointerup',hndUp,true);
   window.addEventListener('pointercancel',hndUp,true);
  }
- if(!on||!core||selF.size!==1){hndEl.classList.remove('on');hndStalkEl.classList.remove('on');hndBaseEl.classList.remove('on');return}
- const fi=selF.values().next().value;
- const ax=faceDragAxis(fi);
- const c=hndFaceCentre(fi);
+ const edgeMode=!!(selE.size===1&&selF.size===0);
+ if(!on||!core||(selF.size!==1&&!edgeMode&&!hnd)){hndEl.classList.remove('on');hndStalkEl.classList.remove('on');hndBaseEl.classList.remove('on');return}
+ let fi=-1,ax=null,c=null;
+ if(edgeMode){
+  const ei=selE.values().next().value,E0=core.E[ei];
+  if(E0){c=core.V[E0.a].p.clone().add(core.V[E0.b].p).multiplyScalar(.5);ax=edgeBisector(ei)}
+ }else{
+  fi=selF.values().next().value;
+  ax=faceDragAxis(fi);
+  c=hndFaceCentre(fi);
+ }
  if(!ax||!c){hndEl.classList.remove('on');hndStalkEl.classList.remove('on');hndBaseEl.classList.remove('on');return}
  const s0=scr(c);
  // on exactly the faces whose bare drag is refused, the arrow stands up from the face and an upward
@@ -570,7 +593,7 @@ const SEL_MENU={
     ['إنسِت',()=>{hndTool='inset';return insetSel()}],
     ['حجم',()=>{hndTool='scale';hndPend='scale';hist.hold=true;pSet('hndscale',1);pSync();edNumShow('hndscale');edNumPaint();return true}],['إنسِت منطقة',()=>insetRegion()],['إنسِت فردي',()=>insetEach()],
     ['دوبان',()=>dissolveFaces()],['حذف وش',()=>deleteSel('f')],['تقسيم',()=>subdivideSel()]],
- e:[['شطف',()=>bevelSel()],['حلقة',()=>loopCutSel()],['سلايد الحلقة',()=>loopSlide()],
+ e:[['شطف',()=>{hndTool='bevel';hndPend='bevel';hist.hold=true;return hndBvTap?hndBvTap():false}],['حلقة',()=>loopCutSel()],['سلايد الحلقة',()=>loopSlide()],
     ['طيّة',()=>creaseSel()],['حذف ضلع',()=>deleteSel('e')],['تقسيم',()=>subdivideSel()]],
  b:[['دمج',()=>mergeByDistance()],['تناظر',()=>symmetrizeSel()]],
 };
@@ -745,7 +768,7 @@ const PKEY='kk-ed-params';
 let PV={};try{PV=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){PV={}}
 const pGet=k=>(PV[k]===undefined||PV[k]===null||PV[k]==='')?null:+PV[k];
 const pSet=(k,v)=>{if(v===null||v===undefined||v===''||!isFinite(+v))delete PV[k];else PV[k]=+v;try{localStorage.setItem(PKEY,JSON.stringify(PV))}catch(e){}};
-const PDEF={hndscale:{t:'حجم',st:.01,min:.1,max:5},symaxis:{t:'محور',st:1,min:0,max:2},symdir:{t:'جهة',st:2,min:-1,max:1},extrude:{t:'سحب',st:.01,min:-5,max:5},inset:{t:'إنسِت',st:.01,min:.001,max:5},insdepth:{t:'عمق',st:.01,min:-5,max:5},loopcut:{t:'حلقة',st:.05,min:.05,max:.95},loopcuts:{t:'قطعات',st:1,min:1,max:8},merge:{t:'دمج',st:.001,min:.0001,max:.5},spinang:{t:'زاوية اللف',st:15,min:-360,max:360},spinsteps:{t:'خطوات اللف',st:1,min:1,max:32},shadeang:{t:'زاوية',st:5,min:1,max:180},crease:{t:'طيّة',st:.1,min:0,max:1},surfang:{t:'سطح',st:5,min:1,max:180}};
+const PDEF={hndscale:{t:'حجم',st:.01,min:.1,max:5},hndbevel:{t:'شطف',st:.01,min:.001,max:5},symaxis:{t:'محور',st:1,min:0,max:2},symdir:{t:'جهة',st:2,min:-1,max:1},extrude:{t:'سحب',st:.01,min:-5,max:5},inset:{t:'إنسِت',st:.01,min:.001,max:5},insdepth:{t:'عمق',st:.01,min:-5,max:5},loopcut:{t:'حلقة',st:.05,min:.05,max:.95},loopcuts:{t:'قطعات',st:1,min:1,max:8},merge:{t:'دمج',st:.001,min:.0001,max:.5},spinang:{t:'زاوية اللف',st:15,min:-360,max:360},spinsteps:{t:'خطوات اللف',st:1,min:1,max:32},shadeang:{t:'زاوية',st:5,min:1,max:180},crease:{t:'طيّة',st:.1,min:0,max:1},surfang:{t:'سطح',st:5,min:1,max:180}};
 // ---- the bar's one shared number (audit section 6, item 1) ----
 // Blender gives every operator its own number in the Adjust Last Operation panel and lets you drag it.
 // On a phone a wall of ten boxes is the wrong shape, so the bar has ONE field: its label, step and
@@ -1011,9 +1034,13 @@ function bar_(){
  const bvLoad=s=>{
   s.g.forEach(g=>{try{g[0].geometry.dispose()}catch(e){}g[0].geometry=g[1].clone()});
   core=buildCore(core.meshes);
+  // setMode drops the sets the new mode does not own, so it runs before the restore: with the automatic
+  // type on an edge lives in selE while the mode still reads 'v', and restoring first then switching
+  // wiped the very selection the scrub is about to bevel again
+  setMode(s.mode);
   selV.clear();selE.clear();selF.clear();
   s.sv.forEach(i=>selV.add(i));s.se.forEach(i=>selE.add(i));s.sf.forEach(i=>selF.add(i));
-  setMode(s.mode);paintBase();paintSel();hud();
+  paintBase();paintSel();hud();
  };
  const bvLo=()=>Math.max(1e-4,bvD0*0.2);
  const bvHi=()=>Math.max(bvLo()*1.2,bvD0*3.5);
@@ -1044,6 +1071,18 @@ function bar_(){
   bvSet(bvPof(d));bvv.textContent=d.toFixed(3);
  };
  bv.addEventListener('click',ev=>{ev.preventDefault();bvTap()});
+ // the handle drives the same scrub the knob does, with the same width quantity
+ hndBvTap=bvTap;
+ hndBvWidth=d=>{
+  if(!bvS0)return false;
+  const w0=Math.max(0.001,Math.min(5,+d||0));
+  window.BEVEL_D=w0;
+  bvLoad(bvS0);
+  bevelSel();
+  const w=(window.__vmD>0?window.__vmD:w0);
+  bvw.classList.add('on');bvSet(bvPof(w));bvv.textContent=w.toFixed(3);
+  return true;
+ };
  bvt.addEventListener('touchstart',ev=>{ev.preventDefault();ev.stopPropagation();const t=ev.touches[0];if(t)bvDownAt(t.clientX)},{passive:false});
  bvt.addEventListener('touchmove',ev=>{ev.preventDefault();const t=ev.touches[0];if(t)bvMoveTo(t.clientX)},{passive:false});
  bvt.addEventListener('touchend',ev=>{ev.preventDefault();bvUp()},{passive:false});
@@ -3725,6 +3764,16 @@ if(typeof _sel==='function')window.select=function(o){if(on&&o&&o!==obj)return;r
 // ---- شطف (bevel): cut the selected edges. Work is per FACE (a merged coplanar face moves as one),
 //      and every corner becomes one point per adjacent face, so the chamfer closes instead of tearing.
 function bevelSel(){
+ // a face selection means its boundary loop: that is what a person means by bevelling a face, and the
+ // engine's bevel runs on edges. Derived here, not stored, so every restore-then-reapply pass of the
+ // scrub rebuilds the same edge set from the snapshot instead of depending on the last pass's leftovers.
+ if(!selE.size&&selF.size&&core){
+  const em=new Map();core.E.forEach((e,i)=>{em.set(e.a+'_'+e.b,i);em.set(e.b+'_'+e.a,i)});
+  selF.forEach(fi=>{const l=core.loopOf(fi)||[];
+   for(let k=0;k<l.length;k++){const a=l[k],b=l[(k+1)%l.length],ei=em.get(a+'_'+b);
+    if(ei!==undefined)selE.add(ei)}});
+  if(selE.size)paintSel();
+ }
  if(!selE.size){if(window.alert)alert('اختار ضلع أو أكتر (وضع الضلع) وبعدها شطف');return false}
  const BK=(a,b)=>a<b?a+'_'+b:b+'_'+a;
  const bev=new Set();let sum=0,cnt=0,minL=1e9;
