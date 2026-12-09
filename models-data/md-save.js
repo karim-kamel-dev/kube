@@ -19,7 +19,22 @@ function open(){return new Promise(res=>{try{const r=indexedDB.open(DB,1);
 function all(){return new Promise(res=>{if(!ok)return res([]);try{const q=db.transaction(ST,'readonly').objectStore(ST).getAll();q.onsuccess=()=>res((q.result||[]).sort((a,b)=>b.t-a.t));q.onerror=()=>res([])}catch(e){res([])}})}
 function put(rec){return new Promise(res=>{if(!ok)return res(false);try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).add(rec);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
 function del(id){return new Promise(res=>{if(!ok)return res(false);try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).delete(id);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
-function snap(){try{return window.sceneData?sceneData():null}catch(e){return null}}
+/* an imported GLB is an item in the scene but sceneData() leaves it out (ready-room-v2.html:1527 filters
+   userData.glb; only cars and pm models come back through their own savers). Until the bytes can be kept,
+   the loss is said out loud: in the save note, in a toast on every manual save, and inside the saved file
+   as LOST, so opening that file later says what it was missing. */
+let quiet=0;
+function lostModels(){try{return items.filter(o=>o&&o.userData&&o.userData.glb&&!o.userData.car&&!o.userData.pm&&!o.userData.room).map(o=>o.userData.name||'موديل')}catch(e){return[]}}
+function lostText(l){return l.length+' موديل مستورد مش في الحفظ ('+l.slice(0,3).join('، ')+(l.length>3?'…':'')+')'}
+function wrapSceneData(){
+  const o=window.sceneData;if(typeof o!=='function'||o.__kkLoss)return;
+  const w=function(){const r=o.apply(this,arguments);
+    try{const l=lostModels();if(r&&typeof r==='object'){if(l.length)r.LOST=l;else delete r.LOST}
+      if(!quiet&&l.length)toast('⚠️ '+lostText(l)+' — ابقى استوردهم تاني بعد الفتح',9000)}catch(e){}
+    return r};
+  w.__kkLoss=1;window.sceneData=w;
+}
+function snap(){quiet++;try{return window.sceneData?sceneData():null}catch(e){return null}finally{quiet--}}
 // what is on screen right now, as the string save() compares against: nothing is recorded until the
 // scene differs from this
 function seedLast(){const d=snap();if(!d)return false;try{last=JSON.stringify(d);return true}catch(e){return false}}
@@ -80,7 +95,7 @@ function restore(r){
     if(!window.loadRoom)return toast('التحميل مش جاهز');
     loadRoom(JSON.parse(JSON.stringify(r.data)));
     last=JSON.stringify(r.data);
-    toast('✅ رجعت نسخة '+hhmm(r.t),3000);
+    toast('✅ رجعت نسخة '+hhmm(r.t)+((r.data&&r.data.LOST&&r.data.LOST.length)?' — ناقصها '+lostText(r.data.LOST):''),r.data&&r.data.LOST&&r.data.LOST.length?9000:3000);
   }catch(e){toast('مش عرفت أرجّع النسخة: '+e.message,5000)}
 }
 
@@ -130,7 +145,7 @@ async function save(){
   if(saving)return;
   const d=snap();if(!d)return;
   let js;try{js=JSON.stringify(d)}catch(e){return}
-  if(js===last){return}
+  if(js===last){paintLost();return}
   saving=true;
   const t0=performance.now();
   const done=await put({t:Date.now(),size:js.length,data:d});
@@ -139,15 +154,23 @@ async function save(){
     const a=await all();
     for(const r of a.slice(KEEP))await del(r.id);
     if(note)note.textContent='💾 محفوظ '+hhmm(lastT)+' · '+a.slice(0,KEEP).length+' نسخ';
+    paintLost();
     if(cnt)cnt.textContent='🕘 النسخ ('+Math.min(a.length,KEEP)+')';
   }
   saving=false;
   if(ms>400&&gap<12000){gap=Math.min(12000,gap*2);restart()}
 }
+function paintLost(){
+  try{const l=lostModels();if(!note)return;
+    let w=$('kksvlost');
+    if(!l.length){if(w)w.remove();return}
+    if(!w){w=document.createElement('span');w.id='kksvlost';w.style.cssText='display:block;color:#ffb86b;font-size:11px;margin:0 4px';note.after(w)}
+    w.textContent='⚠️ '+lostText(l)}catch(e){}
+}
 function restart(){if(iv)clearInterval(iv);iv=setInterval(save,gap)}
 async function boot(){
   const okdb=await open();
-  ui();
+  ui();wrapSceneData();
   if(!okdb){if(note)note.textContent='⚠️ الحفظ التلقائي مقفول في المتصفح ده';return}
   const fromLink=await fromHash();
   const a=fromLink?[]:await all();
