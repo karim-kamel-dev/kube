@@ -8,7 +8,7 @@
  if (window.__labShell3) return; window.__labShell3 = 1;
  if (!/ready-room-lab\.html/.test(location.pathname) && !window.__labShell) return;
  /* the build fingerprint the hud shows for three seconds on load: the short commit that carries this file */
- window.__SHELL_BUILD = 'ca1e44e';
+ window.__SHELL_BUILD = 'bdd21d7';
  var d = document;
  /* the page sets these before boot; set them here too so a regenerated page still gets them */
  ['Lib','ModsWin','Props','Rail','Ref','RefSave','ShareCap','StackEye','SvToast'].forEach(function(k){
