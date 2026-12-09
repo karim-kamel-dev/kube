@@ -80,9 +80,9 @@
 
   /* ---- the card: a panel that belongs to the step, not a sheet over the model ---- */
   '#ks-card{position:fixed;left:8px;right:8px;bottom:calc('+(BAR+GAP+STEP+8)+'px + env(safe-area-inset-bottom));',
-  '  max-height:44vh;overflow:auto;z-index:90;display:none;box-sizing:border-box;',
-  '  background:rgba(18,19,23,.97);border:1px solid rgba(255,255,255,.14);border-radius:20px;',
-  '  box-shadow:0 -8px 34px rgba(0,0,0,.55);padding:10px}',
+  '  max-height:30vh;overflow:auto;z-index:90;display:none;box-sizing:border-box;',
+  '  background:rgba(18,19,23,.97);border:1px solid rgba(255,255,255,.14);border-radius:18px;',
+  '  box-shadow:0 -8px 34px rgba(0,0,0,.55);padding:7px}',
   '#ks-card.show{display:block}',
   '#ks-card::-webkit-scrollbar{width:0}',
   /* the app styles #rs-live>* as cards inside a sheet; in the card it is just the content */
@@ -90,11 +90,11 @@
   '#ks-card #rs-live>*:not(.rs-cur){display:none!important}',
   /* the layers tree wants the whole width and its own rows */
   '#ks-card #lyp,#ks-card .rs-cur{width:100%!important;max-width:none!important}',
-  '#ks-card h4,#ks-card .ku-h{font-size:12px}',
-  '#ks-card #rs-live button,#ks-card #rs-view button{min-height:36px!important;font-size:11.5px!important;border-radius:12px!important}',
-  '#ks-card #rs-live input:not([type=range]),#ks-card #rs-live select{min-height:34px!important;font-size:12px!important;border-radius:11px!important}',
-  '#ks-card #rs-live>*{padding:8px!important}',
-  '#ks-card #rs-live h1,#ks-card #rs-live h2,#ks-card #rs-live h3{font-size:12.5px!important;margin:2px 0 6px!important}',
+  '#ks-card h4,#ks-card .ku-h{font-size:11px;margin:1px 0 3px}',
+  '#ks-card #rs-live button,#ks-card #rs-view button{min-height:29px!important;font-size:11px!important;border-radius:10px!important;padding:0 8px!important}',
+  '#ks-card #rs-live input:not([type=range]),#ks-card #rs-live select{min-height:28px!important;font-size:11.5px!important;border-radius:9px!important}',
+  '#ks-card #rs-live>*{padding:4px!important}',
+  '#ks-card #rs-live h1,#ks-card #rs-live h2,#ks-card #rs-live h3{font-size:11.5px!important;margin:1px 0 3px!important}',
   /* the card rides up when the step row is not there */
   '#ks-card.nostep{bottom:calc('+(BAR+GAP+8)+'px + env(safe-area-inset-bottom))}',
   /* the way back from a tool's items to the mesh tools */
