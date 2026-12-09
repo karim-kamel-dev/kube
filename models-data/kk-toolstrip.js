@@ -40,6 +40,7 @@
   '#kk-box .rw{display:flex;align-items:center;justify-content:space-between;gap:5px;height:20px}',
   '#kk-box .rw span{font:600 10px system-ui,sans-serif;color:#c8ced7;white-space:nowrap}',
   '#kk-box input{width:44px;height:17px;padding:0 3px;border-radius:5px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.20);',
+  '  touch-action:none;-webkit-user-select:none;user-select:none;',
   '  color:#e9edf2;font:600 10px system-ui,sans-serif;text-align:center;direction:ltr}',
   '#kk-box input::placeholder{color:#7d8794}',
   '#kk-box button.tg{height:17px;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.20);',
@@ -92,10 +93,14 @@
  var SLIDES={inset:1,extrude:1,loopcut:1};
  function slideStore(){try{return JSON.parse(localStorage.getItem('kk-ed-params')||'{}')||{}}catch(e){return {}}}
  function slideRead(key){var v=slideStore()[key];return (v===undefined||v===null||v==='')?'':String(+v)}
+ // the field shows what the app itself is using when the store has nothing yet (a loop cut run
+ // straight from the tile never writes the store, so the field would otherwise stay empty)
+ function slideShown(key){var v=slideRead(key);if(v===''){var pe=pnumEls();v=(pe.inp&&pe.inp.value)||''}return v}
  function slideRow(t){
   var key=t.settings.key;
   row(t.label,function(){
-   var inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';inp.value=slideRead(key);
+   var inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';
+   inp.value=slideShown(key);
    inp.dataset.slide=key;
    inp.addEventListener('change',function(){
     if(inp.value==='')return;
@@ -106,10 +111,14 @@
    });
    inp.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();inp.blur()}});
    var pid=null,lx=0,moved=false;
-   inp.addEventListener('pointerdown',function(ev){pid=ev.pointerId;lx=ev.clientX;moved=false});
+   // edSlideFromPixels reads the delta as the total travel since the gesture started
+   // (m0 + ref*(dx/px)), so this keeps the pointerdown x and sends ev.clientX - startX on every move.
+   // Sending only the slice of each move made the value reset to armed-plus-one-move each time.
+   var sx=0;
+   inp.addEventListener('pointerdown',function(ev){pid=ev.pointerId;lx=ev.clientX;sx=ev.clientX;moved=false});
    inp.addEventListener('pointermove',function(ev){
     if(pid==null||ev.pointerId!==pid)return;
-    var dx=ev.clientX-lx;if(!dx)return;lx=ev.clientX;
+    var dx=ev.clientX-sx;if(!dx)return;
     if(!moved){moved=true;try{inp.blur()}catch(_){};try{inp.setPointerCapture(pid)}catch(_){}}
     ev.preventDefault();
     try{if(window.edSlideFromPixels)window.edSlideFromPixels(t.settings.tool,dx,0)}catch(_){}
@@ -121,7 +130,7 @@
   setInterval(function(){
    if(box.style.display==='none')return;
    var inp=box.querySelector('input[data-slide="'+key+'"]');
-   if(inp&&document.activeElement!==inp)inp.value=slideRead(key);
+   if(inp&&document.activeElement!==inp)inp.value=slideShown(key);
   },300);
  }
 

@@ -256,6 +256,10 @@
    if(p.parentElement!==card){p.__home=p.parentElement;card.appendChild(p)}
    p.style.cssText='position:static;display:flex;flex-direction:column;gap:6px;width:auto;max-width:none;'+
     'max-height:none;overflow:visible;background:transparent;border:0;padding:0;color:#dde';
+   [].slice.call(p.children).forEach(function(ch){
+    var t=(ch.textContent||'').trim();
+    if(t.indexOf('سينما')>=0||t.indexOf('اسحب')>=0)ch.style.display='none';
+   });
   }
   function qualPanelOut(){
    var p=document.getElementById('cinpanel');if(!p)return;
@@ -326,6 +330,7 @@
   chips.addEventListener('click',function(ev){
    var b=ev.target&&ev.target.closest?ev.target.closest('button'):null;if(!b)return;
    var t=(b.textContent||'').trim();
+   if(t==='جودة'){ev.preventDefault();ev.stopPropagation();openQual();return}
    if(t==='أداء'){ev.preventDefault();ev.stopPropagation();openPerf();return}
   },true);
 
@@ -385,7 +390,7 @@
   });
   var moreBtn=mk('button','',meshRow,'ks-more');moreBtn.type='button';moreBtn.title='باقي الإعدادات';moreBtn.textContent='⋯';
   moreBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();meshMore=true;paint()});
-  var meshMore=false,matMore=false,lightMore=false,lmir=null,qmir=null,qualOpen=false,qualMore=false,pmir=null,perfOpen=false,perfMore=false;
+  var meshMore=false,matMore=false,lightMore=false,lmir=null,qmir=null,qualOpen=false,qualMore=false,pmir=null,perfOpen=false,perfMore=false,qualWas=false,perfWas=false;
   var listMore=mk('button','ks-listmore',step);listMore.type='button';listMore.textContent='⋯';listMore.title='باقي الإعدادات';
   listMore.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
@@ -441,8 +446,14 @@
    var appMesh=!document.documentElement.classList.contains('kk-nomodel');
    try{
     if(kk){
-     if(forceChips)kk.style.setProperty('display','none','important');
-     else kk.style.removeProperty('display');
+     // kk-toolstrip's mount() sets the strip's own inline display:flex and the app's gate hides it
+     // with a stylesheet rule, so this file never removes that inline value - it saves it the first
+     // time it has to hide the strip and puts it back afterwards. Removing it let the strip fall to
+     // display:block, which stacked the mode row and the tools row and clipped the tools.
+     if(forceChips){
+      if(!kk.__disp)kk.__disp=kk.style.display||'flex';
+      kk.style.setProperty('display','none','important');
+     }else if(kk.__disp){kk.style.display=kk.__disp}
      meshVis=getComputedStyle(kk).display!=='none'&&kk.getBoundingClientRect().height>0;
     }
    }catch(e){}
@@ -523,26 +534,40 @@
     qmir.style.cssText='display:none;flex:1 1 auto;align-items:center;gap:8px;min-width:0';
    }
    if(qualOpen){
-    var p2=cinePanel();
-    var qb=p2?qualBtn(p2):null;
-    if(!qmir.__built){
-     var qbtn=mk('button','ks-lbtn',qmir);qbtn.type='button';qbtn.__q=1;
-     qbtn.addEventListener('click',function(ev){
-      ev.preventDefault();ev.stopPropagation();
-      var pp=cinePanel();var bb=pp?qualBtn(pp):null;
-      if(bb){try{bb.click()}catch(e){}}
-      if(pp)pp.style.display='none';
-      setTimeout(paint,80);
+    var cp2=cinePanel();
+    qmir.innerHTML='';
+    var hasQ=false;
+    if(cp2){
+     [].slice.call(cp2.querySelectorAll('button')).forEach(function(src){
+      var t=(src.textContent||'').trim();
+      if(t==='×'||t==='✕'||t==='')return;
+      var isQ=/^الجودة/.test(t);
+      var isDof=t.indexOf('عمق الميدان')>=0;
+      var isCol=t.indexOf('تصحيح الألوان')>=0;
+      if(!isQ&&!isDof&&!isCol)return;
+      if(isQ)hasQ=true;
+      var m=mk('button','ks-lbtn',qmir);m.type='button';
+      m.textContent=t.replace(/\([^)]*\)/g,'').replace(/^[^A-Za-z\u0600-\u06FF]+/,'').replace(/\s+/g,' ').trim();
+      m.classList.toggle('on',!/مقفول|مغلق|مقفلة/.test(t));
+      m.addEventListener('click',function(ev){
+       ev.preventDefault();ev.stopPropagation();
+       try{src.click()}catch(e){}
+       var pp=cinePanel();if(pp)pp.style.display='none';
+       setTimeout(paint,90);
+      });
      });
-     var qx=mk('button','ks-lbtn',qmir);qx.type='button';qx.textContent='✕';qx.style.padding='0 10px';
-     qx.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();qualOpen=false;qualMore=false;qualPanelOut();paint()});
-     qmir.__built=true;
     }
-    var qlab=qmir.querySelector('button');if(qlab)qlab.textContent=qualLabel();
+    if(!hasQ){
+     var hint=mk('span','',qmir);
+     hint.textContent='الجودة جوه عمق الميدان';
+     hint.style.cssText='font:600 11px system-ui,sans-serif;color:#8b93a0;padding:0 4px 0 0;white-space:nowrap';
+     qmir.insertBefore(hint,qmir.firstChild);
+    }
+    var qx=mk('button','ks-lbtn',qmir);qx.type='button';qx.textContent='✕';qx.style.padding='0 10px';
+    qx.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();qualOpen=false;qualMore=false;qualPanelOut();paint()});
     if(qualMore)qualPanelIntoCard();else qualPanelOut();
-   }else{
-    qmir.__built=false;qualPanelOut();
-   }
+    qualWas=true;
+   }else if(qualWas){qualWas=false;qualPanelOut()}
    qmir.style.display=qualOpen?'flex':'none';
    if(!pmir){
     pmir=mk('div','ks-lmir',cats);
@@ -567,7 +592,8 @@
     var px=mk('button','ks-lbtn',pmir);px.type='button';px.textContent='✕';px.style.padding='0 10px';
     px.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();perfOpen=false;perfMore=false;perfPanelOut();paint()});
     if(perfMore)perfPanelIntoCard();else perfPanelOut();
-   }else{perfPanelOut()}
+    perfWas=true;
+   }else if(perfWas){perfWas=false;perfPanelOut()}
    pmir.style.display=perfOpen?'flex':'none';
    var listRow=matOpen||lightOpen||qualOpen||perfOpen;
    if(matOpen){tabs.style.setProperty('display','none','important');sw.style.display='flex'}
