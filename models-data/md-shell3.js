@@ -87,13 +87,11 @@
   '#kv-rail.armed .t[data-on="1"]{justify-content:flex-start!important;padding:0 12px 0 0!important}',
   '#kv-rail.armed .t[data-on="1"] .ic{transform:translateX(4px)!important;flex:0 0 48px}',
   '#kv-rail.armed .t[data-on="1"] .nm{display:block!important;position:static!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;padding:0!important;font:500 13px/19px '+FONT+'!important;color:#C9F58C!important;white-space:nowrap}',
-  '#kv-rail .t .dot{position:absolute;left:8px;top:50%;margin-top:-6px;width:12px;height:12px;border-radius:6px;background:#A8E063;display:none}',
-  '#kv-rail .t[data-ed="1"] .dot{display:block}',
   /* gen 48: the armed row wears the colour of the mode it is in. Green is the object mode's accent; in
      edit mode the accent is #C9A0F0, and the document forbids the two on one screen. */
   '#kv-rail.ed .t[data-on="1"]{background:rgba(201,160,240,.2)!important;border:1px solid rgba(201,160,240,.42)!important}',
   '#kv-rail.ed .t[data-on="1"] .nm{color:#C9A0F0!important}',
-  '#kv-rail.ed .t .dot{background:#C9A0F0}',
+  '#kv-rail.ed .t[data-on="1"] .ic{color:#C9A0F0!important}',
   '#kv-rail-controls{border-left:0!important;box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:0!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:9002!important;pointer-events:none!important}',
@@ -485,7 +483,6 @@
    var ic=d.createElement('span'); ic.className='ic';
    var nm=d.createElement('span'); nm.className='nm'; nm.textContent=t.n;
    b.appendChild(ic); b.appendChild(nm);
-   if(t.k==='edit'){ var dt=d.createElement('i'); dt.className='dot'; b.appendChild(dt) }
    var cn=d.createElement('i'); cn.className='cnt'; b.appendChild(cn);
    paintIcon(b,t.k);
    var hp=0, didLong=0;
@@ -556,7 +553,6 @@
   Object.keys(rows).forEach(function(k){
    var b=rows[k]; if(!b)return;
    if(armed===k) b.dataset.on='1'; else delete b.dataset.on;
-   if(k==='edit'){ if(on) b.dataset.ed='1'; else delete b.dataset.ed }
    if(k==='edit'){ var n=selCount(), ce=b.querySelector('.cnt');
     if(ce){ ce.textContent = n>1? String(n) : '';
      if(n>1) b.dataset.cnt='1'; else delete b.dataset.cnt } }
