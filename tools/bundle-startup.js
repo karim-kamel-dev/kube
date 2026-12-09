@@ -90,6 +90,13 @@ const stamp = (hash, t) => norm(t)
 const versionHash = () => {
   const h = crypto.createHash("sha1");
   bundles.forEach((b) => h.update(b.out));
+  // every module under models-data, not only the bundled ones. md-edit.js, md-mods.js and md-ccsurf.js are
+  // served on their own and carry the same ?v=, so a change to one of them has to move the version too -
+  // measured 2026-12-09: an edit to md-edit.js left the hash at 24401104, which would have kept serving the
+  // old file from cache.
+  let mods = [];
+  try { mods = fs.readdirSync(path.join(ROOT, "models-data")).filter((f) => /\.js$/.test(f)).sort(); } catch (e) {}
+  mods.forEach((f) => { try { h.update(f + "\n"); h.update(fs.readFileSync(path.join(ROOT, "models-data", f), "utf8")); } catch (e) {} });
   PAGES.forEach((f) => { try { h.update(norm(fs.readFileSync(f, "utf8"))); } catch (e) {} });
   return h.digest("hex").slice(0, 8);
 };
