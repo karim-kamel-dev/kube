@@ -1274,6 +1274,19 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    pr.appendChild(r);
   }
  }
+ var pnlSaved={};
+ /* while the panel is open the app's own bar (and the body menu that rides on the touch) are hidden, and put
+    back exactly as they were the moment the panel closes - nothing is lost, they are one tap away */
+ function pnlAppHide(){
+  ['ed-bar','ed-selm','ed-tip'].forEach(function(id){
+   var x=d.getElementById(id); if(!x)return;
+   if(!(id in pnlSaved)) pnlSaved[id]=x.style.display||'';
+   x.style.setProperty('display','none','important') }) }
+ function pnlAppShow(){
+  Object.keys(pnlSaved).forEach(function(id){
+   var x=d.getElementById(id); if(!x)return;
+   if(pnlSaved[id]) x.style.setProperty('display',pnlSaved[id],'important'); else x.style.removeProperty('display') });
+  pnlSaved={} }
  var pnlTimer=null;
  function pnlStopSync(){ if(pnlTimer){ clearInterval(pnlTimer); pnlTimer=null } }
  function pnlOpen(){ return !!(pnl&&pnl.style.display==='flex') }
@@ -1286,7 +1299,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   (d.getElementById('kv-windows')||d.body).appendChild(pnlRestore);
   return pnlRestore;
  }
- function pnlClose(){ pnlHidden=false; pnlStopSync(); if(pnl) pnl.style.display='none'; paintLcol() }
+ function pnlClose(){ pnlHidden=false; pnlStopSync(); try{ pnlAppShow() }catch(err){}; if(pnl) pnl.style.display='none'; paintLcol() }
  function paintPanel(){
   var e=edOn(), armed=lcolArmed;
   /* the panel takes the column's place at left 6: while it is open the column is display:none, not covered */
@@ -1294,11 +1307,12 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var colShow=function(){ try{ if(lcol&&edOn()) lcol.style.display='flex' }catch(err){} };
   if(!e){ if(pnl){ pnl.style.display='none' } if(pnlRestore) pnlRestore.style.display='none'; return }
   var el=pnlEl();
-  if(!armed){ pnlHidden=false; el.style.display='none'; if(pnlRestore) pnlRestore.style.display='none'; try{ crawlClose() }catch(err){}; try{ paintDim() }catch(err){}; return }
+  if(!armed){ pnlHidden=false; el.style.display='none'; if(pnlRestore) pnlRestore.style.display='none'; try{ pnlAppShow() }catch(err){}; try{ crawlClose() }catch(err){}; try{ paintDim() }catch(err){}; return }
   if(pnlHidden){
    /* the restore button lands exactly on the hide button's rect: measure it while the panel is still shown */
    var hb=null; try{ hb=el.querySelector('#kv-pnl-hide').getBoundingClientRect() }catch(err){}
    el.style.display='none';
+   try{ pnlAppShow() }catch(err){}
    var rb=pnlRestoreEl(); rb.style.display='flex';
    if(hb&&hb.width){
     rb.style.setProperty('left',Math.round(hb.x)+'px','important');
@@ -1311,7 +1325,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   el.style.display='flex';
   /* while the panel is open it is the only surface in its area: the app's touch menu and tooltip are
      closed, and the panel itself sits above them (9600 > #ed-selm 9500 > #ed-bar 9001) */
-  try{ ['ed-selm','ed-tip'].forEach(function(id){ var x=d.getElementById(id); if(x) x.style.setProperty('display','none','important') }) }catch(err){}
+  try{ pnlAppHide() }catch(err){}
   try{ crawlOpen() }catch(err){}
   try{ paintDim() }catch(err){}
   el.style.setProperty('height',(armed?460:430)+'px','important');
