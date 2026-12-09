@@ -6541,7 +6541,20 @@ function ringHole(segments,diameter,loops){
  // splits the rings, and the face build folds them. Following the boundary's own directions makes each
  // band quad a plain trapezoid - its two radial edges are the lines the boundary already has - and the
  // rim stays a true circle because every point of it is the same distance from the centre.
- const dirs=loop.map(vi=>{const d=core.V[vi].p.clone().sub(c);d.addScaledVector(nrm,-d.dot(nrm));return d.lengthSq()<1e-12?U.clone():d.normalize()});
+ let dirs=loop.map(vi=>{const d=core.V[vi].p.clone().sub(c);d.addScaledVector(nrm,-d.dot(nrm));return d.lengthSq()<1e-12?U.clone():d.normalize()});
+ // The pairing of ring point to boundary point is Blender's bridge rule, not a guess: bm_bridge_best_rotation
+ // (source/blender/bmesh/operators/bmo_bridge.c) tries every rotation of one loop against the other and keeps
+ // the one whose total point-to-point distance is smallest (bm_edgeloop_offset_length sums len_v3v3 per pair).
+ // Taking index 0 against index 0 was tried and it shears the band wherever the boundary spacing is uneven. A
+ // rotation cannot cross the loop, so the pairing stays monotone whatever it picks.
+ {let bestK=0,bestLen=Infinity;
+  for(let k=0;k<S;k++){
+   let sum=0;
+   for(let i=0;i<S;i++)sum+=core.V[loop[i]].p.distanceTo(c.clone().addScaledVector(dirs[(i+k)%S],rad));
+   if(sum<bestLen-1e-9){bestLen=sum;bestK=k}
+  }
+  if(bestK)dirs=dirs.slice(bestK).concat(dirs.slice(0,bestK));
+ }
  // Each ring sits a fixed fraction of the way from the rim to the boundary, measured along the boundary
  // point it is stitched to. A flat multiple of the rim radius was wrong: on a 3x3 block of the 8x8 grid
  // the boundary is only 0.1875 from the centre at the mid-sides, and one support ring at 1.35x a 0.17
@@ -6575,9 +6588,15 @@ function ringHole(segments,diameter,loops){
  // OUTSIDE the block that shares a boundary edge, find that edge in its loop, and note the direction it
  // runs there. Two faces that are wound the same way run their shared edge in opposite directions, so if
  // the neighbour runs it the same way as the boundary walk, the band quads have to be reversed.
+ // Blender does not decide this from one face: bmo_bridge.c collects winding_votes, one vote per edge the
+ // loop shares with an existing face, +1 when that face runs the edge the same way round as the loop and -1
+ // when it runs it backwards, and it flips the loop when the votes say the surrounding geometry disagrees.
+ // A single sample was tried here first and it is what put three faces inside out on the app's 4x4 plane: one
+ // neighbour can be the odd one out. The vote cannot.
  let sameDir=null;
  try{
-  for(let q=0;q<bE.length&&sameDir===null;q++){
+  let votes=0,seen=0;
+  for(let q=0;q<bE.length;q++){
    const e=core.E[bE[q]];
    let fo=-1;
    (e.t||[]).forEach(ti=>{const fi=core.fOf[ti];if(fi!==undefined&&!selF.has(fi)&&fo<0)fo=fi});
@@ -6593,9 +6612,10 @@ function ringHole(segments,diameter,loops){
     if(loop[i2]===e.a&&loop[j2]===e.b){a2=e.a;b2=e.b;break}
     if(loop[i2]===e.b&&loop[j2]===e.a){a2=e.b;b2=e.a;break}
    }
-   if(dirSet.has(a2+'>'+b2))sameDir=false;       // neighbour runs it our way: we are the reversed one
-   else if(dirSet.has(b2+'>'+a2))sameDir=true;   // neighbour runs it the other way: we are right
+   if(dirSet.has(a2+'>'+b2)){votes++;seen++}        // neighbour runs it our way: we are the reversed one
+   else if(dirSet.has(b2+'>'+a2)){votes--;seen++}  // neighbour runs it the other way: we are right
   }
+  if(seen)sameDir=(votes<=0);                     // votes>0 means the block's own walk is the reversed one
  }catch(e){}
  const quadFlip=(sameDir===false);
  for(let k=0;k<rings.length-1;k++){
@@ -6603,7 +6623,16 @@ function ringHole(segments,diameter,loops){
   for(let i=0;i<S;i++){
    const j=(i+1)%S;
    const ia=A1[i],ib=A1[j],ic=B1[j],id=B1[i];
-   const quad=quadFlip?[ia,id,ic,ib]:[ia,ib,ic,id];
+   // the block's own boundary points are core vertices, and a polygon has to name the mesh's geometry
+   // indices instead (a new point is -1-id, which is what writeBack reads). Handing it core vertex ids
+   // was wrong: the core numbers its points in the order it met them, not in the geometry's order, and
+   // on a fresh plane the two disagree for three of the four boundary points. Measured before the fix,
+   // with the polygon's own points dumped: the outer band came out with corners at (0.25,0.5) and
+   // (-0.5,0.25) instead of (0,0.25) and (-0.25,0.25) - three faces at (0,0,-1), one of them a triangle.
+   // The kept faces never had this problem because they were mapped through giOf already.
+   const raw=quadFlip?[ia,id,ic,ib]:[ia,ib,ic,id];
+   const quad=raw.map(x=>x<0?x:giOf(x,m0));
+   if(raw.some((x,n)=>x>=0&&quad[n]<0))continue;
    rec0.polys.push({v:quad,mat:0,top:0,nrm:[nrm.x,nrm.y,nrm.z]});
   }
  }
