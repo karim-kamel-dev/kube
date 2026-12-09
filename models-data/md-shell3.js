@@ -55,6 +55,8 @@
   '#kv-hud .m.on{transform:none;opacity:1}',
   '#kv-hud .m button{width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px}',
   'html,body{font-family:'+FONT+'!important}',
+  'html,body{background:rgb(11,14,18)!important}',
+  '#kv-dialog button{min-width:48px!important;min-height:48px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
   '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
   '#kv-rail{position:fixed!important;right:0!important;top:0!important;bottom:0!important;background:#0B0E12!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:6px 0!important;box-sizing:border-box!important;overflow:hidden!important;overscroll-behavior:contain}',
@@ -68,7 +70,7 @@
   '#kv-rail:not(.armed) .t .nm{display:none!important}',
   '#kv-rail.armed .t .nm{position:static!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;padding:0!important}',
   '#kv-rail.armed .t[data-on="1"] .nm{color:#C9F58C!important}',
-  '#kv-rail-controls{position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:1px solid #1d2735!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
+  '#kv-rail-controls{box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:1px solid #1d2735!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:220!important;pointer-events:none!important}',
   '#kv-window-props{position:fixed!important;left:12px!important;bottom:12px!important;width:min(240px,calc(100vw - 80px))!important;max-height:calc(100vh - 24px)!important;display:none;flex-direction:column!important;background:rgba(11,14,18,.60)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;border:1px solid #1d2735!important;border-radius:16px!important;box-shadow:0 12px 32px rgba(0,0,0,.5)!important;pointer-events:auto!important;overflow:hidden!important}',
@@ -240,7 +242,7 @@
   'kv-rail':['flex','right:0;top:0;bottom:0;width:48px'],
   'kv-rail-controls':['block','right:48px;top:0;bottom:0'],
   'kv-windows':['block','inset:0;pointer-events:none'],
-  'kv-library':['none',''],'kv-uv2d':['none',''],'kv-load':['none',''],'kv-dialog':['none','top:8px;left:6px;right:6px'],'kv-window-stack':['none','']
+  'kv-library':['none',''],'kv-uv2d':['none',''],'kv-load':['none',''],'kv-dialog':['none','top:8px;left:6px;width:min(240px,calc(100vw - 120px))'],'kv-window-stack':['none','']
  };
  function own(){
   Object.keys(REG).forEach(function(id){
@@ -274,13 +276,13 @@
   dlg.style.setProperty('display','block','important');
   dlg.style.setProperty('top','8px','important');
   dlg.style.setProperty('left','6px','important');
-  dlg.style.setProperty('right','6px','important');
+  dlg.style.setProperty('right','auto','important');
   dlg.style.setProperty('bottom','auto','important');
   dlg.style.setProperty('transform','none','important');
-  dlg.style.setProperty('width','auto','important');
+  dlg.style.setProperty('width','min(240px,calc(100vw - 120px))','important');
   dlg.style.setProperty('height','auto','important');
   dlg.style.setProperty('pointer-events','none','important');
-  dlg.style.setProperty('z-index','245','important');
+  dlg.style.setProperty('z-index','200','important');
   t.style.setProperty('position','static','important');
   t.style.setProperty('display','flex','important');
   t.style.setProperty('align-items','center','important');

@@ -81,7 +81,16 @@
   if (!R) missing.push('__kubeRender.renderer / kkR()');
   if (!draw) missing.push('__kubeRender.draw / draw');
   if (!CAM) missing.push('__kubeRender.camera / cam');
-  if (missing.length) { warn('حلقة الرسم مش مربوطة (' + src + ') - ناقص: ' + missing.join(', ')); window.__perf3 = null; return }
+  if (missing.length) {
+   var msg = 'حلقة الرسم مش مربوطة (' + src + ') - ناقص: ' + missing.join(', ');
+   try { console.warn('[kv-perf] ' + msg) } catch (e) {}
+   var told = false;
+   var nag = function(){ if (told) return; told = true;
+    try { if (window.kvApi && window.kvApi.showMessage) window.kvApi.showMessage(msg, 'warn', 4000) } catch (e) {} };
+   window.__perf3 = {source: src, missing: missing, dragStart: nag, dragEnd: function(){}, touch: function(){}, request: nag,
+     frame: function(){ return true }, state: function(){ return {missing: missing} }};
+   return;
+  }
   window.__perf3 = controller(R, CAM, draw);
   window.__perf3.source = src;
  })();
