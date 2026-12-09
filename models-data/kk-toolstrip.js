@@ -94,7 +94,11 @@
   {id:'dissolve', label:'دوبان',   icon:IC.dissolve, panel:'',      settings:null},
   {id:'delface',  label:'حذف وش',  icon:IC.delface,  panel:'',      settings:null},
   {id:'merge',    label:'دمج',     icon:IC.merge,    panel:'ed-mg', settings:PNUM},
-  {id:'crease',   label:'طيّة',    icon:IC.crease,   panel:'',      settings:PNUM}
+  {id:'crease',   label:'طيّة',    icon:IC.crease,   panel:'',      settings:PNUM},
+  /* m25: the face drag follows the face normal by default (Karim: «يبقى في اتجاه الوش عشان المجسم
+     ميتشوهش وفي نفس الوقت يبقى حر»). This tile is the "free" half of that: while it is lit the drag
+     is free in the screen plane again, exactly as it was before. */
+  {id:'free',     label:'حر',      icon:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>', panel:'', settings:null}
  ];
 
  var strip=document.createElement('div');strip.id='kk-strip';
@@ -130,8 +134,17 @@
   onTap(b,()=>pick(t.id));
   toolsEl.appendChild(b);
  });
+ /* m25: while a face drag is running the strip says which drag it is, «محور الوش» or «حر», so the
+    finger never has to guess whether the sideways part of its own movement will do anything. */
+ var grabEl=document.createElement('div');grabEl.id='kk-grab';
+ grabEl.style.cssText='position:absolute;left:8px;top:-26px;padding:3px 9px;border-radius:999px;'+
+  'background:#22252dee!important;color:#c9a0f0!important;font:600 12px system-ui,sans-serif;'+
+  'display:none;pointer-events:none;z-index:5';
+ window.__kkGrabBadge=function(t){try{
+  if(!t){grabEl.style.display='none';return}
+  grabEl.textContent=t;grabEl.style.display='block'}catch(e){}};
  var sep=document.createElement('div');sep.id='kk-sep';
- strip.appendChild(modesEl);strip.appendChild(sep);strip.appendChild(toolsEl);
+ strip.appendChild(modesEl);strip.appendChild(sep);strip.appendChild(toolsEl);strip.appendChild(grabEl);
  // the app's own tap dispatcher listens on window pointerup and clears the mesh selection when a
  // tap hits nothing on the canvas. A tap on the strip or the box must not reach it, or picking a
  // tool would clear the very edge or face the tool needs.
@@ -151,7 +164,9 @@
    b.classList.toggle('on',id==='o'?!on:(on&&mode===id));
   });
  }
- function paint(){[...toolsEl.children].forEach(b=>b.classList.toggle('on',b.dataset.tool===cur))}
+ function paint(){[...toolsEl.children].forEach(b=>{
+  if(b.dataset.tool==='free'){b.classList.toggle('on',!!window.__kkGrabFree);return}
+  b.classList.toggle('on',b.dataset.tool===cur)})}
  function closeBox(){box.style.display='none'}
  function pnumEls(){return {lab:document.getElementById('ed-num-l'),inp:document.getElementById('ed-num-i')}}
 
@@ -220,6 +235,7 @@
  // the panel's own button for a tool: clicking it runs the tool the app's way and, just as
  // important, points the app's single numeric field at that tool's own parameter
  function runTool(t){
+  if(t.id==='free'){window.__kkGrabFree=!window.__kkGrabFree;paint();return true}
   // the extrude button runs on pointerdown, so a plain click on it does nothing: call the tool itself
   if(t.id==='extrude'){try{return !!(window.edApi&&edApi.extrude&&edApi.extrude())}catch(e){}}
   var b=t.panel?document.getElementById(t.panel):null;

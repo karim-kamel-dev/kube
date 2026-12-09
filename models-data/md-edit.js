@@ -792,6 +792,13 @@ function tapAt(x,y){
 // a corner still means the face or the edge behind it. The v/e/f buttons still exist and still work:
 // pressing one turns this off and gives back exactly the old behaviour.
 const SEL_ETOL=12;
+// m24: a corner is a target of its own. The auto-pick used to skip vertices entirely, so a tap on a
+// dot selected the edge behind it and a vertex could only be selected by pressing the dot button
+// first. This is the radius a tap has to land inside, measured from the vertex's own screen point.
+const SEL_VTOL=18;
+// a tap on a dot also lands on the edges that meet there, and one of them measures a hair closer than
+// the dot itself. Without this margin the vertex branch loses that tie to the edge.
+const SEL_VMARGIN=2;
 const SEL_MENU={
  f:[['سحب',()=>{hndTool='extrude';hndPend='extrude';hist.hold=true;return extrudeSel()}],['سحب ⊥',()=>extrudeNormalSel()],['سحب فردي',()=>extrudeIndivSel()],
     ['إنسِت',()=>{hndTool='inset';return insetSel()}],
@@ -881,6 +888,7 @@ function selMenu(x,y,kind){
 }
 function segD(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((x-a.x)*dx+(y-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(x-(a.x+dx*t),y-(a.y+dy*t))}
 function edgeD(x,y,ei){const e=core.E[ei];return segD(x,y,scr(core.V[e.a].p),scr(core.V[e.b].p))}
+function vertexD(x,y,vi){const s=scr(core.V[vi].p);return Math.hypot(s.x-x,s.y-y)}
 function faceD(x,y,fi){let d=1e9;core.T.forEach((t,ti)=>{if(core.fOf[ti]!==fi)return;for(let k=0;k<3;k++){const q=segD(x,y,scr(core.V[t.v[k]].p),scr(core.V[t.v[(k+1)%3]].p));if(q<d)d=q}});return d}
 // the edge band is a share of the face it eats into, not a fixed 12px: a fixed band leaves almost no
 // face to tap on a small object and makes the face edge feel dead on a large one
@@ -892,9 +900,19 @@ function edgeWins(x,y,ei,fi){
  return de<=tol;
 }
 function tapAuto(x,y){
- if(!core){clearSel();hideSelMenu();return}
+  if(!core){clearSel();hideSelMenu();return}
  const fi=pickFace(x,y);
  const ei=pickEdge(x,y,SEL_ETOL);
+ // m24: the nearest vertex wins when the tap is at least as close to it as to the edge behind it,
+ // so tapping a dot selects that dot with no mode button pressed. Away from the corners nothing
+ // changes: a tap mid-edge still takes the edge and a tap inside a face still takes the surface.
+ const vi=pickVertex(x,y,SEL_VTOL);
+ if(vi>=0&&(ei<0||vertexD(x,y,vi)<=edgeD(x,y,ei)+SEL_VMARGIN)){
+  selE.clear();selF.clear();
+  if(selV.has(vi))selV.delete(vi);else selV.add(vi);
+  paintSel();hud();hideSelMenu();
+  return;
+ }
  if(ei>=0&&edgeWins(x,y,ei,fi)){
   selV.clear();selF.clear();
   if(selE.has(ei))selE.delete(ei);else selE.add(ei);
@@ -1862,15 +1880,18 @@ function moveNum(dist,axis){
   softW:(dv.soft||[]).filter(s=>!s.sel).map(s=>+s.w.toFixed(3)),
   at:vs.map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(4)))};
 }
+/* m25: what a drag moves is whatever is actually selected, not what the mode button says. With the
+   auto-pick on, a tap selects a face while the mode is still the default 'v', and keying off the mode
+   made that face impossible to drag at all: the vertex set came back empty and startMove refused. */
 function selVerts(){const s=new Set();
- if(mode==='v')selV.forEach(i=>s.add(i));
- else if(mode==='e')selE.forEach(ei=>{s.add(core.E[ei].a);s.add(core.E[ei].b)});
- else selF.forEach(fi=>core.F[fi].t.forEach(ti=>core.T[ti].v.forEach(v=>s.add(v))));
+ if(selF.size){selF.forEach(fi=>core.F[fi].t.forEach(ti=>core.T[ti].v.forEach(v=>s.add(v))));return [...s]}
+ if(selE.size){selE.forEach(ei=>{s.add(core.E[ei].a);s.add(core.E[ei].b)});return [...s]}
+ selV.forEach(i=>s.add(i));
  return [...s]}
 function hitSel(x,y){
- if(mode==='v'){const i=pickVertex(x,y);return i>=0&&selV.has(i)}
- if(mode==='e'){const i=pickEdge(x,y);return i>=0&&selE.has(i)}
- const f=pickFace(x,y);return f>=0&&selF.has(f);
+ if(selF.size){const f=pickFace(x,y);return f>=0&&selF.has(f)}
+ if(selE.size){const i=pickEdge(x,y);return i>=0&&selE.has(i)}
+ const i=pickVertex(x,y);return i>=0&&selV.has(i);
 }
 function startMove(x,y){
  const vs=selVerts();if(!vs.length)return false;
@@ -1882,8 +1903,16 @@ function startMove(x,y){
  const wpp=hgt/r.height;
  const rl=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0).normalize();
  const ul=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1).normalize();
- const dir=lockAxis?new THREE.Vector3(lockAxis==='x'?1:0,lockAxis==='y'?1:0,lockAxis==='z'?1:0):null;
+ let dir=lockAxis?new THREE.Vector3(lockAxis==='x'?1:0,lockAxis==='y'?1:0,lockAxis==='z'?1:0):null;
+ // m25: a face drag follows the face's own normal by default, so a finger that wanders sideways
+ // slides the face along its axis instead of shearing the body into slivers. The free move is still
+ // there, one tap away on the strip's حر tile (window.__kkGrabFree).
+ if(!dir&&!window.__kkGrabFree&&selF.size){
+  const f0=selF.values().next().value;const F0=core.F[f0];
+  if(F0&&F0.n&&F0.n.lengthSq()>1e-12)dir=F0.n.clone().normalize();
+ }
  dragMv={vs,base,x,y,wpp,rl,ul,dir,ctr:ctr.clone()};
+ try{if(window.__kkGrabBadge)window.__kkGrabBadge(dir?'محور الوش':'حر')}catch(e){}
  if(SOFT.on){
   dragMv.p0=core.V.map(v=>v.p.clone());
   softBuild(dragMv);
@@ -4344,6 +4373,7 @@ window.addEventListener('pointerup',e=>{
  if(!wasTap&&md)try{applyMove(e.clientX,e.clientY)}catch(err){}
 
  d0=null;dragMv=null;
+ try{if(window.__kkGrabBadge)window.__kkGrabBadge('')}catch(e){}
  if(!wasTap&&md)try{
   const sv=(md.soft||[]).filter(s=>!s.sel).map(s=>s.i);
   syncGeom(sv.length?md.vs.concat(sv):md.vs,true);
