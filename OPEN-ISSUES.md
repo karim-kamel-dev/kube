@@ -250,3 +250,19 @@ Two adjacent coplanar faces in one region inset are better but not clean: 18V/35
 faces still three-sided and one 6-gon. Before the change that case read 16V/20E/9F/30T with four
 non-manifold edges, so it is no longer broken, but it is not the two inner quads and six border quads
 it should be.
+
+## 10. The subdivide guard's rollback never rolled anything back (fixed 2026-12-09)
+
+`subdivide` is wrapped in a guard that compares the result with Blender's rule for a face selection
+(`F - sel + sel*(cuts+1)^2`, so 9 faces for one cut on one face of a cube). When the result is wrong
+the guard said "اترجع زي ما كان" and called `edApi.undo()`. That call cannot work there: `undo()`
+needs a snapshot newer than the one it restores, and the op has not committed its snapshot yet, so it
+returns false and the mesh stays exactly as the broken op left it.
+
+Measured on a cube with one face selected: before the fix the op returned false and left 13V/28E/17F/
+22T (12 of the 17 faces three-sided) while the message claimed the mesh was back; `undo()` afterwards
+did nothing. Now the same op returns false and the mesh is back to 8V/12E/6F/12T, the state before it.
+
+The subdivide itself still produces 17 faces where the rule wants 9 - that is the next thing to fix;
+the rollback at least tells the truth while it is broken. `edApi.restore()` restores the current
+snapshot and is what the guard uses now.

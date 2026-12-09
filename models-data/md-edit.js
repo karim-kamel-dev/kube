@@ -6877,7 +6877,7 @@ window.edApi={topo:topoAudit,enter,exit,
   });
   return {V:o.V.length,E:o.E.length,F:o.F.length,HE:o.HE.length,edgeFaces:ef,twinOK,twinBad,boundary,
    ringBad,areaMax:+areaMax.toFixed(6),orphan:o.orphan.length,euler:o.V.length-o.E.length+o.F.length};
- },clearSel,snap:(on_,fix)=>{if(on_!==undefined)snapOn=!!on_;if(fix!==undefined)snapFix=+fix||0;paintSnap();return {on:snapOn,step:snapStep()}},snapState:()=>({on:snapOn,fix:snapFix,step:snapStep(),last:window.__snapLast||null}),cursor:()=>({on:window.cur3.on,p:window.cur3.p.toArray().map(v=>+v.toFixed(3)),armed:curArm}),arm:(v)=>{curArm=!!v;paintCur();return curArm},place:(x,y)=>{const r=placeCursor(x,y);if(r)curArm=false;paintCur();return {ok:r,p:window.cur3.p.toArray().map(v=>+v.toFixed(3))}},moveNum:(d,a)=>moveNum(d,a),moveAxis:(a)=>{if(a)moveAxis=a;return moveAxis},proj:(p)=>{const q=new THREE.Vector3(p[0],p[1],p[2]).project(cam);const r=document.getElementById('c').getBoundingClientRect();return [(q.x*.5+.5)*r.width+r.left,(-q.y*.5+.5)*r.height+r.top]},hist:()=>({i:hist.i,n:hist.list.length}),undo:()=>histUndo(),redo:()=>histRedo(),soft:(v)=>{if(v&&typeof v==='object'){if(v.on!==undefined)SOFT.on=!!v.on;if(v.radius!==undefined)SOFT.radius=+v.radius||0;if(v.shape)SOFT.shape=v.shape}return {on:SOFT.on,radius:softRadius(),shape:SOFT.shape}},dragTest:(sx,sy,tx,ty)=>{if(!hitSel(sx,sy)||!startMove(sx,sy))return null;const md=dragMv;applyMove(tx,ty);const p=selVerts().map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(3)));const l=window.__snapLast||null;
+ },restore:()=>{try{return histApply(hist.list[hist.i])}catch(e){return false}},clearSel,snap:(on_,fix)=>{if(on_!==undefined)snapOn=!!on_;if(fix!==undefined)snapFix=+fix||0;paintSnap();return {on:snapOn,step:snapStep()}},snapState:()=>({on:snapOn,fix:snapFix,step:snapStep(),last:window.__snapLast||null}),cursor:()=>({on:window.cur3.on,p:window.cur3.p.toArray().map(v=>+v.toFixed(3)),armed:curArm}),arm:(v)=>{curArm=!!v;paintCur();return curArm},place:(x,y)=>{const r=placeCursor(x,y);if(r)curArm=false;paintCur();return {ok:r,p:window.cur3.p.toArray().map(v=>+v.toFixed(3))}},moveNum:(d,a)=>moveNum(d,a),moveAxis:(a)=>{if(a)moveAxis=a;return moveAxis},proj:(p)=>{const q=new THREE.Vector3(p[0],p[1],p[2]).project(cam);const r=document.getElementById('c').getBoundingClientRect();return [(q.x*.5+.5)*r.width+r.left,(-q.y*.5+.5)*r.height+r.top]},hist:()=>({i:hist.i,n:hist.list.length}),undo:()=>histUndo(),redo:()=>histRedo(),soft:(v)=>{if(v&&typeof v==='object'){if(v.on!==undefined)SOFT.on=!!v.on;if(v.radius!==undefined)SOFT.radius=+v.radius||0;if(v.shape)SOFT.shape=v.shape}return {on:SOFT.on,radius:softRadius(),shape:SOFT.shape}},dragTest:(sx,sy,tx,ty)=>{if(!hitSel(sx,sy)||!startMove(sx,sy))return null;const md=dragMv;applyMove(tx,ty);const p=selVerts().map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(3)));const l=window.__snapLast||null;
  const softP=(md.soft||[]).filter(s=>!s.sel).map(s=>({i:s.i,w:+s.w.toFixed(3),p:core.V[s.i].p.toArray().map(v=>+v.toFixed(3))}));
  const sv=(md.soft||[]).filter(s=>!s.sel).map(s=>s.i);
  try{syncGeom(sv.length?md.vs.concat(sv):md.vs,true)}catch(e){}
@@ -7334,7 +7334,10 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
      const allQuads=L.every(function(l){return l.length===4});
      const bad=(st.F!==pre.exp)||(o&&o.orphan&&o.orphan.length)||!allQuads;
      if(bad){
-      try{window.edApi.undo()}catch(e){}
+      // undo() needs a snapshot newer than the one it restores, and the op has not committed one yet,
+      // so this branch used to say "اترجع زي ما كان" while the mesh stayed exactly as the op left it.
+      // restore() puts the current snapshot back, which is the state before this op.
+      try{if(window.edApi.restore)window.edApi.restore();else window.edApi.undo()}catch(e){}
       try{if(window.toast)window.toast('التقسيم مش مطابق لقاعدة البلندر ('+pre.exp+' وش متوقع، '+st.F+' طلع)، اترجع زي ما كان')}catch(e){}
       return false;
      }
