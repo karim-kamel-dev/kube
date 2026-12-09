@@ -401,6 +401,15 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   /* generation 21: the fps badge is 44x18, 11px, and only on ?debug=1 */
   '#qfps{position:fixed!important;left:8px!important;top:8px!important;width:44px!important;height:12px!important;line-height:12px!important;font-size:11px!important;text-align:center!important;display:none!important;overflow:hidden!important;z-index:209!important;background:rgba(11,14,18,.6)!important;border-radius:6px!important;color:#9BA7B7!important}',
   '#kv-dialog button{min-width:48px!important;min-height:48px!important;flex:0 0 auto!important;font-size:13px!important}',
+  /* the app builds its restore prompt as a .ku-card inside the region; it carries its own width and a
+     negative offset, which pushed 72px of it off the left of the screen. The region is 240x160 and the
+     card is a plain block inside it. */
+  '#kv-dialog .ku-card{position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;width:240px!important;height:160px!important;max-width:240px!important;max-height:160px!important;margin:0!important;padding:12px!important;box-sizing:border-box!important;overflow:hidden!important;display:flex!important;flex-flow:row wrap!important;align-content:center!important;justify-content:center!important;gap:8px!important;border-radius:14px!important;background:rgba(20,22,26,.96)!important}',
+  '#kv-dialog .ku-card *{max-width:100%!important;box-sizing:border-box!important}',
+  '#kv-dialog .ku-card>span{width:100%!important;text-align:right!important;flex:0 0 auto!important}',
+  '#kv-dialog .ku-card button{flex:0 0 auto!important;width:auto!important;min-width:96px!important;min-height:48px!important;height:48px!important;border:0!important;border-radius:12px!important;font:600 13px/19px '+FONT+'!important;margin:0!important;padding:0 16px!important}',
+  '#kv-scrim{position:fixed!important;left:0!important;top:0!important;width:366px!important;height:784px!important;background:rgba(0,0,0,.48)!important;z-index:199!important;display:none}',
+  '#ed-selm{display:none!important}',
   '#kv-dialog *{font-size:13px!important;line-height:19px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
   '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
@@ -467,8 +476,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-window-props .mrow .val{margin-inline-start:auto;font:500 13px/19px '+FONT+';color:#dbe6f2}',
   '#kv-window-props .tb button.hd{width:44px;height:44px;flex:0 0 44px;border:0;background:transparent;color:#8fa0b6;border-radius:10px;display:flex;align-items:center;justify-content:center}',
   '#kv-window-props .tb button.hd[data-on="1"]{color:#C9F58C}',
-  /* generation 21/23: the dimension line, 240x44 at left 12 / top 578 */
-  '#kv-dim{position:fixed;left:12px;top:578px;width:240px;height:44px;box-sizing:border-box;display:none;align-items:center;gap:8px;padding:0 12px;background:rgba(20,22,26,.94);backdrop-filter:none;border:1px solid #1d2735;border-radius:12px;direction:rtl;pointer-events:auto;cursor:pointer;z-index:215;color:#dbe6f2}',
+  /* gen 37: the dimension line is the collapsed object card: 240x44 at top 732 (bottom 8), the same bottom
+     edge the 358 card grows from, so expanding it is no jump */
+  '#kv-dim{position:fixed;left:12px;top:732px;width:240px;height:44px;box-sizing:border-box;display:none;align-items:center;gap:8px;padding:0 12px;background:rgba(20,22,26,.94);backdrop-filter:none;border:1px solid #1d2735;border-radius:12px;direction:rtl;pointer-events:auto;cursor:pointer;z-index:215;color:#dbe6f2}',
   '#kv-dim[data-on="1"]{display:flex}',
   '#kv-dim{flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:0!important;padding:0 12px!important}',
   '#kv-dim .l1{display:flex;align-items:center;gap:8px}',
@@ -743,7 +753,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    var hp=0, didLong=0;
    b.addEventListener('pointerdown',function(){
     b.classList.add('down'); didLong=0; showChip(b,t.n);
-    if(t.k==='undo'){ hp=setTimeout(function(){ hp=0; didLong=1; undoStep(true) },400) }
+    if(t.k==='undo'){ hp=setTimeout(function(){ hp=0; didLong=1; undoStep(true) },500) }
    });
    ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
     b.addEventListener(ev,function(){
@@ -823,7 +833,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  var pw=d.getElementById('kv-window-props');
  var fields={};
  function propsOpen(){ return !!(pw&&pw.dataset.on==='1') }
- /* ---- the dimension line: 240x44 at left 12 / top 578. It appears with a selection and hides the moment
+ /* ---- the dimension line: 240x44 at top 732, the collapsed card (same bottom edge as the 358 card). It appears with a selection and hides the moment
     any window opens (generation 23 order: the window opens, the line goes, then the strip if it was the card). */
  var dimEl0=null;
  function dimEl(){
@@ -840,6 +850,8 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var e=dimEl(); if(!e)return;
   var anyWin=false; try{ anyWin=!!WIN_OPEN||propsOpen()||!!(pnl&&pnl.style.display==='flex') }catch(err){}
   if(!SEL||anyWin){ delete e.dataset.on; return }
+  /* the collapsed card sits at the card's own x: 12 in object mode, 62 in edit mode */
+  try{ e.style.setProperty('left',(edOn()?62:12)+'px','important') }catch(err){}
   var w=0,h=0,dd=0;
   /* gen 36: the size is the world-space box of the selection itself, not a local geometry box: the app
      selects a group for a model, and a group has no geometry of its own (that read as 0.00 x 0.00 x 0.00) */
@@ -931,19 +943,28 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  /* ---- the four rail windows: library, add, layers, export. One window at a time, 240 wide, a 44 header
     and 48 rows, opened above the row that asked for it (generation 21). */
  var WINS={}, WIN_OPEN=null;
+ /* gen 37 #4: a primary button is filled with the mode's colour - purple while edit mode is on, green in
+    object mode - and its label is dark. Export and measure are the neutral grey. */
+ function modeInk(){
+  if(edOn()) return {fill:ACC_ED, ink:'#0B0E12'};
+  return {fill:'#A8E063', ink:'#0E1408'};
+ }
  function winBox(k,title){
   if(WINS[k])return WINS[k];
   var el=d.createElement('section'); el.className='kv-win'; el.dataset.k=k;
   el.style.cssText='position:fixed;left:12px;bottom:392px;width:240px;max-height:470px;display:none;flex-direction:column;background:rgba(20,22,26,.94);backdrop-filter:none;-webkit-backdrop-filter:none;border:0;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden;pointer-events:auto;direction:rtl';
-  var tb=d.createElement('div'); tb.style.cssText='height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 0 0 12px;border-bottom:1px solid #1a2432;font:600 14px/20px '+FONT+';color:#dbe6f2';
+  var tb=d.createElement('div'); tb.style.cssText='height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 0 0 12px;border-bottom:1px solid #1a2432;font:600 14px/20px '+FONT+';color:#dbe6f2';
   var t=d.createElement('span'); t.textContent=title; tb.appendChild(t);
-  var x=d.createElement('button'); x.textContent='✕'; x.style.cssText='margin-inline-start:auto;width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px';
+  var x=d.createElement('button'); x.textContent='✕'; x.style.cssText='margin-inline-start:auto;width:48px;height:48px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px';
   x.onclick=function(){ closeWin() }; tb.appendChild(x);
   /* generation 25: the window caps at 470 and the list scrolls inside it */
   var bd=d.createElement('div'); bd.style.cssText='display:flex;flex-direction:column;overflow-y:auto;min-height:0;flex:1 1 auto;padding:0 8px 8px;box-sizing:border-box';
-  el.appendChild(tb); el.appendChild(bd);
+  /* gen 37: the footer is its own 48 band, so a 44 button plus 4 sits inside the window height the
+     document gives (48 header + body + 48 footer). Windows that have no primary action keep it empty. */
+  var ft=d.createElement('div'); ft.style.cssText='height:48px;flex:0 0 48px;display:none;align-items:center;justify-content:center;padding:2px 8px;box-sizing:border-box';
+  el.appendChild(tb); el.appendChild(bd); el.appendChild(ft);
   var host=d.getElementById('kv-windows')||d.body; host.appendChild(el);
-  WINS[k]={el:el,body:bd}; return WINS[k];
+  WINS[k]={el:el,body:bd,foot:ft}; return WINS[k];
  }
  function winRow(label,fn){
   var b=d.createElement('button'); b.textContent=label;
@@ -1036,36 +1057,65 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    }));
   }
  }
- /* gen 36: the creation step. 44 + 132 + 44 = 220 (the window minus its 8+8 padding), the value in the
-    middle, and a 224x44 create button in the mode's green. 24 sides is the document's default. */
+ /* gen 37: two sizes. A cube or a plane asks nothing about sides: 48 header + a 44 shape row + 48 footer
+    = 140. Cylinder, cone and sphere ask: 48 + a 56 sides row + 44 presets (16/24/32) + a 30 hint + 48
+    footer = 226. The value cell is 132 wide with a 24px number, the two steppers 44x44. */
+ var SIDED={'أسطوانة':1,'كورة':1,'مخروط':1};
  function addStep(name){
   var w=WINS.add; if(!w)return;
-  var bd=w.body; bd.innerHTML='';
+  var bd=w.body, ft=w.foot; bd.innerHTML=''; ft.innerHTML='';
+  var sided=!!SIDED[name];
+  w.el.style.setProperty('height', sided?'226px':'140px','important');
+  w.el.style.setProperty('max-height', sided?'226px':'140px','important');
+  bd.style.setProperty('padding','0','important');
   var st={n:24};
-  var t=d.createElement('div'); t.textContent=name;
-  t.style.cssText='height:32px;flex:0 0 32px;display:flex;align-items:center;padding:0 12px;font:600 13px/19px '+FONT+';color:#9BA7B7;box-sizing:border-box';
-  bd.appendChild(t);
-  var row=d.createElement('div');
-  row.style.cssText='display:flex;gap:0;width:220px;height:44px;flex:0 0 44px;align-items:center;justify-content:space-between;box-sizing:border-box;direction:ltr';
-  function mkBtn(txt,delta){
-   var b=d.createElement('button'); b.textContent=txt;
-   b.style.cssText='width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 17px/20px '+FONT+';padding:0';
-   b.onclick=function(){ st.n=Math.max(3,Math.min(128,st.n+delta)); val.textContent=String(st.n) };
-   return b;
+  if(!sided){
+   /* the shape row: what you are about to make, one 44 line, no stepper and no value cell */
+   var r=d.createElement('div');
+   r.style.cssText='height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;box-sizing:border-box;direction:rtl';
+   var nm=d.createElement('span'); nm.textContent=name;
+   nm.style.cssText='font:600 13px/19px '+FONT+';color:#dbe6f2';
+   var sub=d.createElement('span'); sub.textContent=(name==='مستوى'?'سطح مستوي':'جسم مصمت');
+   sub.style.cssText='font:500 11px/16px '+FONT+';color:#9BA7B7';
+   r.appendChild(nm); r.appendChild(sub); bd.appendChild(r);
+  } else {
+   var row=d.createElement('div');
+   row.style.cssText='height:56px;flex:0 0 56px;display:flex;gap:0;align-items:center;justify-content:space-between;padding:0 4px;box-sizing:border-box;direction:ltr';
+   function mkBtn(txt,delta){
+    var b=d.createElement('button'); b.textContent=txt;
+    b.style.cssText='width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 17px/20px '+FONT+';padding:0';
+    b.onclick=function(){ st.n=Math.max(3,Math.min(128,st.n+delta)); val.textContent=String(st.n) };
+    return b;
+   }
+   var val=d.createElement('div'); val.textContent=String(st.n);
+   val.style.cssText='width:132px;height:44px;flex:0 0 132px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid rgba(168,224,99,.42);background:rgba(168,224,99,.14);color:#C9F58C;font:600 24px/30px '+FONT+';font-variant-numeric:tabular-nums;direction:ltr';
+   row.appendChild(mkBtn('−',-1)); row.appendChild(val); row.appendChild(mkBtn('+',1));
+   bd.appendChild(row);
+   var chips=d.createElement('div');
+   chips.style.cssText='height:44px;flex:0 0 44px;display:flex;gap:8px;align-items:center;justify-content:center;box-sizing:border-box;direction:ltr';
+   [16,24,32].forEach(function(n){
+    var c=d.createElement('button'); c.textContent=String(n);
+    c.style.cssText='width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 13px/19px '+FONT+';padding:0;font-variant-numeric:tabular-nums';
+    if(n===st.n){ c.style.borderColor='rgba(201,160,240,.42)'; c.style.background='rgba(201,160,240,.14)'; c.style.color='#C9A0F0' }
+    c.onclick=function(){ st.n=n; val.textContent=String(n);
+     Array.prototype.forEach.call(chips.children,function(o){ o.style.borderColor='rgba(255,255,255,.07)'; o.style.background='rgba(0,0,0,.26)'; o.style.color='#dbe6f2' });
+     c.style.borderColor='rgba(201,160,240,.42)'; c.style.background='rgba(201,160,240,.14)'; c.style.color='#C9A0F0' };
+    chips.appendChild(c);
+   });
+   bd.appendChild(chips);
+   var hint=d.createElement('div'); hint.textContent='الأضلاع من 3 لـ 128 — الافتراضي 24';
+   hint.style.cssText='height:30px;flex:0 0 30px;display:flex;align-items:center;justify-content:center;font:500 11px/16px '+FONT+';color:#9BA7B7;box-sizing:border-box';
+   bd.appendChild(hint);
   }
-  var val=d.createElement('div'); val.textContent=String(st.n);
-  val.style.cssText='width:132px;height:44px;flex:0 0 132px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid rgba(168,224,99,.42);background:rgba(168,224,99,.14);color:#C9F58C;font:600 15px/20px '+FONT+';font-variant-numeric:tabular-nums;direction:ltr';
-  row.appendChild(mkBtn('−',-1)); row.appendChild(val); row.appendChild(mkBtn('+',1));
-  bd.appendChild(row);
-  var cw=d.createElement('div');
-  cw.style.cssText='display:flex;width:224px;flex:0 0 auto;margin-top:8px';
   var go=d.createElement('button'); go.textContent='إنشاء';
-  go.style.cssText='width:224px;height:44px;flex:0 0 224px;box-sizing:border-box;border:0;border-radius:12px;background:#A8E063;color:#0E1408;font:600 13px/19px '+FONT+';padding:0';
+  var ink=modeInk();
+  go.style.cssText='width:224px;height:44px;flex:0 0 224px;box-sizing:border-box;border:0;border-radius:12px;background:'+ink.fill+';color:'+ink.ink+';font:600 13px/19px '+FONT+';padding:0';
   go.onclick=function(){
-   try{ if(window.addShape) window.addShape(name,st.n) }catch(e){}
+   try{ if(window.addShape) window.addShape(name, sided?st.n:0) }catch(e){}
    closeWin();
   };
-  cw.appendChild(go); bd.appendChild(cw);
+  ft.style.setProperty('display','flex','important');
+  ft.appendChild(go);
  }
  function closeWin(){
   if(!WIN_OPEN)return;
@@ -1299,6 +1349,10 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   return {row:r,cells:cells};
  }
  var STEP={pos:0.001,rot:1,scl:0.01};
+ /* gen 37: a cell drag counts 0.01 m / 0.5 deg / 0.01x per pixel. 8px still separates a tap from a drag,
+    and the value counts from the press point, so 100px is exactly 1.00 m and 180px is 90 degrees. No snap
+    on the cell drag: snapping belongs to the gizmo only. */
+ var DRAG={pos:0.01,rot:0.5,scl:0.01};
  function curVal(g,idx){
   if(!SEL)return 0;
   if(g==='pos')return SEL.position.getComponent(idx);
@@ -1324,9 +1378,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   });
   cell.addEventListener('pointermove',function(ev){
    if(!on)return;
-   moved=Math.max(moved,Math.abs(ev.clientX-x0));
-   var steps=Math.round((ev.clientX-x0)/8);
-   applyVal(g,idx,base+steps*STEP[g]);
+   var dx=ev.clientX-x0;
+   moved=Math.max(moved,Math.abs(dx));
+   if(Math.abs(dx)<8)return;                 /* under the threshold nothing moves yet */
+   var v=base+dx*DRAG[g];
+   applyVal(g,idx,Math.round(v*1000)/1000);
    paintProps();
   });
   ['pointerup','pointercancel'].forEach(function(e){ cell.addEventListener(e,function(ev){
@@ -1810,7 +1866,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   'kv-rail-controls':['block','right:48px;top:0;bottom:0'],
   'kv-windows':['block','inset:0;pointer-events:none'],
   'qfps':['block','left:8px;top:8px;width:44px;height:12px'],
-  'kv-library':['none',''],'kv-uv2d':['none',''],'kv-load':['none',''],'kv-dialog':['none','top:8px;left:6px;width:160px;z-index:200'],'kv-window-stack':['none','']
+  'kv-library':['none',''],'kv-uv2d':['none',''],'kv-load':['none',''],'kv-dialog':['none','top:8px;left:12px;width:240px;height:160px;z-index:200;box-sizing:border-box;padding:0;overflow:hidden'],'kv-window-stack':['none','']
  };
  function own(){
   Object.keys(REG).forEach(function(id){
@@ -1848,40 +1904,44 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     the old shell hid anything it adopted into #rs-live, so the prompt telling you a saved copy
     exists was invisible. It is interactive, so nothing here hides it on a timer. */
  var dlg=d.getElementById('kv-dialog');
+ var scrim=null;
+ function getScrim(){
+  if(scrim&&scrim.isConnected)return scrim;
+  scrim=d.createElement('div'); scrim.id='kv-scrim';
+  (d.getElementById('kv-root')||d.body).appendChild(scrim);
+  return scrim;
+ }
  function dressToast(t){
   if(!t||!dlg)return;
   if(t.parentElement!==dlg) dlg.appendChild(t);
   dlg.style.setProperty('display','block','important');
   dlg.style.setProperty('top','8px','important');
-  dlg.style.setProperty('left','6px','important');
+  dlg.style.setProperty('left','12px','important');
   dlg.style.setProperty('right','auto','important');
   dlg.style.setProperty('bottom','auto','important');
   dlg.style.setProperty('transform','none','important');
-  /* gen 36: the prompt is 240 x 160, not a 160 wide strip. 240 is the document's window width, and the
-     height leaves room for the message and the two 48px buttons inside it instead of pushing them off
-     the left edge (they sat at x=-2 when the box was 160 wide). */
+  /* the prompt is a 240x160 window at x 12; the card fills it, so nothing inside it can sit off the left */
   dlg.style.setProperty('width','240px','important');
   dlg.style.setProperty('height','160px','important');
   dlg.style.setProperty('box-sizing','border-box','important');
-  dlg.style.setProperty('padding','8px','important');
+  dlg.style.setProperty('padding','0','important');
   dlg.style.setProperty('pointer-events','auto','important');
   dlg.style.setProperty('z-index','200','important');
   t.style.setProperty('position','static','important');
   t.style.setProperty('display','flex','important');
-  t.style.setProperty('align-items','center','important');
+  t.style.setProperty('flex-direction','column','important');
+  t.style.setProperty('justify-content','center','important');
+  t.style.setProperty('align-items','stretch','important');
   t.style.setProperty('gap','8px','important');
   t.style.setProperty('box-sizing','border-box','important');
-  t.style.setProperty('max-width','224px','important');
-  t.style.setProperty('width','224px','important');
-  t.style.setProperty('flex-wrap','wrap','important');
-  t.style.setProperty('align-content','center','important');
-  t.style.setProperty('margin','0 auto','important');
-  t.style.setProperty('min-height','0','important');
-  t.style.setProperty('max-height','144px','important');
-  t.style.setProperty('overflow','auto','important');
-  t.style.setProperty('padding','8px','important');
-  t.style.setProperty('border-radius','12px','important');
-  t.style.setProperty('background','rgba(20,22,26,.94)','important');
+  t.style.setProperty('width','240px','important');
+  t.style.setProperty('max-width','240px','important');
+  t.style.setProperty('height','160px','important');
+  t.style.setProperty('margin','0','important');
+  t.style.setProperty('padding','12px','important');
+  t.style.setProperty('overflow','hidden','important');
+  t.style.setProperty('border-radius','14px','important');
+  t.style.setProperty('background','rgba(20,22,26,.96)','important');
   t.style.setProperty('backdrop-filter','none','important');
   t.style.setProperty('border','1px solid #1d2735','important');
   t.style.setProperty('color','#dbe6f2','important');
@@ -1891,8 +1951,151 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   t.style.setProperty('visibility','visible','important');
   t.style.setProperty('opacity','1','important');
   t.style.setProperty('transform','none','important');
+  /* gen 37: both buttons carry the mode's colour, not the app's third green */
+  var ink=modeInk();
+  /* the app appends the two buttons straight to the card, so they share the flex line with the message
+     and run past the right edge. They go into a row of their own. */
+  var brow=t.querySelector('.kv-btnrow');
+  if(!brow){ brow=d.createElement('div'); brow.className='kv-btnrow';
+   brow.style.cssText='display:flex;gap:8px;width:100%;justify-content:flex-start;align-items:center;flex:0 0 auto';
+   Array.prototype.slice.call(t.querySelectorAll('button')).forEach(function(b){ brow.appendChild(b) });
+   t.appendChild(brow);
+  }
+  Array.prototype.forEach.call(t.children,function(c){
+   if(c.tagName==='BUTTON')return;
+   c.style.setProperty('width','100%','important');
+   c.style.setProperty('text-align','right','important');
+   c.style.setProperty('flex','0 0 auto','important');
+  });
+  Array.prototype.forEach.call(t.querySelectorAll('button'),function(b){
+   /* the app writes width:100% on these buttons in its own sheet, so the box has to be set inline */
+   b.style.setProperty('flex','0 0 auto','important');
+   b.style.setProperty('width','96px','important');
+   b.style.setProperty('max-width','96px','important');
+   b.style.setProperty('background',ink.fill,'important');
+   b.style.setProperty('color',ink.ink,'important');
+   b.style.setProperty('border','0','important');
+   b.style.setProperty('border-radius','12px','important');
+   b.style.setProperty('min-width','96px','important');
+   b.style.setProperty('height','48px','important');
+   b.style.setProperty('margin','0','important');
+   b.style.setProperty('padding','0','important');
+   b.style.setProperty('font','600 13px/19px '+FONT,'important');
+  });
+  var sc=getScrim(); sc.style.setProperty('display','block','important');
  }
- window.kvDialog={toast:dressToast};
+ function undressToast(){
+  if(scrim) scrim.style.setProperty('display','none','important');
+ }
+ /* ---- gen 39 #1: the context strip. The app's own face menu (#ed-selm, a shadow-root column of 12
+    commands) is hidden in the stylesheet; this 284x44 strip takes its place at the bottom, eight pixels
+    over the dimension line. Six 44x44 buttons with 4 between them, and a face counter that follows the
+    selection. It appears 120ms after a face tap, fades in over 120ms while rising 8px, refuses touch for
+    its first 200ms, and leaves when the selection empties, after four seconds without a touch, or when
+    a window opens above it. ---- */
+ var CTX={el:null,chip:null,shown:false,at:0,idle:0,guard:0};
+ var CTX_ACTS=[
+  ['bevel','شطف','<path d="M4 10h9v9H4z"/><path d="M13 10V5h6v5h-6"/>'],
+  ['extrude','بثق','<path d="M5 10h9v9H5z"/><path d="M5 10V5h9v5"/>'],
+  ['split','تقسيم','<path d="M12 3v18M3 12h18"/>'],
+  ['merge','دمج','<path d="M3 8h7v8H3zM14 8h7v8h-7zM10 12h4"/>'],
+  ['loop','حلقة','<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M12 4v3M12 17v3"/>'],
+  ['del','حذف','<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>']
+ ];
+ function ctxBuild(){
+  if(CTX.el)return CTX.el;
+  /* the page's sheet adopts any body child that holds a button and hides the adopted copy, so the strip
+     lives in a shadow root: the sheet's observer cannot see these buttons and its rules cannot reach them */
+  var el=d.createElement('div'); el.id='kv-ctx';
+  var geo={'position':'fixed','left':'12px','top':'636px','width':'284px','height':'44px','box-sizing':'border-box',
+   'z-index':'190','opacity':'0','transform':'translateY(8px)','transition':'opacity 120ms linear,transform 120ms ease-out',
+   'pointer-events':'auto','direction':'rtl'};
+  Object.keys(geo).forEach(function(k){ el.style.setProperty(k,geo[k],'important') });
+  el.style.setProperty('display','none','important');
+  d.body.appendChild(el);
+  var sr=el.attachShadow({mode:'open'});
+  sr.innerHTML='<style>'+
+   '.r{width:284px;height:44px;display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-start;'+
+   'gap:4px;padding:0;box-sizing:border-box;background:rgba(20,22,26,.94);border:1px solid #1d2735;border-radius:12px}'+
+   'button{width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border:0;border-radius:12px;background:transparent;'+
+   'color:'+ACC_ED+';padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}'+
+   'button:active{background:rgba(201,160,240,.18)}'+
+   '</style><div class="r"></div>';
+  var row=sr.querySelector('.r');
+  CTX_ACTS.forEach(function(a){
+   var b=d.createElement('button'); b.dataset.act=a[0]; b.title=a[1]; b.setAttribute('aria-label',a[1]);
+   b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" '+
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+a[2]+'</svg>';
+   b.onclick=function(ev){
+    ev.stopPropagation();
+    if(performance.now()<CTX.guard)return;
+    try{
+     if(a[0]==='bevel') edApi.bevel();
+     else if(a[0]==='extrude') edApi.extrude();
+     else if(a[0]==='split') edApi.subdivide();
+     else if(a[0]==='merge') edApi.merge();
+     else if(a[0]==='loop') edApi.loopcut();
+     else if(a[0]==='del') edApi.del('f');
+    }catch(e){}
+    ctxIdle();
+   };
+   row.appendChild(b);
+  });
+  var chip=d.createElement('div'); chip.id='kv-ctxn';
+  var cg={'position':'fixed','left':'252px','top':'610px','height':'20px','min-width':'44px','box-sizing':'border-box',
+   'align-items':'center','justify-content':'center','padding':'0 8px','border-radius':'10px',
+   'background':'rgba(20,22,26,.94)','border':'1px solid #1d2735','color':'#dbe6f2','font':'600 11px/16px '+FONT,
+   'direction':'rtl','z-index':'190','font-variant-numeric':'tabular-nums'};
+  Object.keys(cg).forEach(function(k){ chip.style.setProperty(k,cg[k],'important') });
+  chip.style.setProperty('display','none','important');
+  d.body.appendChild(chip);
+  CTX.el=el; CTX.chip=chip; CTX.row=row;
+  return el;
+ }
+ function ctxIdle(){
+  clearTimeout(CTX.idle);
+  CTX.idle=setTimeout(function(){ ctxHide() },4000);
+ }
+ function ctxHide(){
+  if(!CTX.el)return;
+  CTX.shown=false;
+  CTX.el.style.setProperty('opacity','0','important');
+  CTX.el.style.setProperty('transform','translateY(8px)','important');
+  CTX.el.style.setProperty('display','none','important');
+  CTX.chip.style.setProperty('display','none','important');
+ }
+ function ctxShow(){
+  if(CTX.shown)return;
+  ctxBuild();
+  CTX.shown=true;
+  CTX.at=performance.now();
+  CTX.guard=CTX.at+200;
+  CTX.el.style.setProperty('display','flex','important');
+  CTX.chip.style.setProperty('display','flex','important');
+  setTimeout(function(){
+   if(!CTX.shown)return;
+   CTX.el.style.setProperty('opacity','1','important');
+   CTX.el.style.setProperty('transform','translateY(0)','important');
+  },20);
+  ctxIdle();
+ }
+ function ctxTick(){
+  var st=null; try{ st=window.edApi&&edApi.state?edApi.state():null }catch(e){}
+  var f=st?st.f:0, n=st?st.v:0;
+  var want=!!(st&&st.on&&(f>0||n>0)&&!WIN_OPEN);
+  var label=(f>0?'الوش · '+f:'الرأس · '+n);
+  if(CTX.chip) CTX.chip.textContent=label;
+  if(want){
+   /* one pending timer, not one per tick: the tick runs every 120ms and would keep restarting it */
+   if(!CTX.shown && !CTX.pend) CTX.pend=setTimeout(function(){ CTX.pend=0; ctxShow() },120);
+  } else {
+   clearTimeout(CTX.pend); CTX.pend=0;
+   if(CTX.shown) ctxHide();
+  }
+ }
+ setInterval(ctxTick,120);
+ ctxBuild(); ctxTick();
+ window.kvDialog={toast:dressToast,hide:undressToast};
  var mo=new MutationObserver(function(){
   var t=d.getElementById('kksvtoast'); if(t && t.parentElement!==dlg) dressToast(t);
  });
