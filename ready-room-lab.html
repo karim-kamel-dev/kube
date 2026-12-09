@@ -2123,7 +2123,7 @@ window.Q=Q;window.applyQ=applyQ;
  }}
  var SEC=[['＋','إضافة','',tab('إضافة')],['✎','التعديل','',tab('التعديل')],['▤','الطبقات','',tab('الطبقات')],['☺','الشخصيات','',tab('الشخصيات')],['⟷','قياس','',tab('قياس')]];
  var side='right';try{var _sv=localStorage.getItem('kube-lab-rail-side');if(_sv==='left'||_sv==='right')side=_sv}catch(e){}
- var HIST=[['↶','تراجع','',function(){window.edApi&&edApi.undo&&edApi.undo()}],['↷','إعادة','',function(){window.edApi&&edApi.redo&&edApi.redo()}],['⚙','موديفايرز','',function(){window.__labModsOpen&&window.__labModsOpen()}],['▥','ثخّن','',function(){window.__labThicken&&window.__labThicken()}],['⇄','مرآة','',function(){side=(side==='right'?'left':'right');try{localStorage.setItem('kube-lab-rail-side',side)}catch(e){};build()}]];
+ var HIST=[['↶','تراجع','',function(){window.edApi&&edApi.undo&&edApi.undo()}],['↷','إعادة','',function(){window.edApi&&edApi.redo&&edApi.redo()}],['⚙','موديفايرز','',function(){window.__labModsOpen&&window.__labModsOpen()}],['▥','ثخّن','',function(){window.__labThicken&&window.__labThicken()}],['▦','مرجع','',function(){window.__labRefOpen&&window.__labRefOpen()}],['⇄','مرآة','',function(){side=(side==='right'?'left':'right');try{localStorage.setItem('kube-lab-rail-side',side)}catch(e){};build()}]];
  var SETS={'شطف':['العرض','القطع','البروفايل','#ed-bvcl','#ed-bvmt','#ed-bvhd'],
   'تقسيم':['قطع التقسيم','#ed-crease'],
   'إنسِت':['#ed-num','#ed-ieach','#ed-surfcut'],
@@ -2526,6 +2526,113 @@ window.Q=Q;window.applyQ=applyQ;
   win.classList.toggle('on');render()};
  window.__labSetTarget=function(o){take(o);render();return !!SEL};
  window.__labMods={add:add,apply:applyMod,list:function(){return SEL?(SEL.userData.mods||[]):[]},ms:function(){return ms},sel:function(){return SEL?SELNAME:''},count:function(){return (SEL&&SEL.geometry)?SEL.geometry.attributes.position.count:0},mesh:function(){return SEL},evaluate:function(){return evaluate(SEL)},win:function(){return win.classList.contains('on')}};
+})();
+</script>
+<script>
+/* lab: reference image plane. Not in items, not in furn, never pickable. */
+(function(){
+ if(window.__labRef)return; window.__labRef=1;
+ var root=new THREE.Group(); root.name='refplane'; root.userData.hitfx=1; S.add(root);
+ var mesh=null, st={w:2,h:1.5,x:0,y:0,z:0,rx:0,ry:0,rz:0,op:.5,lock:0,ratio:1,aspect:1,url:''};
+ function apply(){
+  if(!mesh)return;
+  mesh.scale.set(st.w,st.h,1);
+  mesh.position.set(st.x,st.y,st.z);
+  mesh.rotation.set(st.rx*Math.PI/180,st.ry*Math.PI/180,st.rz*Math.PI/180);
+  mesh.material.opacity=st.op;
+ }
+ function mkTex(url,cb){
+  var t=new THREE.TextureLoader().load(url,function(){cb&&cb(t)});
+  t.colorSpace=THREE.SRGBColorSpace; return t;
+ }
+ function setImg(url){
+  var img=new Image();
+  img.onload=function(){
+    st.url=url; st.aspect=img.width/img.height;
+    if(!mesh){
+      var m=new THREE.MeshBasicMaterial({map:null,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:st.op});
+      mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m);
+      mesh.userData.hitfx=1; mesh.userData.refplane=1; mesh.raycast=function(){}; mesh.renderOrder=1;
+      root.add(mesh);
+    }
+    mkTex(url,function(t){ if(mesh.material.map)mesh.material.map.dispose(); mesh.material.map=t; mesh.material.needsUpdate=true; });
+    st.h=st.w/st.aspect; apply(); sync(); return true;
+  };
+  img.src=url; return true;
+ }
+ function clear(){ if(mesh){root.remove(mesh); if(mesh.material.map)mesh.material.map.dispose(); mesh.material.dispose(); mesh.geometry.dispose(); mesh=null;} st.url=''; sync(); }
+ /* ---------- window ---------- */
+ var win=document.createElement('div'); win.id='lab-ref';
+ var stl=document.createElement('style');
+ stl.textContent=[
+  '#lab-ref{position:fixed!important;width:240px!important;max-height:470px!important;overflow-y:auto!important;box-sizing:border-box!important;padding:8px!important;display:none;flex-direction:column!important;gap:6px!important;background:rgba(13,18,25,.96)!important;border:1px solid #1d2735!important;border-radius:14px!important;box-shadow:0 10px 30px rgba(0,0,0,.45)!important;z-index:215!important;direction:rtl!important;font-family:inherit!important}',
+  '#lab-ref.on{display:flex!important}',
+  '#lab-ref::-webkit-scrollbar{display:none}',
+  '#lab-ref .rh{font-size:13px;line-height:1.5;color:#8fa0b6;text-align:center;padding-bottom:2px}',
+  '#lab-ref .rr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#141a24;border:1px solid #1c2634;border-radius:10px;padding:6px}',
+  '#lab-ref .rn{font-size:13px;line-height:1.5;color:#c7d2e0;flex:1 1 auto;text-align:right}',
+  '#lab-ref button{height:32px;border-radius:8px;font-size:12px;line-height:1.5;background:#101822;border:1px solid #22303f;color:#c7d2e0;font-family:inherit;padding:0 8px}',
+  '#lab-ref button.on{background:#1b3a5c;border-color:#2f6ea8;color:#eaf3ff}',
+  '#lab-ref input[type=number]{width:56px;height:30px;text-align:center;font-size:12px;direction:ltr;unicode-bidi:isolate;background:#0b1017;border:1px solid #22303f;border-radius:8px;color:#dbe6f2;font-family:inherit}',
+  '#lab-ref input[type=range]{flex:1 1 auto;accent-color:#2f6ea8}',
+  '#lab-ref .rv{font-size:11px;color:#7d8ea4;direction:ltr;min-width:34px;text-align:center}',
+  '#lab-ref .sep{height:1px;background:#1a2432;margin:2px 0}'
+ ].join('');
+ document.documentElement.appendChild(stl);
+ document.documentElement.appendChild(win);
+ function row(){var d=document.createElement('div');d.className='rr';return d}
+ function lab(t){var s=document.createElement('span');s.className='rn';s.textContent=t;return s}
+ var F={};
+ function num(key,label,step){
+  var r=row(),l=lab(label),i=document.createElement('input');
+  i.type='number';i.step=step||'0.1';i.value=st[key];i.dataset.k=key;
+  i.oninput=function(){var v=parseFloat(i.value); if(isNaN(v))return; st[key]=v;
+    if(key==='w'&&st.ratio){st.h=+(st.w/st.aspect).toFixed(3); if(F.h)F.h.value=st.h}
+    if(key==='h'&&st.ratio){st.w=+(st.h*st.aspect).toFixed(3); if(F.w)F.w.value=st.w}
+    apply();};
+  F[key]=i; r.appendChild(l); r.appendChild(i); return r;
+ }
+ function build(){
+  win.innerHTML='';
+  var h=document.createElement('div');h.className='rh';h.textContent='صورة مرجع';win.appendChild(h);
+  var r1=row(), b1=document.createElement('button');b1.textContent='اختار صورة';
+  var fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.style.display='none';
+  fi.onchange=function(){var f=fi.files&&fi.files[0]; if(!f)return; var fr=new FileReader(); fr.onload=function(){setImg(fr.result);}; fr.readAsDataURL(f);};
+  b1.onclick=function(){fi.click()}; r1.appendChild(b1); r1.appendChild(fi);
+  var b2=document.createElement('button');b2.textContent='مسح';b2.onclick=function(){clear();};r1.appendChild(b2);
+  win.appendChild(r1);
+  var r2=row(), l2=lab('شفافية'), sl=document.createElement('input'), vv=document.createElement('span');
+  sl.type='range';sl.min='0';sl.max='1';sl.step='0.01';sl.value=st.op;vv.className='rv';vv.textContent=st.op.toFixed(2);
+  sl.oninput=function(){st.op=parseFloat(sl.value);vv.textContent=st.op.toFixed(2);apply();};
+  F.op=sl; r2.appendChild(l2);r2.appendChild(sl);r2.appendChild(vv); win.appendChild(r2);
+  var r3=row(), lr=lab('نسبة مقفولة'), br=document.createElement('button');br.textContent=st.ratio?'مقفولة':'حرّة';
+  br.className=st.ratio?'on':'';
+  br.onclick=function(){st.ratio=st.ratio?0:1;br.textContent=st.ratio?'مقفولة':'حرّة';br.className=st.ratio?'on':'';};
+  r3.appendChild(lr);r3.appendChild(br);win.appendChild(r3);
+  win.appendChild(num('w','العرض (م)','0.1'));
+  win.appendChild(num('h','الطول (م)','0.1'));
+  var sep=document.createElement('div');sep.className='sep';win.appendChild(sep);
+  win.appendChild(num('x','س','0.1'));win.appendChild(num('y','ص','0.1'));win.appendChild(num('z','ع','0.1'));
+  win.appendChild(num('rx','دوران س','1'));win.appendChild(num('ry','دوران ص','1'));win.appendChild(num('rz','دوران ع','1'));
+  var r4=row(), ll=lab('قفل'), bl=document.createElement('button');bl.textContent=st.lock?'مقفول':'مفتوح';bl.className=st.lock?'on':'';
+  bl.onclick=function(){st.lock=st.lock?0:1;bl.textContent=st.lock?'مقفول':'مفتوح';bl.className=st.lock?'on':'';sync();};
+  r4.appendChild(ll);r4.appendChild(bl);win.appendChild(r4);
+  var f=document.createElement('div');f.className='rh';f.style.fontSize='11px';f.style.color='#5f7288';
+  f.textContent='خارج items · مش قابل للتحديد';win.appendChild(f);
+ }
+ function sync(){
+  Object.keys(F).forEach(function(k){ if(F[k]&&F[k].type==='number'&&document.activeElement!==F[k]) F[k].value=st[k]; });
+ }
+ function place(){
+  var rail=document.getElementById('rs-rail')||document.querySelector('[id*="rail"]');
+  var right=true; try{ right=(localStorage.getItem('kube-lab-rail-side')||'right')!=='left'; }catch(e){}
+  var wpx=window.innerWidth||900;
+  win.style.setProperty('left', (right?(wpx-240-56):56)+'px','important');
+  win.style.setProperty('bottom','12px','important');
+  win.style.setProperty('top','auto','important');
+ }
+ window.__labRefOpen=function(){ if(!win.classList.contains('on')){place();build();} win.classList.toggle('on'); return win.classList.contains('on'); };
+ window.__labRef={set:setImg,clear:clear,state:function(){return JSON.parse(JSON.stringify(st))},mesh:function(){return mesh},win:function(){return win.classList.contains('on')},setv:function(k,v){st[k]=v;if(k==='w'&&st.ratio)st.h=+(st.w/st.aspect).toFixed(3);apply();sync();}};
 })();
 </script>
 </body></html>
