@@ -4117,20 +4117,59 @@ window.sceneField('idx',{
   l.forEach((m,k)=>{const a=v[k];if(!a||!a.length)return;const g=m.geometry;
    try{if(g.index&&g.index.count===a.length){g.index.array.set(a);g.index.needsUpdate=true}}catch(e){}})}
 });
+// The vertex a point came from, because a coordinate does not survive the round trip. A shape reload
+// rebuilds the geometry from geoDump, which writes positions at three decimals, while every consumer of
+// these points (the face layer, the rings, the seam set) keys them on the position rounded to 1e-4, so a
+// point saved as a number can land a fraction of a millimetre off the vertex it was taken from and match
+// nothing: measured on a cylinder after a loop cut, 0 of 48 saved seam segments landed on a vertex of the
+// reloaded mesh, and 0 of 144 saved rings. The index is exact whatever the dump rounds to, and a save that
+// carries only points still loads the old way.
+const vmapOf=m=>{const map=new Map();try{const p=m.geometry.attributes.position;if(!p)return map;
+ for(let i=0;i<p.count;i++){const k=Math.round(p.getX(i)*1e4)+','+Math.round(p.getY(i)*1e4)+','+Math.round(p.getZ(i)*1e4);
+  if(!map.has(k))map.set(k,i)}}catch(e){}return map};
+const kOf=q=>Math.round(q[0]*1e4)+','+Math.round(q[1]*1e4)+','+Math.round(q[2]*1e4);
+const ptAt=(m,i)=>{const p=m.geometry.attributes.position;return [p.getX(i),p.getY(i),p.getZ(i)]};
 // The quad layer, which nothing saved before: edCage.rings is what tells the face layer that a group of
 // triangles is one polygon. Without it a reload rebuilds the faces by merging triangles whose normals
 // agree, and any quad the merge cannot rebuild is lost - measured on a cylinder after a loop cut,
 // 80E/30F/52V/100T went back as 76E/26F/52V/100T, four faces and four edges gone with the vertices and
-// triangles intact. The rings are points in the mesh's own space, the same way cageSurf reads them.
+// triangles intact. The rings are points in the mesh's own space, the same way cageSurf reads them, and
+// they ride as vertex indices so the reload puts them back on the vertices themselves.
 window.sceneField('cage',{
  save:o=>{const l=ms(o);if(!l.length)return;let any=false;
   const d=l.map(m=>{const c=m.userData&&m.userData.edCage;if(!c||!c.rings||!c.rings.length)return 0;
-   any=true;
-   return {rings:c.rings.map(r=>({v:(r.v||[]).map(q=>Array.isArray(q)?[+q[0]||0,+q[1]||0,+q[2]||0]:[q&&q.x||0,q&&q.y||0,q&&q.z||0]),mat:(r.mat|0)||0}))}});
+   any=true;const map=vmapOf(m);
+   return {rings:c.rings.map(r=>{const v=(r.v||[]).map(q=>Array.isArray(q)?[+q[0]||0,+q[1]||0,+q[2]||0]:[q&&q.x||0,q&&q.y||0,q&&q.z||0]);
+    const vi=v.map(q=>{const i=map.get(kOf(q));return i===undefined?-1:i});
+    return {v:v,vi:vi.every(i=>i>=0)?vi:undefined,mat:(r.mat|0)||0}})}});
   return any?d:undefined},
  load:(o,v)=>{if(!Array.isArray(v))return;const l=ms(o);
   l.forEach((m,k)=>{const a=v[k];if(!a||!a.rings||!a.rings.length)return;
-   try{m.userData.edCage={rings:a.rings.map(r=>({v:(r.v||[]).map(q=>q.slice()),mat:(r.mat|0)||0}))}}catch(e){}})}
+   try{m.userData.edCage={rings:a.rings.map(r=>{
+    const vi=r&&r.vi;const v=(vi&&vi.length)?vi.map(i=>ptAt(m,i|0)):(r.v||[]).map(q=>q.slice());
+    return {v:v,mat:(r.mat|0)||0}})}}catch(e){}})}});
+// The cut lines. loopcut and the tools that split a face record the edges they cut on the object as
+// segments in the object's own space (userData.edSeams), and enter reads them back into the seam set that
+// stops the coplanar merge from folding a cut cell back into the face it came from. Nothing saved them, so
+// the merge got them back on reload: measured on a cylinder after a loop cut, 74V/120E/50F/144T live, and
+// 74V/96E/26F/144T after a save and a load, with the vertices and the triangles intact.
+window.sceneField('seam',{
+ save:o=>{const a=o&&o.userData&&o.userData.edSeams;if(!a||!a.length)return;const l=ms(o);if(!l.length)return;
+  const maps=l.map(vmapOf);let at=-1;const ix=[],rest=[];
+  for(let k=0;k<l.length&&at<0;k++){const map=maps[k];const tmp=[];let ok=true;
+   for(let i=0;i<a.length&&ok;i++){const s=a[i];if(!s||s.length<6){ok=false;break}
+    const i1=map.get(kOf([s[0],s[1],s[2]])),i2=map.get(kOf([s[3],s[4],s[5]]));
+    if(i1===undefined||i2===undefined)ok=false;else tmp.push([i1,i2])}
+   if(ok&&tmp.length){at=k;tmp.forEach(t=>ix.push(t))}}
+  if(at<0){a.forEach(s=>{if(s&&s.length>=6)rest.push([0,1,2,3,4,5].map(k=>Math.round(s[k]*1e5)/1e5))});
+   return rest.length?{pt:rest}:undefined}
+  return ix.length?{m:at,ix:ix}:undefined},
+ load:(o,v)=>{if(!v)return;try{
+  if(Array.isArray(v)){o.userData.edSeams=v.filter(s=>Array.isArray(s)&&s.length>=6).map(s=>s.slice(0,6).map(Number));return}
+  const l=ms(o);const m=l[v.m|0]||l[0];const out=[];
+  if(m&&Array.isArray(v.ix))v.ix.forEach(p=>{if(!p||p.length<2)return;const A=ptAt(m,p[0]|0),B=ptAt(m,p[1]|0);out.push([A[0],A[1],A[2],B[0],B[1],B[2]])});
+  if(Array.isArray(v.pt))v.pt.forEach(s=>{if(Array.isArray(s)&&s.length>=6)out.push(s.slice(0,6).map(Number))});
+  if(out.length)o.userData.edSeams=out}catch(e){}}
 });
 
 }

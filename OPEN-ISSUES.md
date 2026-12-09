@@ -192,3 +192,40 @@ non-manifold / 0 n-gons / 0 duplicate or zero triangles:
 | 8x8 plane, 3x3 block (S=12) | 64 -> 79 | 44 (32 border + 12 rim) | 0 |
 
 The cube bevel battery C1-C4 is unchanged (26 / 54 / 10 / 26 faces, 0 open, 0 over).
+
+## 8. A saved mesh came back with the cut cells merged again (fixed 2026-12-09)
+
+Cylinder, one side edge, `حلقة` (loop cut): the live object reads 74V/120E/50F/144T. Save it, load
+it, enter it again and it read 74V/96E/26F/144T - the vertices and the triangles all there, twelve
+edges and twenty-four faces gone, and the shape back to the cylinder before the cut.
+
+The measurement that settled it: the cage rings saved for that mesh are 144 rings of three points
+each, so the face layer had nothing 4-sided to work from, and the live 50 faces come from the seam
+set instead - `enter` rebuilds it from `userData.edSeams`, which the save never carried. Two defects
+in the save path, both needed fixing:
+
+1. `edSeams` was memory only. It is what stops the coplanar merge from folding a cut cell back into
+   the face it was cut from, and the merge is right to do that when it does not know about the cut.
+2. Saving the segments as coordinates was not enough. After the reload, 0 of the 48 saved segments
+   landed on a vertex of the reloaded mesh: a shape reload rebuilds the geometry from `geoDump`,
+   which writes positions at three decimals, while the seam set, the rings and the face layer all key
+   points on the position rounded to 1e-4. The same 0-of-144 was true of the saved rings.
+
+Fixed with two scene fields that ride as vertex indices and rebuild their points from the reloaded
+geometry: `seam` (the cut lines) and `cage` (the rings, now index-backed). A save that carries only
+points still loads the old way, and a save with no `ext` at all still loads.
+
+Measured after the fix:
+
+| case | live | after save + load |
+| --- | --- | --- |
+| cylinder + loop cut | 74V/120E/50F/144T | 74V/120E/50F/144T, 0 open, 0 flipped, 0 non-manifold, 2 n-gons |
+| cube, bevel 0.15 s2 all edges | 56V/108E/54F/108T | 56V/108E/54F/108T, 0 open, 0 flipped, 0 non-manifold |
+| cube bevel battery C1-C4 | 26 / 54 / 10 / 26 faces | unchanged |
+
+`test/cc/mod-test.js`: 70 passed, 0 failed.
+
+Found while measuring, not fixed: a shape reloads 2 cm lower than it was. `shapeLoad` sets
+`m.position.y = -boundingBox.min.y` (0.50 for a unit cylinder) while `addShape` leaves the mesh at
+0.52, and the mesh's own y is not in the save. `geoDump` also rounds every position to three
+decimals, so an edited shape comes back up to half a millimetre off.
