@@ -31,6 +31,13 @@
   '  bottom:auto!important;width:366px!important;max-width:366px!important;visibility:hidden!important;',
   '  pointer-events:none!important;z-index:-1!important}',
   '#rs-grab,#rs-fab,#rs-chev{display:none!important}',
+  /* the top bar's «رجوع» arrow is hidden on purpose, not by oversight. Its handler is
+     location.href='./', the site root is index.html, and index.html does nothing but
+     location.replace('ready-room-v2.html'+location.search+location.hash). So the arrow left the
+     room and landed straight back in it, with a full reload that threw the scene away - he tapped
+     it ten times in two seconds on 2026-12-10 because from his side nothing happened.
+     It comes back the moment there is a real gallery for it to point at: delete this rule then. */
+  '#rs-top button[title="رجوع"]{display:none!important}',
   /* the app's icon row is 406 px wide at a 360 px screen, so its last icon sat under the edge.
      Same icons, tighter padding and gap, and it fits without scrolling. */
   '#rs-vm{gap:0!important;padding:4px 5px!important}',
