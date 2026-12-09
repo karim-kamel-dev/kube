@@ -7,6 +7,9 @@
         'unhandledrejection', and anything the app logs through console.error before swallowing it;
      2. the button: he taps it when something looks wrong, and the report carries the last
         taps he made, the environment, the tool, the selection and the numbers at that moment.
+        What he types is kept: every note he adds stays in a list, one under the other, until he
+        clears it - his words, first report: «المفروض يبقى في زرار يحفظ الاخطاء البكتبها عشان يترتبو
+        تحت بعض». The list and the errors survive a reload.
    Nothing is uploaded. The text stays on the phone until he pastes it.
 
    Rules this file keeps:
@@ -20,9 +23,11 @@
 
  var ERR_CAP=25;      // errors the report carries
  var TRAIL_CAP=14;    // taps the report carries
- var LOG_KEY='kk_diag_log_v1';
- var errs=[], trail=[];
+ var NOTE_CAP=20;     // notes he wrote, kept one under the other
+ var LOG_KEY='kk_diag_log_v1', NOTE_KEY='kk_diag_notes_v1';
+ var errs=[], trail=[], notes=[];
  var btn=null, badge=null, panel=null, ta=null, noteIn=null, vals=[], msgEl=null, shareBtn=null;
+ var notesBox=null, notesHd=null;
 
  function pad(n){return n<10?'0'+n:''+n}
  function hhmmss(t){var d=new Date(t||Date.now());return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
@@ -35,6 +40,46 @@
    var a=JSON.parse(localStorage.getItem(LOG_KEY)||'[]');
    if(a&&a.length)errs=a.slice(-ERR_CAP);
   }catch(e){}
+ }
+ function storeNotes(){try{localStorage.setItem(NOTE_KEY,JSON.stringify(notes))}catch(e){}}
+ function restoreNotes(){
+  try{
+   var a=JSON.parse(localStorage.getItem(NOTE_KEY)||'[]');
+   if(a&&a.length)notes=a.slice(-NOTE_CAP);
+  }catch(e){}
+ }
+ // the note in the field becomes a line in the list; an empty field adds nothing
+ function addNote(){
+  try{
+   var v=((noteIn&&noteIn.value)||'').trim().replace(/\s+/g,' ');
+   if(!v)return false;
+   notes.push({t:Date.now(),m:v.slice(0,240)});
+   while(notes.length>NOTE_CAP)notes.shift();
+   noteIn.value='';storeNotes();paintNotes();render();
+   return true;
+  }catch(e){return false}
+ }
+ function paintNotes(){
+  if(!notesBox)return;
+  if(!notes.length){notesBox.style.display='none';return}
+  notesBox.style.display='block';
+  if(notesHd)notesHd.textContent='ملاحظاتي ('+notes.length+')';
+  var nb=notesBox.querySelector('.nb');
+  if(!nb)return;
+  nb.innerHTML='';
+  notes.forEach(function(n,i){
+   var row=document.createElement('div');row.className='ni';
+   var t=document.createElement('i');t.textContent=hhmmss(n.t);
+   var sp=document.createElement('span');sp.textContent=n.m;
+   var x=document.createElement('button');x.type='button';x.textContent='×';
+   x.setAttribute('aria-label','امسح الملاحظة');
+   x.addEventListener('click',function(ev){
+    ev.preventDefault();ev.stopPropagation();
+    notes.splice(i,1);storeNotes();paintNotes();render();
+   });
+   row.appendChild(t);row.appendChild(sp);row.appendChild(x);
+   nb.appendChild(row);
+  });
  }
  function badgePaint(){
   if(!badge)return;
@@ -153,6 +198,24 @@
   }catch(e){}
   return glCache;
  }
+ // which build of each add-on is actually loaded: KKV does not move between publishes, these do
+ function stamps(){
+  var want=['kk-steps','kk-toolstrip','kk-diag'], out=[];
+  try{
+   var ss=document.querySelectorAll('script[src]');
+   for(var w=0;w<want.length;w++){
+    for(var i=0;i<ss.length;i++){
+     var src=ss[i].getAttribute('src')||'';
+     if(src.indexOf('/'+want[w]+'.js')<0)continue;
+     var v='-',q=src.indexOf('?v=');
+     if(q>0){v=src.slice(q+3);var amp=v.indexOf('&');if(amp>0)v=v.slice(0,amp)}
+     out.push(want[w]+'@'+v);
+     break;
+    }
+   }
+  }catch(e){}
+  return out.join(' · ');
+ }
  function envName(){
   try{var b=document.querySelector('#rs-modes button[data-k].on');return b?(b.textContent||'').trim().slice(0,20):''}catch(e){return ''}
  }
@@ -177,6 +240,8 @@
   errs.forEach(function(e){(e.k==='كونسول'?con:real).push(e)});
   L.push('تقرير kube');
   L.push(ymd(now)+' · '+hhmmss(now.getTime())+' · '+(window.KKV||'')+' · ready-room-v2.html');
+  var st=stamps();
+  if(st)L.push('الملفات: '+st);
   L.push('الجهاز: '+(ua()||'—'));
   L.push('الرسم: '+(gl()||'—'));
   L.push('الحالة: '+(envName()||'—')+
@@ -186,9 +251,12 @@
    ' · FPS '+fpsNow()+
    ' · تعديل '+(window.__edOn?'مفتوح':'مقفول'));
   L.push('الشبكة: '+(navigator.onLine?'متصل':'مفصول'));
-  var note=((noteIn&&noteIn.value)||'').trim().replace(/\s+/g,' ');
+  var pending=((noteIn&&noteIn.value)||'').trim().replace(/\s+/g,' ');
   L.push('');
-  L.push('— اللي كتبته: '+(note||'(فاضي)'));
+  L.push('— ملاحظاتي ('+notes.length+(pending?' + اللي في الخانة':'')+'):');
+  if(!notes.length&&!pending)L.push('مفيش');
+  notes.forEach(function(n,i){L.push((i+1)+') '+hhmmss(n.t)+' · '+n.m)});
+  if(pending)L.push((notes.length+1)+') (لسه مش محفوظة) · '+pending);
   L.push('');
   L.push('— أخطاء ('+real.length+'):');
   if(!real.length)L.push('مفيش');
@@ -232,10 +300,23 @@
   '#kk-dg .row{display:flex;gap:5px;margin-bottom:6px}',
   '#kk-dg .val{flex:1 1 0;height:20px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);',
   '  font:600 9.5px/20px system-ui,sans-serif;color:#9aa4b2;text-align:center;white-space:nowrap;overflow:hidden}',
-  '#kk-dg .note{width:100%;height:30px;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);',
-  '  color:#e9edf2;font:600 11px system-ui,sans-serif;padding:0 8px;box-sizing:border-box;margin-bottom:6px;direction:rtl}',
-  '#kk-dg .note::placeholder{color:#7d8794;font-weight:500}',
-  '#kk-dg .rep{width:100%;height:108px;border-radius:8px;background:#0c0e11;border:1px solid rgba(255,255,255,.12);',
+  '#kk-dg .nrow{display:flex;gap:5px;margin-bottom:6px}',
+  '#kk-dg .nrow input{flex:1 1 auto;min-width:0;height:30px;border-radius:8px;background:rgba(255,255,255,.07);',
+  '  border:1px solid rgba(255,255,255,.14);color:#e9edf2;font:600 11px system-ui,sans-serif;padding:0 8px;box-sizing:border-box;direction:rtl}',
+  '#kk-dg .nrow input::placeholder{color:#7d8794;font-weight:500}',
+  '#kk-dg .nrow button{flex:0 0 46px;height:30px;border-radius:8px;background:rgba(76,201,240,.18);',
+  '  border:1px solid rgba(76,201,240,.55);color:#bfe8ff;font:700 11px system-ui,sans-serif;padding:0;min-height:0}',
+  '#kk-dg .nlist{display:none;margin-bottom:6px;border:1px solid rgba(255,255,255,.10);border-radius:8px;',
+  '  background:rgba(255,255,255,.04);padding:4px 6px}',
+  '#kk-dg .nlist .nh{display:flex;align-items:center;justify-content:space-between;font:600 9.5px system-ui,sans-serif;color:#8f9aa8;margin-bottom:3px}',
+  '#kk-dg .nlist .nh b{color:#c8ced7;font-weight:700}',
+  '#kk-dg .nlist .nh button{background:none;border:0;color:#8f9aa8;font:600 9.5px system-ui,sans-serif;padding:0;min-height:0}',
+  '#kk-dg .nlist .nb{max-height:52px;overflow:auto}',
+  '#kk-dg .nlist .ni{display:flex;align-items:flex-start;gap:4px;font:600 10px/1.45 system-ui,sans-serif;color:#dfe5ec;padding:1px 0}',
+  '#kk-dg .nlist .ni i{color:#7d8794;font-style:normal;flex:0 0 auto}',
+  '#kk-dg .nlist .ni span{flex:1 1 auto;word-break:break-word}',
+  '#kk-dg .nlist .ni button{flex:0 0 14px;background:none;border:0;color:#7d8794;font:700 12px/1 system-ui,sans-serif;padding:0;min-height:0}',
+  '#kk-dg .rep{width:100%;height:88px;border-radius:8px;background:#0c0e11;border:1px solid rgba(255,255,255,.12);',
   '  color:#cfd6df;font:10px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;padding:6px;box-sizing:border-box;unicode-bidi:plaintext;',
   '  resize:none;direction:ltr;text-align:left;white-space:pre;overflow:auto}',
   '#kk-dg .btns{display:flex;gap:6px;margin-top:6px}',
@@ -260,6 +341,7 @@
  function say(t){if(!msgEl)return;msgEl.textContent=t;clearTimeout(say._h);say._h=setTimeout(function(){if(msgEl)msgEl.textContent=''},2200)}
 
  function copyText(){
+  addNote();              // whatever he typed but did not add goes into the list, not into the bin
   var t=ta?ta.value:'';
   try{
    if(navigator.clipboard&&navigator.clipboard.writeText){
@@ -306,10 +388,22 @@
   vals=[0,1,2,3].map(function(){var v=mk('span','','val');row.appendChild(v);return v});
   panel.appendChild(row);
 
+  var nrow=mk('div','','nrow');
   noteIn=document.createElement('input');
-  noteIn.className='note';noteIn.type='text';noteIn.placeholder='لو تحب: اكتب اللي غلط في كلمتين';
+  noteIn.type='text';noteIn.placeholder='اكتب اللي غلط، وبعدين أضف';
   noteIn.setAttribute('autocomplete','off');
-  panel.appendChild(noteIn);
+  var addBtn=mk('button','');addBtn.type='button';addBtn.textContent='أضف';
+  nrow.appendChild(noteIn);nrow.appendChild(addBtn);
+  panel.appendChild(nrow);
+
+  notesBox=mk('div','','nlist');
+  var nh=mk('div','','nh');
+  notesHd=mk('b');
+  var clearNotes=mk('button','');clearNotes.type='button';clearNotes.textContent='امسح الكل';
+  nh.appendChild(notesHd);nh.appendChild(clearNotes);
+  var nb=mk('div','','nb');
+  notesBox.appendChild(nh);notesBox.appendChild(nb);
+  panel.appendChild(notesBox);
 
   ta=document.createElement('textarea');
   ta.className='rep';ta.readOnly=true;ta.spellcheck=false;
@@ -336,10 +430,10 @@
    panel.style.bottom='calc('+off+'px + env(safe-area-inset-bottom))';
   }
   function open(){
-   render();placeSheet();panel.style.display='block';
+   render();paintNotes();placeSheet();panel.style.display='block';
    trail.push({t:Date.now(),l:'فتح التقرير'});while(trail.length>TRAIL_CAP)trail.shift();
   }
-  function close(){panel.style.display='none'}
+  function close(){addNote();panel.style.display='none'}
   btn.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
    if(isOpen())close();else open();
@@ -352,20 +446,34 @@
   });
   shareBtn.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
+   addNote();
    try{navigator.share({text:ta.value}).catch(function(){})}catch(e){say('المشاركة مش متاحة')}
   });
+  // the report follows what is in the field, so the text in the box is always the text he would copy
   noteIn.addEventListener('input',function(){render()});
+  addBtn.addEventListener('click',function(ev){
+   ev.preventDefault();ev.stopPropagation();
+   if(!addNote())say('اكتب حاجة الأول');
+  });
+  noteIn.addEventListener('keydown',function(ev){
+   if(ev.key==='Enter'){ev.preventDefault();addNote()}
+  });
+  clearNotes.addEventListener('click',function(ev){
+   ev.preventDefault();ev.stopPropagation();
+   notes=[];storeNotes();paintNotes();render();say('اتمسحت الملاحظات');
+  });
   // a tap inside the sheet is not a scene tap: the app must not orbit, select or drag under it
   ['pointerdown','pointermove','pointerup','click','touchstart','touchend'].forEach(function(ev){
    panel.addEventListener(ev,function(e){e.stopPropagation()},false);
    btn.addEventListener(ev,function(e){e.stopPropagation()},false);
   });
+  paintNotes();
   badgePaint();
  }
 
  function boot(){
   try{
-   restore();
+   restore();restoreNotes();
    buildUI();
   }catch(e){}
  }
