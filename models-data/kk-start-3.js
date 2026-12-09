@@ -722,7 +722,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  }
  function paintDim(){
   var e=dimEl(); if(!e)return;
-  var anyWin=false; try{ anyWin=!!WIN_OPEN||propsOpen() }catch(err){}
+  var anyWin=false; try{ anyWin=!!WIN_OPEN||propsOpen()||!!(pnl&&pnl.style.display==='flex') }catch(err){}
   if(!SEL||anyWin){ delete e.dataset.on; return }
   var w=0,h=0,dd=0;
   try{
@@ -1268,7 +1268,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var colShow=function(){ try{ if(lcol&&edOn()) lcol.style.display='flex' }catch(err){} };
   if(!e){ if(pnl){ pnl.style.display='none' } if(pnlRestore) pnlRestore.style.display='none'; return }
   var el=pnlEl();
-  if(!armed){ pnlHidden=false; el.style.display='none'; if(pnlRestore) pnlRestore.style.display='none'; try{ crawlClose() }catch(err){}; return }
+  if(!armed){ pnlHidden=false; el.style.display='none'; if(pnlRestore) pnlRestore.style.display='none'; try{ crawlClose() }catch(err){}; try{ paintDim() }catch(err){}; return }
   if(pnlHidden){
    /* the restore button lands exactly on the hide button's rect: measure it while the panel is still shown */
    var hb=null; try{ hb=el.querySelector('#kv-pnl-hide').getBoundingClientRect() }catch(err){}
@@ -1284,6 +1284,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   if(pnlRestore) pnlRestore.style.display='none';
   el.style.display='flex';
   try{ crawlOpen() }catch(err){}
+  try{ paintDim() }catch(err){}
   el.style.setProperty('height',(armed?460:430)+'px','important');
   var mode=''; try{ mode=window.edApi&&edApi.mode?edApi.mode():'' }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-modes button'),function(b){
