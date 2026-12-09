@@ -356,3 +356,23 @@ rebuilt. Measured on the same four steps: 18V/32E/16F/32T, sixteen quads, no n-g
 cut is unchanged at 12V/20E/10F/20T, all quads, and every round trip in §13 still matches live
 (cylinder + loop cut 74V/120E/50F/144T, bevel 56V/108E/54F/108T, subdivide 13V/28E/17F/22T, inset twice
 16V/28E/14F/28T, inset then subdivide 17V/36E/21F/30T). mod-test 70/0.
+
+## 16. Every page load wrote the default scene over the newest autosave (fixed 2026-12-09)
+
+`boot()` seeded the "already saved" string (`last`) from the store, and left it empty when the store was
+empty. Either way it described a copy in the database, never the scene on screen, so the first autosave
+tick read the default room as a change and recorded it. Two loads in a row therefore left the empty room
+in the newest slot: «رجّع» restored that, and each load ate one of the ten copies. The tester's numbers
+on the same page: record 106 at 08:15:11 held the inset body (20 vertices / 10 faces), two reloads with
+no touch produced record 107 at 08:16:10 holding the empty room (24 positions / 6 faces).
+
+The baseline now comes from `seedLast()`: the scene on screen, sampled at boot and again at 300/900/1800
+ms if the scene was not built yet, and again when «جديد» is taken. Measured after, same steps: the work
+writes one record, a reload with no touch leaves the count at one, and «رجّع» restores the inset body
+(2 items, 12V/20E/10F/20T). Before the fix the same run wrote two records for the work, a third on the
+reload, and restored 12V/12E/6F/20T.
+
+Also fixed here: `__kubeTopo` outside the editor rebuilt the face layer without loading the object's
+stored seams, the way `enter()` does, so it reported the merged mesh (12V/12E/6F/20T for a cube with one
+face inset). It now seeds the seam set from `userData.edSeams` for the duration of the call and puts the
+set back afterwards.

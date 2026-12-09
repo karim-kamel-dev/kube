@@ -20,6 +20,9 @@ function all(){return new Promise(res=>{if(!ok)return res([]);try{const q=db.tra
 function put(rec){return new Promise(res=>{if(!ok)return res(false);try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).add(rec);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
 function del(id){return new Promise(res=>{if(!ok)return res(false);try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).delete(id);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
 function snap(){try{return window.sceneData?sceneData():null}catch(e){return null}}
+// what is on screen right now, as the string save() compares against: nothing is recorded until the
+// scene differs from this
+function seedLast(){const d=snap();if(!d)return false;try{last=JSON.stringify(d);return true}catch(e){return false}}
 function hhmm(t){const d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 function kb(n){return n<2048?(n+' بايت'):(Math.round(n/1024)+' كيلو')}
 
@@ -151,9 +154,15 @@ async function boot(){
   if(cnt)cnt.textContent='🕘 النسخ ('+Math.min(a.length,KEEP)+')';
   if(a.length){
     const r=a[0];
-    last=JSON.stringify(r.data);
-    setTimeout(()=>toast('💾 فيه شغل محفوظ تلقائياً من '+hhmm(r.t)+' — ترجعه؟',0,[['رجّع',()=>restore(r)],['جديد',()=>{last='';if(note)note.textContent='✨ مشهد جديد فاضي'}]]),2200);
+    setTimeout(()=>toast('💾 فيه شغل محفوظ تلقائياً من '+hhmm(r.t)+' — ترجعه؟',0,[['رجّع',()=>restore(r)],['جديد',()=>{seedLast();if(note)note.textContent='✨ مشهد جديد فاضي'}]]),2200);
   }
+  // The baseline is what is on screen now, never a stored copy: the screen shows the default scene until
+  // the user takes a stored one. Seeded from the store (or left as '') the first tick read the screen as a
+  // change and recorded the default scene - so two loads in a row put the empty room in the newest slot,
+  // «رجّع» offered that, and every load ate one of the ten copies. Measured 2026-12-09: one load wrote a
+  // record for the default cube, and a reload with no touch took the count to 3.
+  seedLast();
+  if(!last){setTimeout(seedLast,300);setTimeout(seedLast,900);setTimeout(seedLast,1800)}
   restart();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else setTimeout(boot,1200);

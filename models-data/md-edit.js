@@ -107,7 +107,26 @@ function storedSeamsWorld(){
 
 // The face layer's builder, published for the read-only topology counter the UI reads (__kubeTopo at
 // the end of this file). It builds nothing on the scene: same triangles, same rings, same seams.
-function kubeTopoCore(ms){try{return buildCore(ms)}catch(e){return null}}
+function kubeTopoCore(ms,o){
+ // buildCore merges coplanar triangles and only a seam stops it, and enter() is what loads the object's
+ // stored seams (userData.edSeams) into the seam set before rebuilding. Called from outside the editor
+ // the counter has to do the same or it reports the merged mesh: a cube with one face inset read
+ // 12V/12E/6F/20T here while the editor showed 12V/20E/10F/20T. The set is put back as it was.
+ try{
+  const keep=[...seams];
+  try{
+   if(o&&o.userData&&o.userData.edSeams&&o.userData.edSeams.length&&ms&&ms.length){
+    const mm=ms[0];mm.updateMatrixWorld(true);
+    const A=new THREE.Vector3(),B=new THREE.Vector3();
+    o.userData.edSeams.forEach(sg=>{if(!sg||sg.length<6)return;
+     A.set(sg[0],sg[1],sg[2]).applyMatrix4(mm.matrixWorld);
+     B.set(sg[3],sg[4],sg[5]).applyMatrix4(mm.matrixWorld);
+     seams.add(skey(A,B))});
+   }
+   return buildCore(ms);
+  }finally{seams.clear();keep.forEach(k=>seams.add(k))}
+ }catch(e){return null}
+}
 try{window.__kubeTopoCore=kubeTopoCore}catch(e){}
 function buildCore(ms){
  if(!Array.isArray(ms))ms=[ms];
@@ -7543,7 +7562,7 @@ window.__kubeTopo=function(){
   const now=Date.now();
   const k=(o.uuid||'')+'|'+ms.length+'|'+tris;
   if(topoMemo.k===k&&now-topoMemo.t<200&&topoMemo.r)return topoMemo.r;
-  const c=(window.__kubeTopoCore?window.__kubeTopoCore(ms):null);
+  const c=(window.__kubeTopoCore?window.__kubeTopoCore(ms,o):null);
   if(!c)return zero;
   const r={v:c.V.length,e:c.E.length,f:c.F.length,tris:c.T.length};
   topoMemo={k:k,t:now,r:r};
