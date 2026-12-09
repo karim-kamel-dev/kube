@@ -3018,6 +3018,7 @@ function loopCutSel(t){
    let pl=0;
    if(e0){try{const A=scr(core.V[e0.a].p),B=scr(core.V[e0.b].p);pl=Math.hypot(A.x-B.x,A.y-B.y)}catch(e){pl=0}}
    lcSnap={g:core.meshes.map(m=>({m,g:m.geometry.clone()})),seams:[...seams],px:pl||140,
+    nSeam:((obj&&obj.userData&&obj.userData.edSeams)||[]).length,
     edge:e0?[core.V[e0.a].p.clone(),core.V[e0.b].p.clone()]:null};
    lcObj=obj}catch(e){lcSnap=null}
  }
@@ -3027,6 +3028,9 @@ function loopSlide(t){
  if(!lcSnap||lcObj!==obj||!on)return false;
  try{lcSnap.g.forEach(sn=>{try{sn.m.geometry.dispose()}catch(e){}sn.m.geometry=sn.g.clone()})}catch(e){return false}
  seams.clear();lcSnap.seams.forEach(k=>seams.add(k));
+ // the same leak the inset had: every slide appended its own seams to the object, so each move of a
+ // loop slide added edges instead of replacing the previous move
+ try{if(obj&&obj.userData&&obj.userData.edSeams&&lcSnap.nSeam!=null)obj.userData.edSeams.length=lcSnap.nSeam}catch(e){}
  selE.clear();selF.clear();selV.clear();
  core=buildCore(core.meshes);paintBase();
  const pr=lcSnap.edge;if(!pr)return false;
