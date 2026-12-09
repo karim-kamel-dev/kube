@@ -2556,7 +2556,7 @@ window.Q=Q;window.applyQ=applyQ;
       mesh.userData.hitfx=1; mesh.userData.refplane=1; mesh.raycast=function(){}; mesh.renderOrder=1;
       root.add(mesh);
     }
-    mkTex(url,function(t){ if(mesh.material.map)mesh.material.map.dispose(); mesh.material.map=t; mesh.material.needsUpdate=true; });
+    mkTex(url,function(t){ if(mesh.material.map)mesh.material.map.dispose(); mesh.material.dispose(); mesh.material=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:st.op}); });
     st.h=st.w/st.aspect; apply(); sync(); return true;
   };
   img.src=url; return true;
