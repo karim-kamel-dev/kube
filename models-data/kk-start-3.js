@@ -850,10 +850,24 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
       ~0.7 world units and they widened a 1m cube's box to 1.40 */
    var skip=[]; try{ var gz=S.getObjectByName('rs-gizmo'); if(gz)gz.traverse(function(o){ skip.push(o) }) }catch(e){}
    var skipped=function(o){ for(var i=0;i<skip.length;i++) if(skip[i]===o)return true; return false };
+   /* a mesh whose material does not write depth is an app helper, not a body the user sees (the white
+      footprint plane under a selection is one). A flat mesh the user made himself still writes depth, so
+      height alone is never the test. */
+   var helper=function(o){
+    var m=o.material; if(!m)return false;
+    var arr=(m.length!==undefined)?m:[m];
+    for(var i=0;i<arr.length;i++){ if(arr[i]&&arr[i].depthWrite===false)return true }
+    return false;
+   };
+   window.__kvDimSkip=[];
    SEL.traverse(function(o){
     if(!o.isMesh||skipped(o))return;
     if(o.isLine||o.isLineSegments)return;
     if(o.userData&&o.userData.marker)return;
+    if(helper(o)){ try{ var bs=new THREE.Box3().setFromObject(o),ss=new THREE.Vector3(); bs.getSize(ss);
+      window.__kvDimSkip.push({name:o.name||o.type,size:[+ss.x.toFixed(3),+ss.y.toFixed(3),+ss.z.toFixed(3)],
+       material:(o.material&&o.material.type)+' '+(o.material&&o.material.color?'#'+o.material.color.getHexString():''),
+       depthWrite:o.material?o.material.depthWrite:null}) }catch(e){}; return }
     tmp.setFromObject(o); box.union(tmp); any=true;
    });
    if(!any)box.setFromObject(SEL);
