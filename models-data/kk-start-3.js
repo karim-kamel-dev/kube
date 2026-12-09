@@ -424,9 +424,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   /* generation 23: the object card is properties + delete only: 240 x 270 = 48 header + 168 (3x56 rows) + 4 + 44 delete + 6 */
   '#kv-window-props{position:fixed!important;left:12px!important;bottom:8px!important;width:240px!important;height:358px!important;padding:8px 0 2px!important;max-height:none!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.88)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;pointer-events:auto!important;overflow:hidden!important;direction:rtl}',
   '#kv-window-props[data-on="1"]{display:flex!important}',
-  '#kv-window-props .tb{height:48px!important;flex:0 0 48px!important;display:flex;align-items:center;gap:4px;padding:0 8px 0 4px;border-bottom:0;font:600 14px/20px '+FONT+';color:#dbe6f2;direction:rtl}',
+  '#kv-window-props .tb{height:48px!important;flex:0 0 48px!important;display:flex;align-items:center;gap:0;padding:0 8px 0 4px;border-bottom:0;font:600 14px/20px '+FONT+';color:#dbe6f2;direction:rtl}',
   '#kv-window-props .tb .x{margin-inline-start:auto;width:44px;height:44px;flex:0 0 44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px}',
-  '#kv-window-props .tb #kv-props-title{font:600 14px/20px '+FONT+'!important;white-space:nowrap;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;margin-inline-end:auto}',
+  '#kv-window-props .tb #kv-props-title{font:600 14px/20px '+FONT+'!important;white-space:nowrap;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-inline-end:auto;text-align:right}',
   '#kv-window-props .bd{display:flex!important;flex-direction:column!important;padding:0 8px 6px!important;box-sizing:border-box!important;overflow:hidden!important;width:100%!important;gap:0!important;direction:rtl}',
   '#kv-window-props .row{display:flex;align-items:center;gap:4px;width:224px;height:56px;flex:0 0 56px;box-sizing:border-box;min-width:0}',
   '#kv-window-props .row .lb{flex:0 0 56px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right;white-space:nowrap}',
