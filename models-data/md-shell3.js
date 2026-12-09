@@ -71,7 +71,7 @@
   '#kv-dialog *{font-size:13px!important;line-height:19px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
   '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
-  '#kv-rail{position:fixed!important;right:0!important;top:auto!important;bottom:8px!important;height:auto!important;background:#0B0E12!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:0!important;box-sizing:border-box!important;overflow:visible!important;overscroll-behavior:contain}',
+  '#kv-rail{position:fixed!important;right:6px!important;top:auto!important;bottom:8px!important;height:auto!important;background:#0B0E12!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:0!important;box-sizing:border-box!important;overflow:visible!important;overscroll-behavior:contain}',
   '#kv-rail::-webkit-scrollbar{display:none}',
   '#kv-rail .t{position:relative;flex:0 0 auto;height:48px;justify-content:flex-start;padding:0 12px;gap:12px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;padding:0;color:#c7d2e0;font-size:24px;line-height:1}',
   '#kv-rail .t .ic{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:transparent;transition:transform .14s cubic-bezier(.2,0,0,1)}',
@@ -92,6 +92,12 @@
   '#kv-rail.ed .t[data-on="1"]{background:rgba(201,160,240,.2)!important;border:1px solid rgba(201,160,240,.42)!important}',
   '#kv-rail.ed .t[data-on="1"] .nm{color:#C9A0F0!important}',
   '#kv-rail.ed .t[data-on="1"] .ic{color:#C9A0F0!important}',
+  /* gen 51, 2eh: the context strip owns that space while it is on screen - the rail stays locked at 48,
+     the armed row keeps its 20% fill and its mode-coloured icon but not the horizontal name, and the rail
+     only goes back to 104 120ms after the strip has gone. */
+  '#kv-rail.ctx.armed .t[data-on="1"]{justify-content:center!important;padding:0!important}',
+  '#kv-rail.ctx.armed .t[data-on="1"] .ic{transform:none!important;flex:0 0 48px}',
+  '#kv-rail.ctx.armed .t[data-on="1"] .nm{display:none!important}',
   '#kv-rail-controls{border-left:0!important;box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:0!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:9002!important;pointer-events:none!important}',
@@ -217,7 +223,21 @@
   {k:'undo',     n:'تراجع / إعادة'}
  ];
  var rail=d.getElementById('kv-rail'), armed=null, rows={}, dragging=0;
- function railWidth(){ return dragging?180:(armed?104:48) }
+ /* gen 51, 2eh: the rail is 48 while the context strip is on screen, armed or not, and expands to 104
+    only 120ms after the strip has gone. The strip hides with display:none and arrives on a 120ms opacity
+    fade, so the gate reads both instead of trusting one flag. */
+ var ctxHeld=false, ctxGoneAt=0;
+ function ctxOnScreen(){
+  try{ var e=d.getElementById('kv-ctx'); if(!e)return false;
+   var s=getComputedStyle(e); return s.display!=='none' && parseFloat(s.opacity||'0')>0.02 }catch(err){return false}
+ }
+ function railSync(){
+  var now=performance.now(), v=ctxOnScreen();
+  if(v) ctxGoneAt=0; else if(!ctxGoneAt) ctxGoneAt=now;
+  var held=!!(v||(ctxGoneAt&&(now-ctxGoneAt)<120));
+  if(held!==ctxHeld){ ctxHeld=held; applyRailWidth(); try{ if(rail) rail.classList.toggle('ctx',held) }catch(err){} }
+ }
+ function railWidth(){ return dragging?180:((armed&&!ctxHeld)?104:48) }
  function applyRailWidth(){ if(rail) rail.style.setProperty('width', railWidth()+'px','important'); try{ anchorChip() }catch(e){} }
  /* the app writes top/bottom/height on #kv-rail as an inline !important style, which beats the stylesheet.
     Generation 21 anchors the rail at the bottom with seven rows (7*48 + 6*8 = 384), so the shell owns those
@@ -1643,7 +1663,7 @@
  var REG={
   'kv-canvas':['block','inset:0;pointer-events:none'],
   'kv-hud':['flex','left:0;right:0;top:0;height:0;pointer-events:none'],
-  'kv-rail':['flex','right:0;top:0;bottom:0;width:48px'],
+  'kv-rail':['flex','right:6px;top:0;bottom:0;width:48px'],
   'kv-rail-controls':['block','right:48px;top:0;bottom:0'],
   'kv-windows':['block','inset:0;pointer-events:none'],
   'qfps':['block','left:8px;top:8px;width:44px;height:12px'],
@@ -1685,6 +1705,7 @@
   if(hud2) hud2.style.setProperty('height','0px','important');
  }
  own(); applyRailWidth(); if(rail) rail.classList.toggle('armed', !!armed); setInterval(own,500);
+ railSync(); setInterval(railSync,80);
  /* the frame counter: the app keeps its own element and rewrites its text each second; the shell only
     fixes its box, because an app rule was winning over the stylesheet */
  function ownFps(){
