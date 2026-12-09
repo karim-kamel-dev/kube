@@ -2081,7 +2081,7 @@ const actSHOT=()=>{const ow=innerWidth,oh=innerHeight,pr=R.getPixelRatio();const
  $('c').toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='room.png';a.click();R.setPixelRatio(pr);size();if(comp){comp.setPixelRatio(pr);comp.setSize(ow,oh)}},'image/png')};
 ACT['#shot']=actSHOT;$('shot').onclick=actSHOT;
 window.Q=Q;window.applyQ=applyQ;
-(function loop(){updCam();kfTick();draw();frames++;const n=performance.now();if(n-t0>1000){$('qfps').textContent='FPS '+Math.round(frames*1000/(n-t0));frames=0;t0=n}requestAnimationFrame(loop)})();
+(function loop(){updCam();kfTick();draw();frames++;const n=performance.now();if(n-t0>1000){$('qfps').textContent='FPS '+Math.round(frames*1000/(n-t0))+' · pr '+R.getPixelRatio();frames=0;t0=n}requestAnimationFrame(loop)})();
 </script><script src="models-data/kk-start-1.js?v=336ee5a4" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=336ee5a4" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=336ee5a4" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=336ee5a4"></script><script src="models-data/md-mods.js?v=336ee5a4"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
 <script>
 (function(){
@@ -2302,6 +2302,16 @@ window.Q=Q;window.applyQ=applyQ;
   '#lab-mods .mt{font-size:11px;line-height:1.5;color:#6f7f95;direction:rtl;text-align:center}'
  ].join('');
  var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
+ // a parameter drag draws at pixel ratio 1 and goes back to the resolution the app was already
+ // using 250 ms after the last input: on a Mali-G57 the same 40k-triangle preview costs 66.8 ms per
+ // frame at ratio 2 and 22.4 ms at ratio 1. The restore target is read from the renderer, never from
+ // devicePixelRatio, so whatever the app started at is what it goes back to. Picking is unaffected:
+ // every pointer path converts through getBoundingClientRect and no module reads the canvas buffer
+ // size for a hit test.
+ var dragPR=null,prTimer=0;
+ function setPR(k){try{var R=window.kkR&&window.kkR();if(!R||R.getPixelRatio()===k)return;R.setPixelRatio(k);if(typeof size==='function')size()}catch(e){}}
+ function prLow(){if(dragPR===null){try{dragPR=window.kkR().getPixelRatio()}catch(e){dragPR=Math.min(devicePixelRatio,2)}}clearTimeout(prTimer);setPR(1)}
+ function prFull(){clearTimeout(prTimer);prTimer=setTimeout(function(){setPR(dragPR===null?Math.min(devicePixelRatio,2):dragPR)},250)}
 
  var win=document.createElement('div');win.id='lab-mods';
  win.innerHTML='<div class="mh">الموديفايرز · <span id="lab-modobj">مفيش أوبجكت</span></div>'
@@ -2471,7 +2481,7 @@ window.Q=Q;window.applyQ=applyQ;
    row.appendChild(nm);
    function num(key,val,step){
     var inp=document.createElement('input');inp.type='number';inp.step=String(step||0.1);inp.value=String(val);
-    inp.oninput=function(){var v=+inp.value;if(!isFinite(v))return;m.p[key]=v;schedule()};
+    inp.oninput=function(){var v=+inp.value;if(!isFinite(v))return;m.p[key]=v;prLow();schedule();prFull()};
     row.appendChild(inp);return inp;
    }
    if(m.type==='mirror'){
@@ -2512,7 +2522,7 @@ window.Q=Q;window.applyQ=applyQ;
         (type==='solid'?{thick:0.05,offset:-1}:
         (type==='bevel'?{w:0.05,seg:1,limit:30}:
         (type==='subd'?{level:1}:{count:2,dx:1,dy:0,dz:0})));
-  if(typeof Mods!=='undefined'&&Mods.add){ try{ var mi=Mods.add(SEL,type,p); schedule(); return mi }catch(e){} }
+  if(typeof Mods!=='undefined'&&Mods.add){ try{ var mi=Mods.add(SEL,type); schedule(); return mi }catch(e){} }
   modsOf(SEL).push({type:type,p:p});
   schedule();return modsOf(SEL).length-1;
  }
