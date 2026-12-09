@@ -24,7 +24,12 @@
 
  var CSS=[
   /* the sheet and its grab bar are gone; the panels themselves live on, in the card */
-  '#rs-sheet{display:none!important}',
+  /* the sheet is taken off-screen rather than display:none: the app only builds a panel (materials
+     especially) as part of opening its own sheet, so hiding the sheet outright left the panel I
+     mirror empty. Off-screen with visibility:hidden keeps it laid out and buildable. */
+  '#rs-sheet{position:fixed!important;left:-10000px!important;top:0!important;right:auto!important;',
+  '  bottom:auto!important;width:366px!important;max-width:366px!important;visibility:hidden!important;',
+  '  pointer-events:none!important;z-index:-1!important}',
   '#rs-grab,#rs-fab,#rs-chev{display:none!important}',
 
   /* ---- row 1: the selector ---- */
