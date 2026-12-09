@@ -1162,9 +1162,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     each 44x44 with 8 between), the three mode cells 72x56 in a 64 row, the armed-tool chip in a 30 row,
     three 56 param rows (168), a 4 gap, then the 3x3 command grid 224x140. 460 with a tool armed, 430
     without it. While the panel is open the left column is display:none: the panel takes its place. ---- */
- var MODES=[['f','وش','<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>'],
+ /* RTL flex puts the first child on the right: this order reads وش · ضلع · رأس from left to right,
+    which is the designer's draft order. */
+ var MODES=[['v','رأس','<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'],
             ['e','ضلع','<path d="M4 19 20 5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>'],
-            ['v','رأس','<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>']];
+            ['f','وش','<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>']];
  var PTOOLS={bevel:[['شطف','م'],['القطع','#'],['البروفايل','٪']],
              extrude:[['المسافة','م'],['الاتجاه','#'],['الانقسام','#']],
              inset:[['المسافة','م'],['البروفايل','٪'],['الاتجاه','#']],
@@ -1181,10 +1183,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   pnl=d.createElement('div'); pnl.id='kv-editpanel';
   pnl.style.cssText='position:fixed!important;left:62px!important;bottom:8px!important;width:240px!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;overflow:hidden!important;pointer-events:auto!important;direction:rtl;z-index:214!important';
   var hd=d.createElement('div'); hd.id='kv-pnl-hd';
-  hd.style.cssText='height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 8px;box-sizing:border-box';
+  hd.style.cssText='height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 12px;box-sizing:border-box';
+  /* the document asks for two buttons only: the title sits at the far right (12 from the edge), then the
+     hide button, then close at the far left. No back button and no apply. */
   var title=d.createElement('span'); title.id='kv-pnl-title'; title.textContent='التعديل';
   title.style.cssText='flex:1 1 auto;font:600 14px/24px '+FONT+';color:#DCE4EE;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-  hd.appendChild(pnlBtn('kv-pnl-back','<path d="M14 6l6 6-6 6"/>',function(){ pnlClose() }));
   hd.appendChild(title);
   hd.appendChild(pnlBtn('kv-pnl-hide','<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><path d="M4.5 19.5 19.5 4.5"/>',function(){ pnlHidden=!pnlHidden; paintPanel() }));
   hd.appendChild(pnlBtn('kv-pnl-close','<path d="M6 6l12 12M18 6 6 18"/>',function(){ try{ window.edApi&&edApi.exit&&edApi.exit() }catch(e){}; pnlClose() }));
@@ -1279,7 +1282,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   el.style.setProperty('height',(armed?460:430)+'px','important');
   var mode=''; try{ mode=window.edApi&&edApi.mode?edApi.mode():'' }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-modes button'),function(b){
-   if(b.dataset.m===mode){ b.style.background='rgba(168,224,99,.16)'; b.style.borderColor='rgba(168,224,99,.55)'; b.style.color='#C9F58C' }
+   if(b.dataset.m===mode){ b.style.background='rgba(201,160,240,.16)'; b.style.borderColor='rgba(201,160,240,.55)'; b.style.color='#C9A0F0' }
    else { b.style.background='transparent'; b.style.borderColor='rgba(255,255,255,.08)'; b.style.color='#9BA7B7' }
   });
   var tcs=el.querySelector('#kv-pnl-toolchip');
