@@ -376,3 +376,28 @@ Also fixed here: `__kubeTopo` outside the editor rebuilt the face layer without 
 stored seams, the way `enter()` does, so it reported the merged mesh (12V/12E/6F/20T for a cube with one
 face inset). It now seeds the seam set from `userData.edSeams` for the duration of the call and puts the
 set back afterwards.
+
+## 17. A refused op put back the wrong state, and the cut count rule refused correct second cuts
+
+Measured on the lab page, cube, one face cut, then the same face cut again: the op ran, the guard's
+face count did not match, the refusal called `restore()`, and `restore()` answers the last *committed*
+snapshot. An op that arrives through `edApi` commits nothing before it runs, so the refusal jumped back
+over the first cut: 13V/28E/17F/22T became a plain cube 8V/12E/6F/12T and `undo()` answered false. The
+refusal destroyed the work it exists to protect.
+
+`edApi.cap()` / `edApi.put()` are the missing pair (the state now, put back later). The guard takes one
+before every op it guards and puts that back on a refusal or a wreck. Measured after: cut, cut again ->
+18V/40E/24F/32T; cut three times -> 178V/376E/200F/352T with euler 2, 0 T-junctions, 0 twinBad, 0
+ringBad, areaMax 0. The five-case round-trip battery is unchanged and autosave is 9/9.
+
+The same numbers showed the count rule refusing correct cuts on a mesh that already carries one: after
+one cut the cube is 12 triangles and 5 quads, cutting one triangle came out 21 faces with euler 2, no
+T-junction and no orphan while the rule wanted 26, and cutting all sixteen came out 56 against 67. The
+rule was measured on a mesh of quads, so it now applies only when every face it touches is a quad;
+`wreck()` guards the rest. `window.__guardOff` is the measurement switch those raw numbers were taken
+with.
+
+Persistence of a cut is not a problem: after a save the record carries `ext` with `grp, uv, idx, cage,
+seam` (12 seam segments for one cut), and «رجّع» after a real page reload brings back 13V/28E/17F/22T
+with its seams. A plain reload shows the default scene by design, which is what looked like a loss
+until the restore was pressed.
