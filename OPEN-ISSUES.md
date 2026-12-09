@@ -341,3 +341,18 @@ Still open, and a design call rather than a fix: the «وجوه» button at the 
 screen is the cage-debug toggle (`cagedbgbtn`), not a mode switch. The tester tapped it three times
 expecting face mode. The three mode buttons themselves are icon-only (a dot, a line, a filled square)
 with a long-press tooltip, so nothing on screen reads as «وش».
+
+## 15. A cut lost the seams that ran along the edges it split (fixed 2026-12-09)
+
+The tester saw «حلقة» on a body that already had an inset come out 18V/28E/12F/32T with ten quads and
+two eight-sided faces. The ring crosses the front face, and that face is an inner quad plus four border
+quads; the cut split three of them, and the coplanar merge folded each half back together with its
+border quad. A seam names two points, and the cut inserted a point in the middle of the seam it crossed,
+so the stored segment no longer matched any edge of the mesh and the merge had nothing to stop at.
+
+`seamCarry` (md-edit) re-seats the seams after a cut: every edge of the rebuilt mesh that lies along a
+stored seam becomes a seam again. It runs in `doLoopCut` and `subdivideSel` before the face layer is
+rebuilt. Measured on the same four steps: 18V/32E/16F/32T, sixteen quads, no n-gon. A plain cube's loop
+cut is unchanged at 12V/20E/10F/20T, all quads, and every round trip in §13 still matches live
+(cylinder + loop cut 74V/120E/50F/144T, bevel 56V/108E/54F/108T, subdivide 13V/28E/17F/22T, inset twice
+16V/28E/14F/28T, inset then subdivide 17V/36E/21F/30T). mod-test 70/0.

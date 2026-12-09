@@ -58,6 +58,53 @@ const skey=(a,b)=>{const k1=P4(a.x)+','+P4(a.y)+','+P4(a.z),k2=P4(b.x)+','+P4(b.
 let root=null,pV=null,lE=null,fF=null,bar=null;
 const COL={base:0x9fb4d6,sel:0xffd34d};
 
+// A cut splits the edges it crosses, and a seam that ran along one of them goes with it: the stored
+// segment no longer names an edge of the mesh, so the coplanar merge folds the cells it was keeping
+// apart. Every new edge that lies along a stored seam becomes a seam again, which is how an inset's
+// ring (and an earlier cut's lines) survives a later cut. Measured: a cube with one face inset, then a
+// loop cut, read 18V/28E/12F/32T with the front face folded into two eight-sided faces (10 quads + 2
+// octagons); with the seams carried it reads 18V/32E/16F/32T, every face a quad (measured 2026-12-09).
+function seamCarry(segs){
+ if(!segs||!segs.length||!core||segs.length>400)return 0;
+ let n=0;
+ const A=new THREE.Vector3(),B=new THREE.Vector3(),D=new THREE.Vector3(),T=new THREE.Vector3();
+ core.meshes.forEach(m=>{
+  try{
+   const g=m.geometry,p=g&&g.attributes&&g.attributes.position;if(!p)return;
+   m.updateWorldMatrix(true,false);
+   const ix=g.index?g.index.array:null,seen=new Set();
+   const test=(i,j)=>{
+    if(i===j)return;const k=i<j?i+'_'+j:j+'_'+i;if(seen.has(k))return;seen.add(k);
+    A.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);
+    B.fromBufferAttribute(p,j).applyMatrix4(m.matrixWorld);
+    for(let s=0;s<segs.length;s++){const P=segs[s][0],Q=segs[s][1];
+     D.subVectors(Q,P);const L2=D.lengthSq();if(L2<1e-12)continue;
+     const ta=T.subVectors(A,P).dot(D)/L2,tb=T.subVectors(B,P).dot(D)/L2;
+     if(ta<-1e-6||ta>1+1e-6||tb<-1e-6||tb>1+1e-6)continue;
+     const pa=P.clone().addScaledVector(D,ta),pb=P.clone().addScaledVector(D,tb);
+     if(pa.distanceTo(A)<2e-3&&pb.distanceTo(B)<2e-3){seams.add(skey(A,B));n++;return}
+    }};
+   if(ix){for(let i=0;i<ix.length;i+=3){test(ix[i],ix[i+1]);test(ix[i+1],ix[i+2]);test(ix[i+2],ix[i])}}
+   else{for(let i=0;i+2<p.count;i+=3){test(i,i+1);test(i+1,i+2);test(i+2,i)}}
+  }catch(e){}
+ });
+ return n;
+}
+// the seams already on the object, in world space, for seamCarry
+function storedSeamsWorld(){
+ const out=[];
+ try{
+  if(!obj||!core||!core.meshes.length)return out;
+  const mm=core.meshes[0];mm.updateMatrixWorld(true);mm.updateWorldMatrix(true,false);
+  (obj.userData.edSeams||[]).forEach(s=>{
+   if(!s||s.length<6)return;
+   out.push([new THREE.Vector3(s[0],s[1],s[2]).applyMatrix4(mm.matrixWorld),
+             new THREE.Vector3(s[3],s[4],s[5]).applyMatrix4(mm.matrixWorld)]);
+  });
+ }catch(e){}
+ return out;
+}
+
 function buildCore(ms){
  if(!Array.isArray(ms))ms=[ms];
  const K=(x,y,z)=>Math.round(x*1e4)+','+Math.round(y*1e4)+','+Math.round(z*1e4);
@@ -2841,6 +2888,7 @@ function doLoopCut(t){
  const tops=[];
  perMesh.forEach((rec,m)=>{if(!rec.tris.length)return;commitMesh(m,rec.verts,rec.tris,rec.skip.size?rec.skip:null).forEach(t=>tops.push(t))});
  if(!tops.length)return false;
+ seamCarry(storedSeamsWorld());
  core=buildCore(core.meshes);
  paintBase();
  const want=new Set();
@@ -5857,6 +5905,7 @@ function subdivideSel(){
  window.__sd.commit=[];
  perMesh.forEach((rec,m)=>{if(!rec.tris.length&&!(rec.polys&&rec.polys.length))return;window.__sd.commit.push({verts:rec.verts.length,tris:rec.tris.length,skip:rec.skip.size,mat:m.material&&m.material.type});
   writeBack(rec,m,tops)});
+ seamCarry(storedSeamsWorld());
  core=buildCore(core.meshes);
  paintBase();
  const want=new Set();
@@ -7293,6 +7342,11 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
   b.id='cagedbgbtn';b.textContent='وجوه';
   b.style.cssText='position:fixed;left:8px;bottom:196px;z-index:7;background:#1b2130;color:#cfd6e6;border:1px solid #2a3550;border-radius:8px;padding:6px 8px;font-size:12px';
   b.onclick=()=>S.on?off():on();
+  // a debug tool, not part of the screen: the tester found it, tapped it three times and read the mode
+  // line, because a button called «وجوه» looks like the way into face mode. It stays out of the user's
+  // way unless the link asks for it; window.cageDbg.on() still opens the panel in ?debug=1.
+  // the shell's own stylesheet already hides #cagedbgbtn, so the debug switch has to win with !important
+  try{b.style.setProperty('display',/[?&]debug=1(&|$)/.test(location.search)?'inline-block':'none','important')}catch(e){}
   document.body.appendChild(b);
   const d=document.createElement('div');
   d.id='cagedbg';d.style.cssText='display:none;position:fixed;left:8px;bottom:236px;z-index:7;background:#161b24ee;border:1px solid #2a3550;border-radius:10px;padding:6px;color:#dde;font-size:12px;width:198px;max-height:34vh;display:none;flex-direction:column;gap:4px';
@@ -7428,4 +7482,25 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
    return r;
   };
  });
+})();
+
+// ---- one handle on the drawing loop ----
+// The renderer, the camera and the draw function live in the page's own scope. The only published
+// pieces are window.kkR(), window.kkCam() and window.draw; window.R, window.camera and window.controls
+// are undefined, so anything outside this file that reaches for those fails silently or breaks the
+// page. This is the one stable object instead: the perf module, screenshots and the tests ask it to
+// draw instead of guessing at globals.
+(function(){
+ if(window.__kubeRender)return;
+ const obj={
+  get renderer(){try{return (window.kkR&&window.kkR())||null}catch(e){return null}},
+  get camera(){try{return (window.kkCam&&window.kkCam())||null}catch(e){return null}},
+  draw(){try{if(typeof window.draw!=='function')return false;window.draw();return true}catch(e){return false}},
+  requestDraw(){return obj.draw()},
+  // a skip policy the perf module can set: policy() === 'skip' means the next frame needs no paint
+  policy:null,
+  frame(){try{const f=obj.policy;if(typeof f==='function'&&f()==='skip')return 'skip'}catch(e){}
+   obj.draw();return 'draw'}
+ };
+ window.__kubeRender=obj;
 })();
