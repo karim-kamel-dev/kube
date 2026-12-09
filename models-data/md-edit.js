@@ -2906,6 +2906,27 @@ function creaseSel(w){
 }
 // ---- inset: shrink the selected faces and bridge the gap with a ring ----
 // ---- inset slide: keep the pre-inset mesh so the thickness can be dragged ----
+// The seams an operation makes are the only thing that keeps its coplanar cells apart when the mesh is
+// read back: after a reload buildCore rebuilds the faces from the triangles, and the coplanar merge folds
+// two cells into one face unless the edge between them is a seam. loopCut and subdivide have always kept
+// theirs on the object (obj.userData.edSeams, saved as the 'seam' scene field); inset kept its in memory
+// only, so a cube with one face inset read 12V/20E/10F/20T live and 12V/12E/6F/20T after a save, a
+// reload and a restore - the vertices and the triangles intact, the four border quads folded back into
+// the face they were cut from (measured 2026-12-09).
+function keepSeams(pairs){
+ if(!obj||!core||!pairs||!pairs.length)return 0;
+ try{
+  const mm=core.meshes[0];if(!mm)return 0;
+  mm.updateWorldMatrix(true,false);
+  const inv=new THREE.Matrix4().copy(mm.matrixWorld).invert();
+  const arr=obj.userData.edSeams||(obj.userData.edSeams=[]);
+  let n=0;
+  pairs.forEach(pr=>{if(!pr||!pr[0]||!pr[1])return;
+   const a2=pr[0].clone().applyMatrix4(inv),b2=pr[1].clone().applyMatrix4(inv);
+   arr.push([a2.x,a2.y,a2.z,b2.x,b2.y,b2.z]);n++});
+  return n;
+ }catch(e){return 0}
+}
 let inSnap=null,inObj=null,inKind='region';
 function insetGo(kind,f){
  edNumShow('inset');
@@ -3018,6 +3039,7 @@ function insetRegion(fct){
   inner.set(v,pIn);
  });
  // 3. rebuild every selected face on the inner ring and bridge the border
+ const newSeams=[];   // the ring and the spokes, kept on the object so a reload rebuilds the same faces
  const tops=[];
  loops.forEach((l,fi)=>{
   const F0=core.F[fi],t0=core.T[F0.t[0]],m=t0.m,rec=perMesh.get(m);
@@ -3042,9 +3064,11 @@ function insetRegion(fct){
    // keeps the inner face apart, but the quads either side of a spoke are coplanar and the merge folds
    // them into one n-gon: a cube face inset read 7 faces (one inner quad and one 8-gon ring) instead of
    // 10 (the inner quad and four quads), measured 2026-12-09.
-   seams.add(skey(inner.get(a),inner.get(b)));
-   seams.add(skey(core.V[a].p,inner.get(a)));
-   seams.add(skey(core.V[b].p,inner.get(b)));
+   const ia=inner.get(a),ib=inner.get(b);
+   seams.add(skey(ia,ib));
+   seams.add(skey(core.V[a].p,ia));
+   seams.add(skey(core.V[b].p,ib));
+   newSeams.push([ia.clone(),ib.clone()],[core.V[a].p.clone(),ia.clone()],[core.V[b].p.clone(),ib.clone()]);
   }
   F0.t.forEach(ti=>rec.skip.add(core.T[ti].g));
  });
@@ -3056,7 +3080,7 @@ function insetRegion(fct){
  tops.forEach(t=>{const ti=core.T.findIndex(x=>x.m===t.m&&x.g===t.fi);if(ti>=0)want.add(core.fOf[ti])});
  selF.clear();selE.clear();selV.clear();want.forEach(f=>selF.add(f));
  paintSel();hud();
- if(obj)obj.userData.edited=true;
+ if(obj){obj.userData.edited=true;keepSeams(newSeams)}
  return true;
 }
 // ---- merge by distance: weld vertices closer than a threshold, inside each mesh ----
@@ -3792,6 +3816,7 @@ function doInset(fct){
   ni=rec.verts.length;rec.verts.push(nv);rec.vmap.set(key,ni);return ni;
  };
  let did=false;
+ const newSeams=[];   // the ring and the spokes, kept on the object so a reload rebuilds the same faces
  [...selF].forEach(fi=>{
   const face=core.F[fi];if(!face||!face.t.length)return;
   // walking the face's own triangles, kept as the path the flag has to be measured against
@@ -3848,7 +3873,9 @@ function doInset(fct){
   }
   if(idxOld.some(i=>i<0)||idxNew.some(i=>i<0))return;
   const mat=matOf(m,t0.g);
-  for(let i=0;i<loop.length;i++){const j=(i+1)%loop.length;seams.add(skey(wp[i],wp[j]))}
+  for(let i=0;i<loop.length;i++){const j=(i+1)%loop.length;seams.add(skey(wp[i],wp[j]));
+   seams.add(skey(core.V[loop[i]].p,wp[i]));
+   newSeams.push([wp[i].clone(),wp[j].clone()],[core.V[loop[i]].p.clone(),wp[i].clone()])}
   if(window.ED_FACE){
    // the tool's own result as polygons: the inner face as one n-gon and one quad per border edge.
    // The triangles are only cut when the mesh is written back, below - the same place a face layer
@@ -3877,7 +3904,7 @@ function doInset(fct){
  tops.forEach(t=>{const ti=core.T.findIndex(x=>x.m===t.m&&x.g===t.fi);if(ti>=0)want.add(core.fOf[ti])});
  selF.clear();selE.clear();selV.clear();want.forEach(f=>selF.add(f));
  paintSel();hud();
- if(obj)obj.userData.edited=true;
+ if(obj){obj.userData.edited=true;keepSeams(newSeams)}
  return true;
 }
 

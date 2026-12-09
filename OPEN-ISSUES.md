@@ -301,3 +301,25 @@ object still has; otherwise it starts a fresh stack at the current state. Measur
 two insets saved and reloaded stays 16V/28E/14F/28T through two undos, 0 orphans, 0 bad twins,
 euler 2. Not reproduced here: the exact corruption the tester saw, so the case that produced it is
 still open.
+
+## 13. A restore rebuilt the inset's faces from the triangles and lost the cells (fixed 2026-12-09)
+
+Four steps on the live page: an empty scene, add a cube, edit, tap one face, inset, reload the page,
+then take the autosave prompt's «رجّع». Live 12V/20E/10F/20T; restored 12V/12E/6F/20T with 4 orphan
+edges - the vertices and the triangles kept, the faces and the edges back to the cube's six.
+
+A restore does not replay the operation: it rebuilds the face layer with `buildCore`, which merges
+coplanar triangles and stops only at a seam. `loopCut` and `subdivide` write the lines they cut onto
+the object (`userData.edSeams`, saved as the `seam` scene field); inset kept its seams in memory only,
+so the saved mesh carried the rings and no seams. Every ring whose triangles are coplanar is released
+back to the merge, so the four border quads folded into the face they were cut from. The in-page
+`loadRoom` looked healthy only because that page still held the operation's own core.
+
+`keepSeams` in md-edit now records the inner ring and the two spokes of every border quad on the
+object, in the region path and in the each-face path. Measured after, same four steps: 12V/20E/10F/20T,
+0 orphan, 0 bad twin, euler 2. Round trips now match live for cylinder + loop cut 74V/120E/50F/144T,
+cube bevel 0.15 seg 2 56V/108E/54F/108T, cube face subdivide 13V/28E/17F/22T, inset twice
+16V/28E/14F/28T, inset then subdivide 17V/36E/21F/30T. mod-test 70/0.
+
+Still open: the page's KKV (`fd283745`) has to move before a browser fetches the new md-edit.js, since
+the page asks for that file with the KKV as its query.
