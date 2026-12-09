@@ -586,7 +586,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   if(subEl){
    var tp=null;
    try{ if(typeof window.__kubeTopo==='function' && SEL) tp=window.__kubeTopo(SEL) }catch(e){ tp=null }
-   if(tp && isFinite(tp.v)){ subEl.textContent='مجسم · '+tp.v+' رؤوس · '+tp.e+' ضلع · '+tp.f+' وشوش'; subEl.style.display='block' }
+   if(tp && isFinite(tp.v) && tp.v>0 && tp.f>0){ subEl.textContent='مجسم · '+tp.v+' رؤوس · '+tp.e+' ضلع · '+tp.f+' وشوش'; subEl.style.display='block' }
    else { subEl.style.display='none' }
   }
   var hint2=d.getElementById('kv-props-hint'); if(hint2) hint2.style.display = dis?'block':'none';
