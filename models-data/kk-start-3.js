@@ -431,7 +431,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-window-props .row{display:flex;align-items:center;gap:4px;width:224px;height:56px;flex:0 0 56px;box-sizing:border-box;min-width:0}',
   '#kv-window-props .row .lb{flex:0 0 56px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right;white-space:nowrap}',
   '#kv-window-props .row .u{flex:0 0 20px;background:none!important;border:0!important;font:400 11px/16px '+FONT+';color:#9BA7B7;text-align:center;direction:ltr}',
-  '#kv-window-props .cell{flex:0 0 44px;width:44px;height:44px;box-sizing:border-box;border-radius:12px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;touch-action:none;cursor:ew-resize}',
+  '#kv-window-props .cell{flex:0 0 44px;width:44px;height:44px;box-sizing:border-box;padding:4px;border-radius:12px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;touch-action:none;cursor:ew-resize}',
   '#kv-window-props .cell .ax{font:600 10px/12px '+FONT+';color:#9BA7B7}',
   '#kv-window-props .cell .v{font:500 13px/16px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}',
   /* generation 22: the numeric keypad, 4x4 = 16 keys 52x44 in 220x188, inside the 352-tall input state */
@@ -1023,33 +1023,81 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   return true;
  };
  var CRAWL={dy:0};
+ /* generation 34 #8: the crawl is measured on the card's live top edge (418 closed, 424 in input mode),
+    the safety edge is that top minus 8, and the amount is max(0, sel.bottom - safety) capped at 235px.
+    It goes through the app's own crawl(px), which pans the target at the current zoom, so the return on
+    close is a delta back to the same base and the user's orbit and zoom survive. */
+ function panPx(dx,dy){
+  try{
+   var cam=window.__kubeRender&&__kubeRender.camera, ctl=window.controls; if(!cam||!ctl||!ctl.target)return;
+   var d=cam.position.distanceTo(ctl.target)||1;
+   var wpp=2*Math.tan((cam.fov*Math.PI/180)/2)*d/(innerHeight||784);
+   var off=new THREE.Vector3().setFromMatrixColumn(cam.matrix,0).multiplyScalar(dx*wpp)
+     .add(new THREE.Vector3().setFromMatrixColumn(cam.matrix,1).multiplyScalar(dy*wpp));
+   cam.position.add(off); ctl.target.add(off);
+   if(cam.updateMatrixWorld)cam.updateMatrixWorld(true);
+   if(window.__kubeRender.requestDraw)__kubeRender.requestDraw();
+  }catch(e){}
+ }
+ /* generation 34 #9: the one exception to the 70% rule. When the selection is taller than the free band
+    above the card (cardTop - 16), the camera pulls back until it fits and the selection is centred in it. */
+ function fitIntoCard(){
+  try{
+   var cam=window.__kubeRender&&__kubeRender.camera; if(!cam)return null;
+   var v=(window.kvView&&kvView.get)?kvView.get():null;
+   var tgt=(v&&v.tgt)?new THREE.Vector3(v.tgt[0],v.tgt[1],v.tgt[2])
+     :(window.controls&&controls.target?controls.target.clone():null);
+   if(!tgt)return null;
+   var top=Math.round(pw.getBoundingClientRect().top)-8, free=top-8;
+   /* the app's own fit is the one that sticks (it moves the app's zoom state, not just the camera
+      matrix), so it is tried first and the pull-back below is only the fallback */
+   if(window.kvView&&typeof kvView.appFit==='function'){
+    try{ kvView.appFit() }catch(e){}
+    var mm=selScreen();
+    if(mm&&mm.h&&mm.h<=free)return mm;
+   }
+   for(var i=0;i<4;i++){
+    var m=selScreen(); if(!m||!m.h)break;
+    if(m.h<=free*0.98)break;
+    var k=Math.min(20,m.h/free);
+    var off=cam.position.clone().sub(tgt);
+    cam.position.copy(tgt.clone().add(off.multiplyScalar(k)));
+    try{ cam.updateProjectionMatrix() }catch(e){}
+    if(cam.updateMatrixWorld)cam.updateMatrixWorld(true);
+    if(window.__kubeRender.requestDraw)__kubeRender.requestDraw();
+   }
+   return selScreen();
+  }catch(e){ return null }
+ }
  function cardCrawl(){
   try{
-   var cam2=window.__kubeRender&&__kubeRender.camera; if(!cam2||!pw)return;
-   var up=new THREE.Vector3(0,1,0).applyQuaternion(cam2.quaternion);
-   function move(m){
-    cam2.position.addScaledVector(up,m);
-    if(cam2.updateMatrixWorld)cam2.updateMatrixWorld(true);
-    try{ if(window.__kubeRender&&__kubeRender.requestDraw)__kubeRender.requestDraw() }catch(e){}
-   }
+   var api=window.kvView;
+   if(!api||typeof api.crawl!=='function'||!pw)return null;
    var on=false; try{ on=propsOpen() }catch(e){}
-   if(!on){ if(Math.abs(CRAWL.dy)>0.001){ move(-CRAWL.dy); CRAWL.dy=0 } return }
-   if(!SEL)return;
-   var top=pw.getBoundingClientRect().top-8;
-   var b=new THREE.Box3().setFromObject(SEL), v=new THREE.Vector3(), maxy=-1e9;
-   for(var i=0;i<8;i++){
-    v.set(i&1?b.max.x:b.min.x, i&2?b.max.y:b.min.y, i&4?b.max.z:b.min.z).project(cam2);
-    var sy=(-v.y*.5+.5)*(innerHeight||784); if(sy>maxy)maxy=sy;
+   if(!on||!SEL)return null;
+   try{ api.crawl(0) }catch(e){}                 /* measure from the un-crawled state, not cumulatively */
+   var m=selScreen(); if(!m)return null;
+   var top=Math.round(pw.getBoundingClientRect().top)-8;
+   /* taller than the free band even before the crawl: fit it first, then measure again */
+   if(m.h>top-8){ fitIntoCard(); try{ api.crawl(0) }catch(e){} m=selScreen()||m }
+   var px0=Math.max(0,Math.min(235,Math.round(m.y+m.h-top))), px=px0;
+   /* the projection is not linear in the target shift: 96px of crawl moved the mesh 94px, which left its
+      bottom 2px under the card. The amount is converged against the measured result before it animates. */
+   for(var i=0;i<4&&px>0;i++){
+    try{ api.crawl(-px) }catch(e){}
+    var mi=selScreen(); if(!mi)break;
+    var err=(mi.y+mi.h)-top;
+    if(err<=0.5)break;
+    var nx=Math.min(235,Math.round(px+err));
+    if(nx===px)break;
+    px=nx;
    }
-   var need=maxy-top;
-   if(need>0.5){
-    var mid=new THREE.Vector3((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2);
-    var dist=Math.max(0.2, cam2.position.distanceTo(mid));
-    var pxPerM=(innerHeight||784)/(2*dist*Math.tan((cam2.fov||50)*Math.PI/360));
-    var m=need/pxPerM;
-    move(-m); CRAWL.dy+=m;
-   }
-  }catch(e){}
+   try{ api.crawl(0) }catch(e){}
+   CRAWL.on=true; CRAWL.openPx=px;
+   crawlAnimate(-px,180);
+   window.__kvCrawl={top:top,px:px,formula:px0,selTop:m.y,selBottom:m.y+m.h,selH:m.h,free:top-8};
+   return window.__kvCrawl;
+  }catch(e){ return null }
  }
  try{ window.kvCardCrawl=function(){ var out={}; try{ out.hasCam=!!(window.__kubeRender&&__kubeRender.camera); out.sel=!!SEL; out.pw=!!pw; cardCrawl(); out.dy=CRAWL.dy }catch(e){ out.err=e.message } return out } }catch(e){}
  function openProps(on){
@@ -1059,12 +1107,12 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   if(on){
    /* one window at a time: a rail window goes when the card opens */
    if(WIN_OPEN){ var ow=WINS[WIN_OPEN]; if(ow) ow.el.style.display='none'; WIN_OPEN=null; }
-   buildProps(); paintProps(); crawlOpen();
-   setTimeout(ensureVisible,220);   /* the fit runs after the crawl has landed */
+   /* generation 34: the fit runs first, the crawl after it, both through the app's own camera path */
+   buildProps(); paintProps(); ensureVisible();
   } else { crawlClose() }
-  /* the canvas keeps its full height: the camera crawls instead, just far enough that the whole
-     selection sits above the card's top edge, and crawls back when the card closes */
-  cardCrawl();
+  /* the canvas keeps its full height (366x784): the camera crawls instead, exactly far enough that the
+     selection's bottom clears the card's top edge minus 8 */
+  if(!on) cardCrawl();
   paintDim(); paintRail();
  }
  /* ---- generation 23: the selection has to be readable above the window. If it is not fully inside the
@@ -1120,7 +1168,18 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    var m3=modelBox();
    return {rect:r,target:Math.round(target),before:m,after:m3};
   }
-  return {fit:fit,userMoved:function(){return false},clearUserMoved:function(){}};
+  /* the app has its own kvView with the real camera path: crawl(px) pans the target by a screen distance
+     at the current zoom, crawlEnd() drops the base, userMoved() says whether the user took the camera.
+     This shell only ever needs to add fit(), so the app's functions are kept where they exist. */
+  var prev=window.kvView||{};
+  var api={fit:fit,userMoved:function(){return false},clearUserMoved:function(){}};
+  ['crawl','crawlEnd','userMoved','clearUserMoved','get'].forEach(function(k){
+   if(typeof prev[k]==='function') api[k]=prev[k];
+  });
+  /* the app re-derives the camera from its own zoom state every frame, so only its own fit moves the
+     view for good; the shell's fit is kept under fit() for the paths that already call it */
+  if(typeof prev.fit==='function') api.appFit=prev.fit;
+  return api;
  })();
  try{ window.__kvInset=function(){ var r=cleanRect(); return Math.max(0, Math.round((innerHeight||784)-(r.y+r.h))) } }catch(e){}
  function selScreen(){
@@ -1141,16 +1200,17 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   var inside = m.x>=r.x-1 && m.y>=r.y-1 && m.x+m.w<=r.x+r.w+1 && m.y+m.h<=r.y+r.h+1;
   /* generation 25: the fit target is 70% of the smaller side of the clean rectangle */
   var big = Math.max(m.w,m.h) > 0.7*Math.min(r.w,r.h);
-  if(inside&&!big){ window.__kvFit={did:false,before:m,rect:r}; return window.__kvFit }
+  if(inside&&!big){ window.__kvFit={did:false,before:m,rect:r}; cardCrawl(); return window.__kvFit }
   try{ if(window.kvView&&kvView.fit) kvView.fit() }catch(e){}
   /* the fit re-centres the target on the object, so the crawl has to run again to leave room for the card */
   try{ if(window.kvView&&kvView.crawlEnd) kvView.crawlEnd() }catch(e){}
   CRAWL.on=false; CRAWL.px=0; CRAWL.openPx=0;
-  crawlOpen();
+  cardCrawl();
   window.__kvFit={did:true,before:m,after:selScreen(),rect:r};
   return window.__kvFit;
  }
  window.__kvEnsureVisible=ensureVisible;
+ try{ window.__kvSel=function(){ return selScreen() } }catch(e){}
  window.__labPropsOpen=function(){ openProps(true) };
  function row(label,unit){
   /* generation 23: name 56 + 4 + unit 20 + 4 + three 44x44 cells + two 4 gaps = 224, RTL: the name is on
@@ -1275,14 +1335,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     c.v.textContent = txt;
     /* «-12.500» and «1000.000» are wider than the 44px cell at 13px: they drop to 11px rather than
        being clipped or spilling out of the rounded box */
-    c.v.style.fontSize = txt.length>5 ? '11px' : '13px';
-    /* «1000.000» is still 49px at 11px inside a 44px cell, so anything that does not fit is squeezed
-       horizontally instead of being clipped or spilling over the rounded edge */
-    c.v.style.transform='none';
-    try{
-     var avail=40, ww=c.v.getBoundingClientRect().width;
-     if(ww>avail) c.v.style.transform='scaleX('+(avail/ww).toFixed(3)+')';
-    }catch(e){}
+    /* generation 33: the type steps down one size per extra character, 13 for 5, 11 for 6, 10 for 7,
+       9 for 8. «-999.999» is the longest value at 8 characters and still fits 36px inside the 44px cell,
+       so nothing is squeezed and nothing is clipped. */
+    var L=txt.length, fs=(L<=5?13:(L===6?11:(L===7?10:9)));
+    c.v.style.fontSize=fs+'px';
    });
   });
  }
@@ -1619,6 +1676,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   if(!pw.querySelector('.in')) pw.appendChild(keypadEl());
   pw.dataset.in='1';
   paintKeypad();
+  cardCrawl();
  }
  function keyPress(k){
   /* only the keys that can appear under the opening tap are held back: ± and «تطبيق» are elsewhere
@@ -1636,6 +1694,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    if(INPUT.fresh){ INPUT.buf=k; INPUT.fresh=false; paintKeypad(); return }
    var dot=INPUT.buf.indexOf('.');
    if(dot>=0 && INPUT.buf.length-dot-1>=3){ paintKeypad(); return }
+   if(INPUT.buf.length>=8){ paintKeypad(); return }   /* maxLength 8, «-999.999» */
    INPUT.buf = (INPUT.buf==='0')? k : INPUT.buf+k;
   }
   paintKeypad();
@@ -1668,7 +1727,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    }
   }
   INPUT.on=false; if(pw) delete pw.dataset.in;
-  paintProps(); paintDim();
+  paintProps(); paintDim(); cardCrawl();
  }
  window.__kvKeypad={open:openKeypad,press:keyPress,close:closeKeypad,state:function(){return {on:INPUT.on,g:INPUT.g,idx:INPUT.idx,buf:INPUT.buf}}};
 
@@ -1781,11 +1840,25 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    }catch(e){}
    return null;
   }
+  var downAt=0;
   c.addEventListener('pointerdown',function(ev){
-   if(ev.isPrimary===false)return; cancel(); x0=ev.clientX; y0=ev.clientY;
+   if(ev.isPrimary===false)return; cancel(); x0=ev.clientX; y0=ev.clientY; downAt=performance.now();
    try{ if(INPUT.on) closeKeypad(false) }catch(e){}
    /* generation 25: the long press belongs to the selection box; the card opens from the dimension line */
    t=setTimeout(function(){ t=0; var o=pick(x0,y0); if(o){ try{ window.select(o) }catch(e){} } },500);
+  },{passive:true});
+  /* generation 34: in object mode a tap on a mesh selects it and opens the card. The transform row keeps
+     its gesture for the gizmo, and a tap on empty canvas is left to the app's own selection box. */
+  c.addEventListener('pointerup',function(ev){
+   if(ev.isPrimary===false||!downAt)return;
+   var dt=performance.now()-downAt, far=Math.hypot(ev.clientX-x0,ev.clientY-y0)>8;
+   downAt=0;
+   if(far||dt>450)return;
+   if(armed==='transform')return;
+   var o=pick(ev.clientX,ev.clientY);
+   if(!o)return;
+   try{ window.select(o) }catch(e){}
+   try{ openProps(true) }catch(e){}
   },{passive:true});
   c.addEventListener('pointermove',function(ev){ if(t&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>8) cancel() },{passive:true});
   ['pointerup','pointercancel','pointerleave'].forEach(function(e){ c.addEventListener(e,cancel,{passive:true}) });
