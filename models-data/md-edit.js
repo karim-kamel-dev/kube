@@ -1107,14 +1107,14 @@ function edSlideFromPixels(tool,dx,dy){
   }
   if(k==='extrude'){
    const ref=(exSnap&&exSnap.ref)||edSelDiag();
-   const m=ref*Math.max(.01,Math.min(.9,.12+d/px(exSnap,180)));
+   const m=ref*Math.max(.01,Math.min(.9,((exSnap&&exSnap.f0!=null)?exSnap.f0:.12)+d/px(exSnap,180)));
    let ok;
    if(!exSnap||exObj!==obj){ok=extrudeSel(m);if(exSnap&&!exSnap.ref)exSnap.ref=ref}
    else ok=extrudeSlide(m);
    return ok?post('extrude',m):false;
   }
   if(k==='loopcut'||k==='loop'){
-   const t=Math.max(.05,Math.min(.95,.5+d/px(lcSnap,140)));
+   const t=Math.max(.05,Math.min(.95,((lcSnap&&lcSnap.t0!=null)?lcSnap.t0:.5)+d/px(lcSnap,140)));
    const ok=(!lcSnap||lcObj!==obj)?loopCutSel(t):loopSlide(t);
    return ok?post('loopcut',t,'fraction'):false;
   }
@@ -1122,6 +1122,39 @@ function edSlideFromPixels(tool,dx,dy){
  }catch(e){return false}
 }
 try{window.edSlideFromPixels=edSlideFromPixels}catch(e){}
+// m32: edSlideFromPixels reads dx as the travel since the gesture began and adds it to a base that
+// was fixed when the tool ran, so a second gesture restarted from the armed value and the number
+// snapped back. A caller that wants each gesture to start where the last one ended calls this on
+// pointerdown, before its first move: it moves the base to the value the tool is showing now.
+// Nothing calls it unless it wants to, and a page that never calls it computes exactly what it
+// computed before (m0 from the snapshot, the .12 and .5 fraction bases, untouched).
+function edSlideBegin(tool){
+ try{
+  if(!on||!obj||!core)return false;
+  const k=String(tool||'').toLowerCase().replace(/[\s_-]/g,'');
+  if(k==='inset'||k==='insetsel'||k==='insetslide'||k==='insetregion'||k==='insetarea'){
+   if(!inSnap||inObj!==obj)return false;
+   const cur=pGet('inset');
+   if(cur!=null&&isFinite(+cur)){inSnap.m0=+cur;return true}
+   return false;
+  }
+  if(k==='extrude'){
+   if(!exSnap||exObj!==obj)return false;
+   const ref=exSnap.ref||edSelDiag();
+   const cur=pGet('extrude');
+   if(cur!=null&&isFinite(+cur)&&ref>0){exSnap.f0=Math.max(.01,Math.min(.9,+cur/ref));return true}
+   return false;
+  }
+  if(k==='loopcut'||k==='loop'){
+   if(!lcSnap||lcObj!==obj)return false;
+   const cur=pGet('loopcut');
+   if(cur!=null&&isFinite(+cur)){lcSnap.t0=Math.max(.05,Math.min(.95,+cur));return true}
+   return false;
+  }
+  return false;
+ }catch(e){return false}
+}
+try{window.edSlideBegin=edSlideBegin}catch(e){}
 const edAutoMeters=(frac,floor)=>{
  try{
   const lo=new THREE.Vector3(1e9,1e9,1e9),hi=new THREE.Vector3(-1e9,-1e9,-1e9);let n=0;
@@ -7400,7 +7433,7 @@ window.edApi={pickAt,topo:topoAudit,
   try{if(k==='scale')hndScaleBegin()}catch(e){}
   return {tool:hndTool,armed:true}},
  setPivot:(v)=>{pivotOverride=v?(v.isVector3?v.clone():(Array.isArray(v)?new THREE.Vector3(+v[0]||0,+v[1]||0,+v[2]||0):new THREE.Vector3(+v.x||0,+v.y||0,+v.z||0))):null;return pivotOverride?pivotOverride.toArray():null},
- getPivot:()=>pivotOverride?pivotOverride.toArray():null,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:()=>lastSurf,mark:surfMark,knife:knifeCut,knifepath:knifePath,kpts:()=>kpPts.map(p=>p.map(v=>+v.toFixed(4))),karm:(v)=>{if(v===true){kpArm=true;kpPts=[];kpPaint()}else if(v===false)kpOff();return {arm:kpArm,n:kpPts.length}},spin:spinSel,cur:()=>obj,mode:()=>mode,setMode,tapAt,extrude:extrudeSel,extrudeslide:extrudeSlide,extrudenorm:extrudeNormalSel,extrudeindiv:extrudeIndivSel,inset:insetSel,subdivide:subdivideSel,bridge:bridgeSel,symmetrize:symmetrizeSel,inseteach:insetEach,insetregion:insetRegion,holeauto:holeSel,merge:mergeByDistance,shade:shadeSel,weld:weldTJunctions,crease:creaseSel,del:deleteSel,dissolve:dissolveFaces,fill:fillSel,insetslide:insetSlide,slidepx:(t,dx,dy)=>edSlideFromPixels(t,dx,dy),bevel:bevelSel,loopcut:loopCutSel,loopslide:loopSlide,lock:(a)=>{lockAxis=a||null;paintBar();return lockAxis},lockAxis:()=>lockAxis,screen:()=>core?core.V.map(v=>{const s=scr(v.p);return [Math.round(s.x),Math.round(s.y)]}):[],pts:()=>selVerts().map(i=>({i,p:core.V[i].p.toArray().map(v=>+v.toFixed(3))})),moves:()=>window.__edMoves||0,tj:()=>{if(!core)return 0;let n=0;const ab=new THREE.Vector3(),ap=new THREE.Vector3();core.E.forEach(e=>{const A=core.V[e.a].p,B=core.V[e.b].p;ab.subVectors(B,A);const L2=ab.lengthSq();if(L2<1e-12)return;core.V.forEach((v,i)=>{if(i===e.a||i===e.b)return;const t=ap.subVectors(v.p,A).dot(ab)/L2;if(t<=.02||t>=.98)return;const q=A.clone().addScaledVector(ab,t);if(q.distanceTo(v.p)<1.5e-3)n++})});return n},dragpx:()=>({loop:(lcSnap&&lcSnap.px)||0,inset:(inSnap&&inSnap.px)||0}),faces:()=>core?core.F.map((f,i)=>({i,n:f.n.toArray().map(v=>+v.toFixed(2))})):[],fcent:()=>core?core.F.map(F=>{const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));return k?[+(c.x/k).toFixed(3),+(c.y/k).toFixed(3),+(c.z/k).toFixed(3)]:null}):[],selVset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.V[i]);if(L.length&&mode!=='v')setMode('v');selV.clear();L.forEach(i=>selV.add(i));paintSel();hud();return selV.size},selFset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.F[i]);if(L.length&&mode!=='f')setMode('f');selF.clear();L.forEach(i=>selF.add(i));paintSel();hud();return selF.size},selEset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.E[i]);if(L.length&&mode!=='e')setMode('e');selE.clear();L.forEach(i=>selE.add(i));paintSel();hud();return selE.size},faceLoop:(fi)=>{if(!core)return null;const l=core.loopOf(fi);return l?l.slice():null},join:joinObjects,joinAudit:()=>window.__joinAudit||null,faceUnion:(fi)=>{if(!core||!core.F[fi])return null;return core.unionLoops(core.F[fi].t)},mergeAudit:()=>{window.__mergeAudit=[];return true},merged:()=>window.__mergeAudit||[],cageSrc:()=>{if(!core)return null;const out=[];core.meshes.forEach(m=>{const rr=(m.userData&&m.userData.edCage&&m.userData.edCage.rings)||[];rr.forEach((x,i)=>{if(x&&x.src)out.push({ring:i,n:x.v.length,src:x.src.length})})});return out},faceLoops:()=>core?core.F.map((f,i)=>core.loopOf(i)||[]):[],selFaces:()=>[...selF],selStat:()=>{if(!core||!selF.size)return null;let area=0;const ed=new Set();const A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),m=obj&&obj.matrixWorld;
+ getPivot:()=>pivotOverride?pivotOverride.toArray():null,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:()=>lastSurf,mark:surfMark,knife:knifeCut,knifepath:knifePath,kpts:()=>kpPts.map(p=>p.map(v=>+v.toFixed(4))),karm:(v)=>{if(v===true){kpArm=true;kpPts=[];kpPaint()}else if(v===false)kpOff();return {arm:kpArm,n:kpPts.length}},spin:spinSel,cur:()=>obj,mode:()=>mode,setMode,tapAt,extrude:extrudeSel,extrudeslide:extrudeSlide,extrudenorm:extrudeNormalSel,extrudeindiv:extrudeIndivSel,inset:insetSel,subdivide:subdivideSel,bridge:bridgeSel,symmetrize:symmetrizeSel,inseteach:insetEach,insetregion:insetRegion,holeauto:holeSel,merge:mergeByDistance,shade:shadeSel,weld:weldTJunctions,crease:creaseSel,del:deleteSel,dissolve:dissolveFaces,fill:fillSel,insetslide:insetSlide,slidepx:(t,dx,dy)=>edSlideFromPixels(t,dx,dy),slidebegin:(t)=>edSlideBegin(t),bevel:bevelSel,loopcut:loopCutSel,loopslide:loopSlide,lock:(a)=>{lockAxis=a||null;paintBar();return lockAxis},lockAxis:()=>lockAxis,screen:()=>core?core.V.map(v=>{const s=scr(v.p);return [Math.round(s.x),Math.round(s.y)]}):[],pts:()=>selVerts().map(i=>({i,p:core.V[i].p.toArray().map(v=>+v.toFixed(3))})),moves:()=>window.__edMoves||0,tj:()=>{if(!core)return 0;let n=0;const ab=new THREE.Vector3(),ap=new THREE.Vector3();core.E.forEach(e=>{const A=core.V[e.a].p,B=core.V[e.b].p;ab.subVectors(B,A);const L2=ab.lengthSq();if(L2<1e-12)return;core.V.forEach((v,i)=>{if(i===e.a||i===e.b)return;const t=ap.subVectors(v.p,A).dot(ab)/L2;if(t<=.02||t>=.98)return;const q=A.clone().addScaledVector(ab,t);if(q.distanceTo(v.p)<1.5e-3)n++})});return n},dragpx:()=>({loop:(lcSnap&&lcSnap.px)||0,inset:(inSnap&&inSnap.px)||0}),faces:()=>core?core.F.map((f,i)=>({i,n:f.n.toArray().map(v=>+v.toFixed(2))})):[],fcent:()=>core?core.F.map(F=>{const c=new THREE.Vector3();let k=0;F.t.forEach(ti=>core.T[ti].v.forEach(vi=>{c.add(core.V[vi].p);k++}));return k?[+(c.x/k).toFixed(3),+(c.y/k).toFixed(3),+(c.z/k).toFixed(3)]:null}):[],selVset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.V[i]);if(L.length&&mode!=='v')setMode('v');selV.clear();L.forEach(i=>selV.add(i));paintSel();hud();return selV.size},selFset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.F[i]);if(L.length&&mode!=='f')setMode('f');selF.clear();L.forEach(i=>selF.add(i));paintSel();hud();return selF.size},selEset:(arr)=>{const L=(arr||[]).filter(i=>core&&core.E[i]);if(L.length&&mode!=='e')setMode('e');selE.clear();L.forEach(i=>selE.add(i));paintSel();hud();return selE.size},faceLoop:(fi)=>{if(!core)return null;const l=core.loopOf(fi);return l?l.slice():null},join:joinObjects,joinAudit:()=>window.__joinAudit||null,faceUnion:(fi)=>{if(!core||!core.F[fi])return null;return core.unionLoops(core.F[fi].t)},mergeAudit:()=>{window.__mergeAudit=[];return true},merged:()=>window.__mergeAudit||[],cageSrc:()=>{if(!core)return null;const out=[];core.meshes.forEach(m=>{const rr=(m.userData&&m.userData.edCage&&m.userData.edCage.rings)||[];rr.forEach((x,i)=>{if(x&&x.src)out.push({ring:i,n:x.v.length,src:x.src.length})})});return out},faceLoops:()=>core?core.F.map((f,i)=>core.loopOf(i)||[]):[],selFaces:()=>[...selF],selStat:()=>{if(!core||!selF.size)return null;let area=0;const ed=new Set();const A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),m=obj&&obj.matrixWorld;
  selF.forEach(fi=>{const F=core.F[fi];if(!F)return;F.t.forEach(ti=>{const v=core.T[ti].v;A.copy(core.V[v[0]].p);B.copy(core.V[v[1]].p);C.copy(core.V[v[2]].p);if(m){A.applyMatrix4(m);B.applyMatrix4(m);C.applyMatrix4(m)}B.sub(A);C.sub(A);area+=B.cross(C).length()/2});
   const l=core.loopOf(fi);if(l&&l.length)for(let i=0;i<l.length;i++){const x=l[i],y=l[(i+1)%l.length];ed.add(x<y?x+'_'+y:y+'_'+x)}});
  return {faces:selF.size,area:area,edges:ed.size}},edges:()=>core?core.E.map(e=>({a:e.a,b:e.b,t:(e.t||[]).length,pa:core.V[e.a].p.toArray().map(v=>+v.toFixed(4)),pb:core.V[e.b].p.toArray().map(v=>+v.toFixed(4))})):[],state:()=>({on,mode,obj:obj&&obj.userData&&obj.userData.name,v:selV.size,e:selE.size,f:selF.size,V:core?core.V.length:0,E:core?core.E.length:0,F:core?core.F.length:0,T:core?core.T.length:0}),
