@@ -212,7 +212,8 @@
   var tb=d.createElement('div'); tb.className='tb';
   var title=d.createElement('span'); title.id='kv-props-title'; title.textContent='خصائص';
   var x=d.createElement('button'); x.className='x'; x.textContent='✕'; x.onclick=function(){openProps(false)};
-  tb.appendChild(title); tb.appendChild(x); pw.appendChild(tb);
+  var sub=d.createElement('div'); sub.id='kv-props-sub'; sub.style.cssText='font:500 11px/16px '+FONT+';color:#9BA7B7;padding:0 12px 6px;direction:rtl;display:none';
+  tb.appendChild(title); tb.appendChild(x); pw.appendChild(tb); pw.appendChild(sub);
   var bd=d.createElement('div'); bd.className='bd';
   var hint=d.createElement('div'); hint.id='kv-props-hint'; hint.textContent='مفيش أوبجكت محدد'; hint.style.cssText='font:500 13px/19px '+FONT+';color:#8fa0b6;padding:4px 2px'; bd.appendChild(hint);
   [['pos','موضع','م'],['rot','دوران','°'],['scl','حجم','×']].forEach(function(def){
@@ -239,6 +240,13 @@
   var t=d.getElementById('kv-props-title');
   if(t) t.textContent = SEL ? ('خصائص '+(SEL.name||'أوبجكت')) : 'خصائص';
   var dis=!SEL;
+  var subEl=d.getElementById('kv-props-sub');
+  if(subEl){
+   var tp=null;
+   try{ if(typeof window.__kubeTopo==='function' && SEL) tp=window.__kubeTopo(SEL) }catch(e){ tp=null }
+   if(tp && isFinite(tp.v)){ subEl.textContent='مجسم · '+tp.v+' رؤوس · '+tp.e+' ضلع · '+tp.f+' وشوش'; subEl.style.display='block' }
+   else { subEl.style.display='none' }
+  }
   var hint2=d.getElementById('kv-props-hint'); if(hint2) hint2.style.display = dis?'block':'none';
   [].forEach.call(pw.querySelectorAll('.row'), function(r){ r.style.display = dis?'none':'' });
   if(fields.pos){
