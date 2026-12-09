@@ -2299,6 +2299,8 @@ window.Q=Q;window.applyQ=applyQ;
   '#lab-mods input{width:56px;height:30px;text-align:center;font-size:12px;direction:ltr;unicode-bidi:isolate;background:#0b1017;border:1px solid #22303f;border-radius:8px;color:#dbe6f2;font-family:inherit}',
   '#lab-mods .madd{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #1b2531;padding-top:6px}',
   '#lab-mods .madd button{flex:1 1 44%}',
+  '#lab-mods .marr{flex:0 0 auto!important;width:30px;padding:0!important;font-size:13px}',
+  '#lab-mods .mdel{flex:0 0 auto!important;width:30px;height:26px!important;padding:0!important;font-size:12px;opacity:.8}',
   '#lab-mods .mt{font-size:11px;line-height:1.5;color:#6f7f95;direction:rtl;text-align:center}'
  ].join('');
  var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
@@ -2477,8 +2479,17 @@ window.Q=Q;window.applyQ=applyQ;
   if(!SEL)return;
   modsOf(SEL).forEach(function(m,i){
    var row=document.createElement('div');row.className='mrow';
-   var nm=document.createElement('span');nm.className='mn';nm.textContent=m.type==='mirror'?'مرآة':(m.type==='solid'?'Solidify':'مصفوفة');
-   row.appendChild(nm);
+   var nm=document.createElement('span');nm.className='mn';
+   var NAME={mirror:'مرآة',solid:'Solidify',solidify:'Solidify',array:'مصفوفة',bevel:'شطف',subd:'Subdivision',subdivision:'Subdivision'};
+   nm.textContent=NAME[m.type]||m.type;
+   // header line: the modifier's name and its delete button; the controls go on the line under it
+   var hd=document.createElement('div');hd.style.cssText='display:flex;align-items:center;gap:6px;flex:1 1 100%';
+   nm.style.flex='1 1 auto';
+   hd.appendChild(nm);
+   var rm=document.createElement('button');rm.textContent='✕';rm.className='mdel';
+   rm.onclick=function(){if(typeof Mods!=='undefined'&&Mods.removeAt){Mods.removeAt(SEL,i)}else{modsOf(SEL).splice(i,1)}schedule();render()};
+   hd.appendChild(rm);
+   row.appendChild(hd);
    function num(key,val,step){
     var inp=document.createElement('input');inp.type='number';inp.step=String(step||0.1);inp.value=String(val);
     inp.oninput=function(){var v=+inp.value;if(!isFinite(v))return;m.p[key]=v;prLow();schedule();prFull()};
@@ -2492,17 +2503,28 @@ window.Q=Q;window.applyQ=applyQ;
     cl.onclick=function(){m.p.clip=!m.p.clip;schedule();render()};
     row.appendChild(cl);
     num('merge',m.p.merge,0.01);
-   } else if(m.type==='solid'){
+   } else if(m.type==='solid'||m.type==='solidify'){
     num('thick',m.p.thick,0.01);num('offset',m.p.offset,0.1);
+   } else if(m.type==='bevel'){
+    num('w',m.p.w,0.01);num('seg',m.p.seg,1);num('limit',m.p.limit,1);
+   } else if(m.type==='subd'||m.type==='subdivision'){
+    num('level',m.p.level,1);
    } else {
     num('count',m.p.count,1);num('dx',m.p.dx,0.1);num('dy',m.p.dy,0.1);num('dz',m.p.dz,0.1);
    }
    var ap=document.createElement('button');ap.textContent='Apply';
    ap.onclick=function(){applyMod(i)};
    row.appendChild(ap);
-   var rm=document.createElement('button');rm.textContent='✕';
-   rm.onclick=function(){modsOf(SEL).splice(i,1);schedule();render()};
-   row.appendChild(rm);
+   // the stack is ordered: the arrows move this modifier one step up or down and the engine
+   // rebuilds from the first step whose key changed
+   function arrow(txt,to,off){
+    var b=document.createElement('button');b.textContent=txt;b.className='marr';
+    if(off){b.disabled=true;b.style.opacity='.35'}else{
+     b.onclick=function(){if(typeof Mods!=='undefined'&&Mods.move){Mods.move(SEL,i,to);schedule();render()}else{var a=modsOf(SEL);var x=a.splice(i,1)[0];a.splice(to,0,x);schedule();render()}};}
+    row.appendChild(b);return b;
+   }
+   arrow('▲',i-1,i===0);
+   arrow('▼',i+1,i===modsOf(SEL).length-1);
    box.appendChild(row);
   });
   var msel=document.getElementById('lab-modms');
