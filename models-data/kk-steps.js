@@ -374,7 +374,7 @@
   var meshRow=mk('div','ks-mesh',step);
   var okBtn=mk('button','',meshRow,'ks-ok');okBtn.type='button';okBtn.title='تم';
   okBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 6.5"/></svg>';
-  okBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();var x=document.getElementById('mdx');if(x)x.click();meshMore=false;setTimeout(paint,30)});
+  okBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();try{var x=document.getElementById('mdx');if(x)x.click()}catch(e){}meshMore=false;setTimeout(paint,30)});
   // Drag on the value, tap to type. A drag reports the raw pixel delta it saw and hands it to the
   // edit module's one entry point; this file never turns pixels into metres and never calls a
   // modelling function itself.
