@@ -58,7 +58,8 @@
   'html,body{background:rgb(11,14,18)!important}',
   /* generation 21: the fps badge is 44x18, 11px, and only on ?debug=1 */
   '#qfps{position:fixed!important;left:8px!important;top:8px!important;width:44px!important;height:12px!important;line-height:12px!important;font-size:11px!important;text-align:center!important;display:none!important;overflow:hidden!important;z-index:209!important;background:rgba(11,14,18,.6)!important;border-radius:6px!important;color:#9BA7B7!important}',
-  '#kv-dialog button{min-width:48px!important;min-height:48px!important}',
+  '#kv-dialog button{min-width:48px!important;min-height:48px!important;flex:0 0 auto!important;font-size:13px!important}',
+  '#kv-dialog *{font-size:13px!important;line-height:19px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
   '#rs-vm,#rs-fps,#cagedbgbtn,#rs-top,#rs-modes,#rs-sheet,#rs-tabs,#faces,#qp,#vp,#kp,#cp,#lp{display:none!important}',
   '#kv-rail{position:fixed!important;right:0!important;top:auto!important;bottom:8px!important;height:auto!important;background:#0B0E12!important;width:48px!important;z-index:210!important;display:flex!important;flex-direction:column!important;gap:8px!important;padding:0!important;box-sizing:border-box!important;overflow:visible!important;overscroll-behavior:contain}',
@@ -1514,19 +1515,29 @@
   dlg.style.setProperty('right','auto','important');
   dlg.style.setProperty('bottom','auto','important');
   dlg.style.setProperty('transform','none','important');
-  dlg.style.setProperty('width','min(240px,calc(100vw - 120px))','important');
-  dlg.style.setProperty('height','auto','important');
-  dlg.style.setProperty('pointer-events','none','important');
+  /* gen 36: the prompt is 240 x 160, not a 160 wide strip. 240 is the document's window width, and the
+     height leaves room for the message and the two 48px buttons inside it instead of pushing them off
+     the left edge (they sat at x=-2 when the box was 160 wide). */
+  dlg.style.setProperty('width','240px','important');
+  dlg.style.setProperty('height','160px','important');
+  dlg.style.setProperty('box-sizing','border-box','important');
+  dlg.style.setProperty('padding','8px','important');
+  dlg.style.setProperty('pointer-events','auto','important');
   dlg.style.setProperty('z-index','200','important');
   t.style.setProperty('position','static','important');
   t.style.setProperty('display','flex','important');
   t.style.setProperty('align-items','center','important');
   t.style.setProperty('gap','8px','important');
   t.style.setProperty('box-sizing','border-box','important');
-  t.style.setProperty('max-width','354px','important');
+  t.style.setProperty('max-width','224px','important');
+  t.style.setProperty('width','224px','important');
+  t.style.setProperty('flex-wrap','wrap','important');
+  t.style.setProperty('align-content','center','important');
   t.style.setProperty('margin','0 auto','important');
-  t.style.setProperty('min-height','44px','important');
-  t.style.setProperty('padding','6px 12px','important');
+  t.style.setProperty('min-height','0','important');
+  t.style.setProperty('max-height','144px','important');
+  t.style.setProperty('overflow','auto','important');
+  t.style.setProperty('padding','8px','important');
   t.style.setProperty('border-radius','12px','important');
   t.style.setProperty('background','rgba(20,22,26,.94)','important');
   t.style.setProperty('backdrop-filter','none','important');
