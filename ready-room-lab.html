@@ -1476,6 +1476,7 @@ ACT['#col']=actCOL;$('col').onclick=actCOL;
 const actDEL=()=>{if(!sel)return;if(sel.userData&&sel.userData.room){window.delRoom();select(null);return}furn.remove(sel);items=items.filter(i=>i!==sel);select(null)};
 window.kkDelSel=actDEL;$('del').onclick=actDEL;
 let yaw=.6,pit=.45,dist=9,inside=false,tgt=new THREE.Vector3(0,1.2,0);
+const _fv1=new THREE.Vector3(),_fv2=new THREE.Vector3();
 function updCam(){
  if(glide())try{if(window.__kubeRender&&window.__kubeRender.requestDraw)window.__kubeRender.requestDraw()}catch(e){}
  if(inside){const h=RH();cam.position.set(0,Math.min(1.6,h*.6),0);cam.lookAt(Math.sin(yaw),cam.position.y+Math.sin(pit)*-1,-Math.cos(yaw));}
@@ -1483,8 +1484,10 @@ function updCam(){
  if(outside&&!inside)outsideClamp();
  if(outside){faceMesh.forEach(m=>m.visible=true);return}
  if($('rshp').value!=='box'){faceMesh.forEach(m=>m.visible=true);return}
+ // one vector pair for the whole loop: this runs on every frame and used to allocate two Vector3
+ // per face (a clone and a fresh one), pure garbage for a result that is thrown away
  faceMesh.forEach((m,i)=>{if(inside){m.visible=true;return}
-  const n=new THREE.Vector3(0,0,1).applyEuler(m.rotation);const toCam=cam.position.clone().sub(m.position);m.visible=!(n.dot(toCam)<0&&i!=4)||false;
+  const n=_fv1.set(0,0,1).applyEuler(m.rotation);const toCam=_fv2.copy(cam.position).sub(m.position);m.visible=!(n.dot(toCam)<0&&i!=4)||false;
   if(i<4||i==5){m.visible=n.dot(toCam)>0}else m.visible=true})}
 const actBV=()=>{if(!roomOn)return;inside=!inside;$('bv').classList.toggle('on',inside);pit=inside?-.1:.45;yaw=inside?0:.6;applyLight()};
 ACT['#bv']=actBV;$('bv').onclick=actBV;
