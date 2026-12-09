@@ -3815,8 +3815,12 @@ function bevelSel(){
  window.__vmD=D;   // the width this bevel used, so the drag can start from it
  // write the width that landed into the bar's field: "تلقائي" with no number was the complaint, and
  // the user can still type over it or clear it back to automatic
+ // one width, two places that show it: the panel's العرض field and the bar's docked شطف field are the same
+ // quantity, so both are written from the width that actually landed, on every pass of the scrub too. The old
+ // code only wrote the field when no width had been asked for, so after a handle pull العرض still read the
+ // automatic 0.03 while the geometry carried 0.277 - two "widths" disagreeing on screen.
  try{
-  if(!asked&&!bvTyping&&bevWin){bevWin.value=D.toFixed(3);window.BEVEL_D=D}
+  if(!bvTyping&&bevWin){bevWin.value=land.toFixed(3);window.BEVEL_D=land}
  }catch(e){}
  core.meshes.forEach(m=>m.updateWorldMatrix(true,false));
  const perMesh=new Map();
