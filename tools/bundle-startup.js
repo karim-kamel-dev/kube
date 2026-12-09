@@ -25,7 +25,7 @@ const ORDER = [
   "md-item", "md-zfix", "md-lit", "md-item3", "md-env", "md-lights",
   "md-ops", "md-qx", "md-fm", "md-lim", "md-ak", "md-gi", "md-sv", "md-savegeo",
   "md-glb", "md-st", "md-pm", "md-fx", "md-cam", "md-tl", "md-pa",
-  "md-sp", "md-car", "md-seat", "md-ui", "md-i18n-d1", "md-shell",
+  "md-sp", "md-car", "md-seat", "md-ui", "md-i18n-d1", "md-shell", "md-shell3",
 ];
 const MEMBERS = new Set(ORDER.map((n) => n + ".js"));
 
