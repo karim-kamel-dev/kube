@@ -14,7 +14,7 @@
 #kk-load.bad .kkl-retry{display:inline-block}
 #kk-load.bad .kkl-spin{border-top-color:#f0724c;animation:none}
 </style><script>
-window.KKV='d7d78e9e';
+window.KKV='512781dc';
 window.kkL=(function(){
 var FILES=['three.min.js','kk-start-1.js','kk-start-2.js','kk-start-3.js'];
 var TOTAL=FILES.length+1;
@@ -2286,7 +2286,7 @@ window.Q=Q;window.applyQ=applyQ;
 // while the scene sits still, so a frame counter reports 60 for a page that draws nothing
 let drawsN=0;(function(){const _d=window.draw;if(typeof _d==='function')window.draw=function(){drawsN++;return _d.apply(this,arguments)}})();
 (function loop(){updCam();kfTick();if(window.__kubeRender)window.__kubeRender.frame();else draw();const n=performance.now();if(n-t0>1000){$('qfps').textContent=String(Math.round(drawsN*1000/(n-t0)));drawsN=0;t0=n}requestAnimationFrame(loop)})();
-</script><script src="models-data/kk-start-1.js?v=d7d78e9e" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=d7d78e9e" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=d7d78e9e" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=d7d78e9e"></script><script src="models-data/md-mods.js?v=d7d78e9e"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
+</script><script src="models-data/kk-start-1.js?v=512781dc" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=512781dc" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=512781dc" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=512781dc"></script><script src="models-data/md-mods.js?v=512781dc"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
 <script>
 (function(){
  if(window.__labRail)return; window.__labRail=1;
@@ -2516,8 +2516,15 @@ let drawsN=0;(function(){const _d=window.draw;if(typeof _d==='function')window.d
  // size for a hit test.
  var dragPR=null,prTimer=0;
  function setPR(k){try{var R=window.kkR&&window.kkR();if(!R||R.getPixelRatio()===k)return;R.setPixelRatio(k);if(typeof size==='function')size()}catch(e){}}
- function prLow(){if(dragPR===null){try{dragPR=window.kkR().getPixelRatio()}catch(e){dragPR=Math.min(devicePixelRatio,2)}}clearTimeout(prTimer);setPR(1)}
- function prFull(){clearTimeout(prTimer);prTimer=setTimeout(function(){if(dragPR!==null)setPR(dragPR)},250)}
+ // the perf module owns the pixel ratio now: it keeps the full resolution and only steps down when
+ // frames really are slower than 20ms, then restores the moment the gesture ends. These two stay as the
+ // names the slider calls, so a parameter drag gets the same rules as a model drag instead of a blind
+ // drop to 1 for the whole gesture.
+ function prLow(){clearTimeout(prTimer);try{if(window.__perf3&&window.__perf3.dragStart){window.__perf3.dragStart();return}}catch(e){}
+  if(dragPR===null){try{dragPR=window.kkR().getPixelRatio()}catch(e){dragPR=Math.min(devicePixelRatio,2)}}setPR(1)}
+ function prFull(){clearTimeout(prTimer);prTimer=setTimeout(function(){
+  try{if(window.__perf3&&window.__perf3.dragEnd){window.__perf3.dragEnd();return}}catch(e){}
+  if(dragPR!==null)setPR(dragPR)},250)}
 
  var win=document.createElement('div');win.id='lab-mods';
  win.innerHTML='<div class="mh">الموديفايرز · <span id="lab-modobj">مفيش أوبجكت</span></div>'
