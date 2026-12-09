@@ -315,6 +315,149 @@ function paintBase(){
  (typeof S!=='undefined'&&S?S:mesh).add(root);
  paintSel();
 }
+// the pull handle: an arrow standing on the face's own axis. A face that points at the camera has
+// almost no screen direction, so a bare drag on it is refused; this is the path that still works
+// there. It reuses the drag's own mapping so the two gestures agree to the millimetre.
+// linear always-recording history. The state of a model is its meshes' own buffers plus the seam
+// set and the face selection, so a state is a clone of exactly that, kept on the object itself
+// (userData.edHist) so it survives leaving edit mode and coming back to the model later.
+var hist={list:[],i:-1,cap:40,hold:false,btnU:null,btnR:null};
+var hndEl=null,hndStalkEl=null,hndBaseEl=null,hnd=null,hndTool='extrude',hndPend=null;
+// one handle, one gesture: a tool declares how screen pixels become its own parameter, so adding a
+// tool is adding a line here and never a branch inside the drag. extrude is wired; inset, scale and
+// bevel get their begin/slide the day those tools grow one, and their map is already written.
+var HND_TOOLS={
+ extrude:{label:'سحب',p:'extrude',begin:()=>extrudeSel(),slide:()=>extrudeSlide(),
+  map:(dx,c)=>dx/Math.max(40,c.px||180)*c.diag},
+ inset:{label:'إنسِت',p:'inset',begin:null,slide:null,
+  map:(dx,c)=>Math.abs(dx)/Math.max(40,c.px||180)*c.diag},
+ scale:{label:'حجم',p:null,begin:null,slide:null,map:(dx)=>1+dx/220},
+ bevel:{label:'شطف',p:null,begin:null,slide:null,map:(dx,c)=>Math.max(0,dx/Math.max(40,c.px||180)*c.diag)}
+};
+function hndFaceCentre(fi){
+ const F0=core&&core.F[fi];if(!F0)return null;
+ const c=new THREE.Vector3();let k=0;
+ F0.t.forEach(ti=>{const t=core.T[ti];if(!t)return;t.v.forEach(vi=>{const v=core.V[vi];if(v){c.add(v.p);k++}})});
+ return k?c.multiplyScalar(1/k):null;
+}
+function hndPaint(){
+ if(!hndEl){
+  hndEl=document.createElement('div');hndEl.id='ed-hnd';
+  hndEl.innerHTML='<svg viewBox="0 0 24 24" width="27" height="27"><path d="M12 2.6 L18 10.2 L13.7 10.2 L13.7 21.4 L10.3 21.4 L10.3 10.2 L6 10.2 Z" fill="currentColor"/></svg>';
+  hndStalkEl=document.createElement('div');hndStalkEl.id='ed-hndl';document.body.appendChild(hndStalkEl);
+  hndBaseEl=document.createElement('div');hndBaseEl.id='ed-hndb';document.body.appendChild(hndBaseEl);
+  document.body.appendChild(hndEl);
+  hndEl.addEventListener('pointerdown',hndDown);
+  window.addEventListener('pointermove',hndMove,true);
+  window.addEventListener('pointerup',hndUp,true);
+  window.addEventListener('pointercancel',hndUp,true);
+ }
+ if(!on||!core||selF.size!==1){hndEl.classList.remove('on');hndStalkEl.classList.remove('on');hndBaseEl.classList.remove('on');return}
+ const fi=selF.values().next().value;
+ const ax=faceDragAxis(fi);
+ const c=hndFaceCentre(fi);
+ if(!ax||!c){hndEl.classList.remove('on');hndStalkEl.classList.remove('on');hndBaseEl.classList.remove('on');return}
+ const s0=scr(c);
+ // on exactly the faces whose bare drag is refused, the arrow stands up from the face and an upward
+ // pull means outward; everywhere else it lies on the face's own axis and the pull follows it.
+ // Tied to the same constant as the refusal so the two can never disagree about a face.
+ const fixed=!(ax.dot<=DRAG_DOT_MAX);
+ const nx=fixed?0:ax.nx, ny=fixed?-1:ax.ny;
+ hndEl.dataset.nx=nx;hndEl.dataset.ny=ny;hndEl.dataset.fi=fi;
+ hndEl.dataset.axis=ax.axis;hndEl.dataset.dot=ax.dot.toFixed(3);hndEl.dataset.fixed=fixed?'1':'0';
+ // stand clear of the face: the handle sits just outside the face's own silhouette along the pull
+ // direction, so it never hides behind a corner dot or inside the face the finger is aiming at
+ let L=46;
+ try{const lp=faceLoopPts(fi);
+  if(lp&&lp.length){let mx=0;lp.forEach(q=>{const d=(q.x-s0.x)*nx+(q.y-s0.y)*ny;if(d>mx)mx=d});L=Math.max(44,Math.min(104,mx+24))}}catch(err){}
+ // keep it inside the canvas: a small model near the top edge would otherwise put the arrow on the
+ // toolbar row, where it looks like part of the tool strip instead of part of the model
+ let hx=s0.x+nx*L, hy=s0.y+ny*L;
+ try{const cr=document.getElementById('c').getBoundingClientRect();
+  hx=Math.max(cr.left+18,Math.min(cr.right-18,hx));
+  hy=Math.max(cr.top+18,Math.min(cr.bottom-18,hy));
+  // the toolbars float over the canvas, so a canvas-inset clamp is not enough: step down until the
+  // point is really over the canvas, otherwise the arrow reads as another tool button
+  const ok=p2=>{const el=document.elementFromPoint(hx,p2);return !el||el.id==='c'||el.id==='ed-hnd'};
+  let g=0;while(g++<60){if(ok(hy)&&ok(hy-16))break;hy=Math.min(cr.bottom-18,hy+6);}
+ }catch(err){}
+ hndEl.style.left=Math.round(hx)+'px';
+ hndEl.style.top=Math.round(hy)+'px';
+ // the stalk is what ties the arrow to the face: it starts on the face's own centre and ends under
+ // the head, so the arrow reads as that face's handle instead of a floating button
+ const ddx=hx-s0.x, ddy=hy-s0.y, dl=Math.hypot(ddx,ddy);
+ hndBaseEl.style.left=Math.round(s0.x)+'px';
+ hndBaseEl.style.top=Math.round(s0.y)+'px';
+ hndStalkEl.style.left=Math.round(s0.x)+'px';
+ hndStalkEl.style.top=Math.round(s0.y-1)+'px';
+ hndStalkEl.style.width=Math.max(0,Math.round(dl-13))+'px';
+ hndStalkEl.style.transform='rotate('+(Math.atan2(ddy,ddx)*180/Math.PI).toFixed(1)+'deg)';
+ hndStalkEl.classList.add('on');hndBaseEl.classList.add('on');
+ hndEl.style.transform='translate(-50%,-50%) rotate('+Math.round(Math.atan2(ny,nx)*180/Math.PI+90)+'deg)';
+ hndEl.classList.toggle('blocked',!!(hnd&&hnd.blocked));
+ hndEl.classList.add('on');
+}
+// the chain he described: pick a tool, pull the handle, release, and the tool list is back on the same
+// face without a re-tap. It runs after the commit, so the face it opens on is the one the tool left.
+function selMenuBack(){
+ if(!on||!core||selF.size!==1)return false;
+ try{
+  const fi=selF.values().next().value;
+  const c=hndFaceCentre(fi);if(!c)return false;
+  const s0=scr(c);
+  selMenu(Math.round(s0.x),Math.round(s0.y),'f');
+  return true;
+ }catch(e){return false}
+}
+function hndTipClear(){try{const tp=document.querySelector('#ed-tip');if(tp)tp.classList.remove('on')}catch(err){}}
+function faceLoopPts(fi){
+ if(!core||!core.loopOf)return null;
+ const l=core.loopOf(fi);if(!l||!l.length)return null;
+ return l.map(vi=>{const v=core.V[vi];return v?scr(v.p):null}).filter(Boolean);
+}
+function hndDown(e){
+ if(!on||!hndEl)return;
+ e.preventDefault();e.stopPropagation();
+ hnd={id:e.pointerId,x0:e.clientX,y0:e.clientY,nx:+hndEl.dataset.nx,ny:+hndEl.dataset.ny,
+  fixed:hndEl.dataset.fixed==='1',axis:hndEl.dataset.axis,dot:+hndEl.dataset.dot,
+  fi:+hndEl.dataset.fi,started:0,tri0:0,diag:0,last:null,blocked:null,armed:!!hndPend&&hndPend===hndTool};
+ try{hndEl.setPointerCapture(e.pointerId)}catch(err){}
+}
+function hndMove(e){
+ if(!hnd||e.pointerId!==hnd.id)return;
+ e.preventDefault();e.stopPropagation();
+ const dx=(e.clientX-hnd.x0)*hnd.nx+(e.clientY-hnd.y0)*hnd.ny;
+ const T=HND_TOOLS[hndTool]||HND_TOOLS.extrude;
+ if(!hnd.started){
+  if(Math.abs(dx)<4)return;
+  hnd.tri0=core.T.length;hnd.diag=selDiag();
+  hist.hold=true;
+  if(!hnd.armed){
+   if(!T.begin){hnd=null;hndPaint();return}
+   if(!T.begin()){hnd=null;hndPaint();return}
+  }
+  hnd.started=1;
+  hndTipClear();
+  console.log('HNDSTART tool='+hndTool+' axis='+hnd.axis+' dot='+hnd.dot.toFixed(3)+' fixed='+(hnd.fixed?1:0));
+ }
+ const diag=hnd.diag||0.01;
+ let m=T.map(dx,{diag:diag,px:(exSnap&&exSnap.px)||180});
+ if(hndTool!=='scale')m=Math.max(-0.9*diag,Math.min(0.9*diag,m));
+ pSet(T.p,m);pSync();
+ if(T.slide)T.slide();
+ const f0=selF.values().next().value;
+ const dir=f0!==undefined&&core.F[f0]?core.F[f0].n:null;
+ const why=faceDragGuard(hnd.tri0,dir,m);
+ if(why){restoreSnap();pSet('extrude',null);pSync();edTipMsg(why);hnd.blocked=why;hnd.last=null;
+  console.log('HNDGUARD '+why)}
+ else{hnd.blocked=null;hnd.last=m;hndTipClear();if(T.p){edNumShow(T.p);edNumPaint()}}
+ hndPaint();
+}
+function hndUp(e){
+ if(!hnd||e.pointerId!==hnd.id)return;
+ hnd=null;hndPend=null;hist.hold=false;histCommit();hndPaint();
+ selMenuBack();
+}
 function paintSel(){
  if(!root)return;
  const cb=new THREE.Color(COL.base),cs=new THREE.Color(COL.sel);
@@ -332,6 +475,7 @@ function paintSel(){
  }
  // the button says what it will actually do: with faces selected it cuts the border of the selection
  // only, because cutting inside a face needs a grid fill that is not shipped yet
+ hndPaint();
  const sb=document.getElementById('ed-sd');
  if(sb){const fOnly=!selE.size&&selF.size>0;
   sb.textContent=fOnly?'تقسيم الحدود':'تقسيم';
@@ -342,16 +486,16 @@ function clearSel(){selV.clear();selE.clear();selF.clear();paintSel();hud()}
 function scr(p){const r=document.getElementById('c').getBoundingClientRect();
  const v=p.clone().project(cam);
  return {x:(v.x*.5+.5)*r.width+r.left,y:(-v.y*.5+.5)*r.height+r.top,z:v.z};}
-function pickVertex(x,y){
- let best=-1,bd=26;
+function pickVertex(x,y,tol){
+ let best=-1,bd=(tol===undefined?26:tol);
  // a triangle-fan centre is a vertex the core carries but no face uses as a corner, so with the layer
  // built it is not something a tap can land on: the nearest real corner wins instead
  const ok=core.osh?i=>core.osh.vmap.has(i):null;
  core.V.forEach((v,i)=>{if(ok&&!ok(i))return;const s=scr(v.p);const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=i}});
  return best;
 }
-function pickEdge(x,y){
- let best=-1,bd=26;
+function pickEdge(x,y,tol){
+ let best=-1,bd=(tol===undefined?26:tol);
  core.E.forEach((e,i)=>{const a=scr(core.V[e.a].p),b=scr(core.V[e.b].p);
   const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((x-a.x)*dx+(y-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));
   const d=Math.hypot(x-(a.x+dx*t),y-(a.y+dy*t));if(d<bd){bd=d;best=i}});
@@ -367,6 +511,7 @@ function pickFace(x,y){
  return -1;
 }
 function tapAt(x,y){
+ if(selAuto)return tapAuto(x,y);
  if(mode==='v'){const i=pickVertex(x,y);if(i<0){clearSel();return}selV.has(i)?selV.delete(i):selV.add(i);paintSel();hud();return}
  if(mode==='e'){const i=pickEdge(x,y);if(i<0){clearSel();return}selE.has(i)?selE.delete(i):selE.add(i);paintSel();hud();return}
  const i=pickFace(x,y);if(i<0){clearSel();return}
@@ -379,6 +524,125 @@ function tapAt(x,y){
  lastSurf={face:i};edNumShow('surfang');
  paintSel();hud();
 }
+
+
+// ---- selection first: the tap decides the kind, then one menu offers what applies to it ----
+// The kind comes from what is under the finger (edge first, then face). Vertices are deliberately
+// not picked here: no operation in the editor asks for a vertex selection, so a tap that lands near
+// a corner still means the face or the edge behind it. The v/e/f buttons still exist and still work:
+// pressing one turns this off and gives back exactly the old behaviour.
+const SEL_ETOL=12;
+const SEL_MENU={
+ f:[['سحب',()=>{hndTool='extrude';hndPend='extrude';hist.hold=true;return extrudeSel()}],['سحب ⊥',()=>extrudeNormalSel()],['سحب فردي',()=>extrudeIndivSel()],
+    ['إنسِت',()=>{hndTool='inset';return insetSel()}],['إنسِت منطقة',()=>insetRegion()],['إنسِت فردي',()=>insetEach()],
+    ['دوبان',()=>dissolveFaces()],['حذف وش',()=>deleteSel('f')],['تقسيم',()=>subdivideSel()]],
+ e:[['شطف',()=>bevelSel()],['حلقة',()=>loopCutSel()],['سلايد الحلقة',()=>loopSlide()],
+    ['طيّة',()=>creaseSel()],['حذف ضلع',()=>deleteSel('e')],['تقسيم',()=>subdivideSel()]],
+ b:[['دمج',()=>mergeByDistance()],['تناظر',()=>symmetrizeSel()]],
+};
+const SEL_TITLE={f:'الوش',e:'الضلع',b:'الجسم'};
+let smRoot=null;
+function hideSelMenu(){if(smEl)smEl.style.display='none'}
+function selMenu(x,y,kind){
+ const items=SEL_MENU[kind];if(!items)return;
+ // the page's sheet adopts any new child of body that holds a button and then flattens it
+ // (position:static!important, 44px rows), so the column lives in a shadow root: the sheet's
+ // observer cannot see these buttons and its rules cannot reach them
+ if(!smEl||!smEl.isConnected){
+  smEl=document.createElement('div');smEl.id='ed-selm';
+  smEl.style.cssText='position:fixed;z-index:9500;display:none;left:0;top:0;width:0;height:0';
+  document.body.appendChild(smEl);
+  smRoot=smEl.attachShadow({mode:'open'});
+  smRoot.innerHTML='<style>'
+   +'.m{width:max-content;min-width:150px;max-width:210px;padding:6px;border-radius:12px;background:rgba(18,22,30,.96);border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 26px rgba(0,0,0,.45);font:12px/1.2 system-ui,sans-serif;color:#eef3fa;direction:rtl}'
+   +'.h{display:flex;align-items:center;gap:6px;padding:1px 4px 5px}'
+   +'.m.two{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:max-content;min-width:236px;max-width:252px}'
+   +'.m.two .h{grid-column:1/-1}'
+   +'.h span{opacity:.55;font-size:10px}'
+   +'button{display:block;width:100%;min-height:0;height:auto;margin:2px 0;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:inherit;font:inherit;cursor:pointer;text-align:right}'
+   +'button.dz{display:inline-block;width:auto;margin:0 0 0 auto;padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);font-size:10px}'
+   +'</style><div class="m"></div>';
+ }
+ if(smEl.parentElement!==document.body)document.body.appendChild(smEl);
+ const box=smRoot.querySelector('.m');
+ box.innerHTML='';box.style.maxHeight='';box.style.overflowY='';
+ // a long column on a phone covers the model it belongs to, so a long list lays out in two columns
+ box.className='m'+(items.length>6?' two':'');
+ const head=document.createElement('div');head.className='h';
+ const lab=document.createElement('span');lab.textContent=SEL_TITLE[kind]+' · '+items.length;head.appendChild(lab);
+ // only while something is selected: with nothing selected there is nothing to deselect
+ if(selV.size||selE.size||selF.size){
+  const dz=document.createElement('button');dz.className='dz';dz.textContent='إلغاء التحديد';dz.dataset.op='إلغاء التحديد';
+  dz.onclick=function(){clearSel();hideSelMenu()};
+  head.appendChild(dz);
+ }
+ box.appendChild(head);
+ items.forEach(function(pair){
+  const b=document.createElement('button');
+  b.textContent=pair[0];b.dataset.op=pair[0];
+  b.onclick=function(){hideSelMenu();try{pair[1]()}catch(e){if(window.alert)alert('فشل: '+((e&&e.message)||e))}};
+  box.appendChild(b);
+ });
+ smEl.style.display='block';
+ smEl.style.left='0px';smEl.style.top='0px';
+ // the sheet is a fixed panel at z-index 70 and would cover anything under it, so the column stays
+ // above its top edge and opens upward when it does not fit below the finger
+ // the bar itself sits at z-index 9001 and the sheet below it, so the column is kept above both
+ let lim=window.innerHeight-6;
+ ['ed-bar','rs-sheet'].forEach(function(id){
+  const e=document.getElementById(id);if(!e)return;
+  const r=e.getBoundingClientRect();if(r.height>0&&r.top>60&&r.top<lim)lim=r.top-6;
+ });
+ let r=box.getBoundingClientRect(),w=r.width,h=r.height;
+ if(h>lim-12){box.style.maxHeight=(lim-12)+'px';box.style.overflowY='auto';r=box.getBoundingClientRect();w=r.width;h=r.height}
+ let top=y+14;
+ if(top+h>lim)top=y-14-h;
+ if(top<6)top=Math.max(6,lim-h);
+ top=Math.max(6,Math.min(top,lim-h));
+ // the host must be as wide as the column: with a zero-width box the rtl column hangs off its left edge
+ smEl.style.width=Math.round(w)+'px';smEl.style.height=Math.round(h)+'px';
+ smEl.style.left=Math.round(Math.max(6,Math.min(window.innerWidth-w-6,x+14)))+'px';
+ smEl.style.top=Math.round(top)+'px';
+}
+function segD(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((x-a.x)*dx+(y-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(x-(a.x+dx*t),y-(a.y+dy*t))}
+function edgeD(x,y,ei){const e=core.E[ei];return segD(x,y,scr(core.V[e.a].p),scr(core.V[e.b].p))}
+function faceD(x,y,fi){let d=1e9;core.T.forEach((t,ti)=>{if(core.fOf[ti]!==fi)return;for(let k=0;k<3;k++){const q=segD(x,y,scr(core.V[t.v[k]].p),scr(core.V[t.v[(k+1)%3]].p));if(q<d)d=q}});return d}
+// the edge band is a share of the face it eats into, not a fixed 12px: a fixed band leaves almost no
+// face to tap on a small object and makes the face edge feel dead on a large one
+function edgeWins(x,y,ei,fi){
+ const de=edgeD(x,y,ei);
+ if(fi<0)return de<=SEL_ETOL;
+ const df=faceD(x,y,fi);
+ const tol=Math.max(5,Math.min(SEL_ETOL,df*.5));
+ return de<=tol;
+}
+function tapAuto(x,y){
+ if(!core){clearSel();hideSelMenu();return}
+ const fi=pickFace(x,y);
+ const ei=pickEdge(x,y,SEL_ETOL);
+ if(ei>=0&&edgeWins(x,y,ei,fi)){
+  selV.clear();selF.clear();
+  if(selE.has(ei))selE.delete(ei);else selE.add(ei);
+  paintSel();hud();
+  if(selE.size)selMenu(x,y,'e');else hideSelMenu();
+  return;
+ }
+ if(fi<0){
+  clearSel();hud();
+  selMenu(x,y,'b');
+  return;
+ }
+ const sfc=surfaceFaces(fi,surfDeg());
+ const whole=sfc.length>1&&selF.size===sfc.length&&sfc.every(f=>selF.has(f));
+ selV.clear();selE.clear();selF.clear();
+ if(whole)selF.add(fi);else sfc.forEach(f=>selF.add(f));
+ lastSurf={face:fi};edNumShow('surfang');
+ paintSel();hud();
+ selMenu(x,y,'f');
+}
+window.addEventListener('pointerdown',function(e){
+ if(smEl&&smEl.style.display!=='none'&&!smEl.contains(e.target))hideSelMenu();
+},true);
 
 // ---- knife path: taps place points on the surface, the next press cuts along them ----
 // Blender's knife is modal: click a point, click the next, Enter to cut. A phone has no Enter, so
@@ -589,10 +853,17 @@ function bar_(){
 #ed-bar .row::-webkit-scrollbar{display:none}
 #ed-bar #ed-params{flex-wrap:wrap;overflow-x:visible;row-gap:4px}
 #ed-bar #ed-bvrow{flex-wrap:wrap;overflow-x:visible;row-gap:4px}
+#ed-hnd{position:fixed;left:-99px;top:-99px;width:30px;height:30px;display:none;align-items:center;justify-content:center;border-radius:50%;background:rgba(10,11,13,.82);border:1px solid rgba(76,201,240,.78);color:#7fd8f7;z-index:9000;touch-action:none;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+#ed-hnd.on{display:flex}
+#ed-hndl{position:fixed;height:2px;border-radius:2px;background:rgba(76,201,240,.8);transform-origin:0 50%;z-index:8999;pointer-events:none;display:none}
+#ed-hndl.on{display:block}
+#ed-hndb{position:fixed;width:7px;height:7px;border-radius:50%;background:#7fd8f7;box-shadow:0 0 0 2px rgba(10,11,13,.6);z-index:8999;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#ed-hndb.on{display:block}
+#ed-hnd.blocked{border-color:rgba(255,120,120,.8);color:#ff9a9a}
 #ed-bar button[data-m]{min-width:46px;padding:0 8px;display:flex;align-items:center;justify-content:center}
 #ed-bar button svg{width:17px;height:17px;display:block}
-#ed-bar #ed-tip{position:absolute;top:-27px;right:50%;transform:translateX(50%);background:rgba(10,11,13,.97);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:3px 10px;font:600 11px system-ui,sans-serif;color:#e6eaf0;opacity:0;transition:opacity .12s;pointer-events:none}
-#ed-bar #ed-tip.on{opacity:1}
+#ed-tip{position:fixed;top:56%;right:50%;transform:translateX(50%);z-index:9000;pointer-events:none;white-space:nowrap;background:rgba(10,11,13,.97);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:3px 10px;font:600 11px system-ui,sans-serif;color:#e6eaf0;opacity:0;transition:opacity .12s;pointer-events:none}
+#ed-tip.on{opacity:1}
 #ed-bar button{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;flex:0 0 auto;min-height:36px;padding:0 11px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#e6eaf0;font:600 12px system-ui,sans-serif}
 #ed-bar button.on{background:rgba(76,201,240,.22);border-color:rgba(76,201,240,.65);color:#bfe8ff}
 #ed-bar button#ed-bvcl{padding:0 8px;font-size:11px;opacity:.55}
@@ -629,14 +900,21 @@ function bar_(){
  const tip=document.createElement('div');tip.id='ed-tip';
  [['v','نقطة'],['e','ضلع'],['f','وش']].forEach(([k,n])=>{
   const b=document.createElement('button');b.dataset.m=k;b.dataset.word=n;b.innerHTML=IC[k];
-  b.onclick=()=>setMode(k);
+  b.onclick=()=>{selAuto=false;if(auEl)auEl.classList.remove('on');hideSelMenu();setMode(k)};
   let ht=null;
   b.addEventListener('pointerdown',()=>{ht=setTimeout(()=>{tip.textContent=n;tip.classList.add('on')},420)});
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>{clearTimeout(ht);tip.classList.remove('on')}));
   r1.appendChild(b)});
- r1.appendChild(tip);
+ const au=document.createElement('button');au.id='ed-auto';au.textContent='تلقائي';au.title='النوع من اللي تحت الصباع';
+ au.className='on';
+ au.onclick=function(){selAuto=!selAuto;au.classList.toggle('on',selAuto);if(selAuto){selV.clear();selE.clear();selF.clear();paintSel();hud()}else hideSelMenu()};
+ auEl=au;r1.appendChild(au);
+ document.body.appendChild(tip);
  const c=document.createElement('div');c.id='ed-cnt';r1.appendChild(c);
  const x=document.createElement('button');x.id='ed-x';x.textContent='✕ خروج';x.onclick=()=>exit();r1.appendChild(x);
+ const hu=document.createElement('button');hu.id='ed-undo';hu.textContent='↶';hu.title='تراجع';hu.onclick=()=>histUndo();
+ const hr=document.createElement('button');hr.id='ed-redo';hr.textContent='↷';hr.title='إعادة';hr.onclick=()=>histRedo();
+ hist.btnU=hu;hist.btnR=hr;r1.appendChild(hu);r1.appendChild(hr);
  const r2=document.createElement('div');r2.className='row';
  const ex=document.createElement('button');ex.id='ed-ex';ex.textContent='سحب +';
  let epx=null,epd=false,epr=false;
@@ -924,6 +1202,7 @@ function bigMesh(o){let best=null,bt=-1;o.traverse(x=>{if(!x.isMesh||x.userData.
  const g=x.geometry;if(!g||!g.attributes||!g.attributes.position)return;
  const n=g.index?g.index.count:g.attributes.position.count;if(n>bt){bt=n;best=x}});return best}
 let lastTap=null;
+let selAuto=true,auEl=null,smEl=null;
 function meshesOf(o){const out=[];o.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&x.geometry&&x.geometry.attributes&&x.geometry.attributes.position&&x.geometry.attributes.position.count)out.push(x)});return out}
 // the bar used to float over the canvas and swallow taps meant for the mesh: a tap on a face landed
 // on the bar's own param row instead of the model. The canvas now ends where the bar begins, so
@@ -978,6 +1257,7 @@ function enter(o,meshHint){
  if(seams.size)core=buildCore(ms);
  paintBase();setMode(mode);
  bar_().style.display='flex';
+ try{histAdopt()}catch(e){}
  const cv=document.getElementById('c');if(cv)cv.style.cursor='crosshair';
  try{shadePaintStack()}catch(e){}
  edReserveSoon();edReserveTick(true);
@@ -3193,11 +3473,144 @@ function doInset(fct){
 }
 
 // taps: capture on window; a real drag still orbits (page handlers keep running)
-let d0=null;
+let d0=null,fd=null,fdTipT=0;
+// a drag axis nearly parallel to the view direction has no stable screen direction: its projection is
+// radial, so the finger's travel maps to a direction that flips with where you press. Refuse above this.
+const DRAG_DOT_MAX=0.6;
+// ---- face drag: a selected face follows the finger along its own normal ----
+function edTipMsg(t){const tp=document.querySelector('#ed-tip');if(tp){tp.textContent=t;try{const br=bar.getBoundingClientRect();tp.style.top=Math.round(br.top-40)+'px'}catch(e){}tp.classList.add('on');clearTimeout(fdTipT);fdTipT=setTimeout(()=>tp.classList.remove('on'),1700)}}
+function restoreSnap(){
+ try{exSnap.g.forEach(sn=>{try{sn.m.geometry.dispose()}catch(e){}sn.m.geometry=sn.g.clone()})}catch(e){return false}
+ seams.clear();exSnap.seams.forEach(k=>seams.add(k));
+ selE.clear();selF.clear();selV.clear();
+ core=buildCore(core.meshes);paintBase();
+ exSnap.sel.forEach(i=>{if(core.F[i])selF.add(i)});
+ paintSel();hud();return true;
+}
+function histNums(){
+ try{return Array.from(document.querySelectorAll('#ed-bar input')).map(i=>i.value)}catch(e){return []}
+}
+function histNumsSet(v){
+ if(!v)return;
+ try{const ins=Array.from(document.querySelectorAll('#ed-bar input'));ins.forEach((el,k)=>{if(k<v.length)el.value=v[k]})}catch(e){}
+}
+function histCap(){
+ if(!core||!core.meshes||!core.meshes.length)return null;
+ const g=core.meshes.map(m=>({m:m,g:m.geometry.clone()}));
+ let h=0;
+ g.forEach(o=>{const a=o.g.attributes.position.array;h=(h*31+a.length)|0;
+  for(let k=0;k<a.length;k+=5)h=(h*31+Math.round(a[k]*1e4))|0});
+ return {g:g,seams:[...seams],sel:[...selF],h:h,nums:histNums()};
+}
+function histSame(a,b){return !!(a&&b&&a.h===b.h&&a.g.length===b.g.length)}
+function histSave(){try{if(obj&&obj.userData){obj.userData.edHist={list:hist.list,i:hist.i}}}catch(e){}}
+function histPaint(){
+ if(hist.btnU){const on_=hist.i>0;hist.btnU.disabled=!on_;hist.btnU.style.opacity=on_?'1':'.32'}
+ if(hist.btnR){const on_=hist.i<hist.list.length-1;hist.btnR.disabled=!on_;hist.btnR.style.opacity=on_?'1':'.32'}
+}
+function histCommit(){
+ if(!core||hist.hold)return false;
+ const s=histCap();if(!s)return false;
+ if(hist.i>=0&&histSame(hist.list[hist.i],s))return false;
+ hist.list.length=hist.i+1;
+ hist.list.push(s);
+ while(hist.list.length>hist.cap)hist.list.shift();
+ hist.i=hist.list.length-1;
+ histSave();histPaint();return true;
+}
+function histApply(s){
+ if(!s)return false;
+ const keep=[...selF];
+ s.g.forEach(o=>{try{o.m.geometry.dispose()}catch(e){};o.m.geometry=o.g.clone()});
+ seams.clear();s.seams.forEach(k=>seams.add(k));
+ selE.clear();selF.clear();selV.clear();
+ core=buildCore(core.meshes);paintBase();
+ s.sel.forEach(i=>{if(core.F[i])selF.add(i)});
+ // undo should leave him able to continue. Fill in a selection only when the restored state has
+ // none, and only with faces the restored geometry still has: a face the undo removed is gone, and
+ // picking some other face in its place would be worse than picking nothing.
+ if(!selF.size&&keep.length)keep.forEach(i=>{if(core.F[i])selF.add(i)});
+ histNumsSet(s.nums);
+ paintSel();hud();
+ try{hndPaint()}catch(e){}
+ return true;
+}
+function histUndo(){
+ if(hist.i<=0)return false;
+ hist.i--;histApply(hist.list[hist.i]);histSave();histPaint();return true;
+}
+function histRedo(){
+ if(hist.i>=hist.list.length-1)return false;
+ hist.i++;histApply(hist.list[hist.i]);histSave();histPaint();return true;
+}
+// called on entering edit mode: adopt this object's own stack, and if the model was changed outside
+// it, record where the model is now instead of pretending the old top is current
+function histAdopt(){
+ let H=null;try{H=obj&&obj.userData?obj.userData.edHist:null}catch(e){}
+ if(H&&H.list&&H.list.length){hist.list=H.list;hist.i=Math.max(0,Math.min(H.i,H.list.length-1))}
+ else{hist.list=[];hist.i=-1}
+ const s=histCap();
+ if(s&&(hist.i<0||!histSame(hist.list[hist.i],s))){
+  hist.list.length=hist.i+1;hist.list.push(s);hist.i=hist.list.length-1;
+ }
+ histSave();histPaint();
+}
+// the axis a face drag will use, chosen as its own step so a handle can be dropped onto it later
+// without touching the gesture: the dominant world axis of the face normal, signed to point outward
+function faceDragAxis(fi){
+ const F0=core.F[fi];if(!F0)return null;
+ const n=F0.n,ax=Math.abs(n.x)>=Math.abs(n.y)&&Math.abs(n.x)>=Math.abs(n.z)?'x':(Math.abs(n.y)>=Math.abs(n.z)?'y':'z');
+ const sg=n[ax]>=0?1:-1;
+ const a=new THREE.Vector3(ax==='x'?sg:0,ax==='y'?sg:0,ax==='z'?sg:0);
+ let nx=0,ny=-1,px=0;
+ try{const t0=F0.t[0],p0=core.V[core.T[t0].v[0]].p.clone();
+  const s0=scr(p0),s1=scr(p0.clone().add(a.clone().multiplyScalar(0.05)));
+  const L=Math.hypot(s1.x-s0.x,s1.y-s0.y);px=L;
+  if(L>0.5){nx=(s1.x-s0.x)/L;ny=(s1.y-s0.y)/L}}catch(e){}
+ let dot=1;
+ try{const vd=cam.getWorldDirection(new THREE.Vector3());dot=Math.abs(a.dot(vd))}catch(e){}
+ return {axis:ax,sign:sg,nx:nx,ny:ny,px:px,dir:a,dot:dot};
+}
+function selDiag(){
+ let lo=new THREE.Vector3(1e9,1e9,1e9),hi=new THREE.Vector3(-1e9,-1e9,-1e9),any=false;
+ selF.forEach(fi=>{const F0=core.F[fi];if(!F0)return;F0.t.forEach(ti=>core.T[ti].v.forEach(vi=>{const p=core.V[vi].p;lo.min(p);hi.max(p);any=true}))});
+ return any?lo.distanceTo(hi):0;
+}
+// the four guards, run on the result of every drag step. A step that damages the mesh is undone and
+// said out loud: a drag that silently welds triangles away is worse than no drag, because the model
+// is already wrong and nothing on screen explains why.
+// 1 weld: buildCore drops a triangle whose corners weld to the same 0.1mm point, so a move that
+//   loses triangles is refused instead of quietly eating them.
+// 2 no boolean: a face pushed past the far side of the body would fold the mesh through itself.
+//   This is a proxy (the region's own extent along the move), not a real intersection test.
+function faceDragGuard(tri0,dir,step){
+ if(core.T.length<tri0)return 'اترجعت: السحب ده بيلحم مثلثات';
+ const sel=new Set(selF),moved=new Set();
+ core.T.forEach((t,ti)=>{if(sel.has(core.fOf[ti]))t.v.forEach(v=>moved.add(v))});
+ if(!moved.size||!dir)return null;
+ let far=1e9,mf=1e9;
+ core.V.forEach((v,i)=>{if(moved.has(i))return;const d=v.p.dot(dir);if(d<far)far=d});
+ moved.forEach(i=>{const d=core.V[i].p.dot(dir);if(d<mf)mf=d});
+ if(far<1e8&&mf<far-1e-6)return 'اترجعت: الوش عدّى الناحية التانية (مفيش بوليان)';
+ return null;
+}
 window.addEventListener('pointerdown',e=>{
  if(!on)return;
- if(e.target&&e.target.closest&&e.target.closest('#ed-bar,#rs,#rs-pie,#rs-nav,#rs-vm'))return;
+ if(e.target&&e.target.closest&&e.target.closest('#ed-bar,#ed-hnd,#rs,#rs-pie,#rs-nav,#rs-vm'))return;
+ if(hist.hold&&!hnd&&!fd){hist.hold=false;hndPend=null;histCommit()}
  d0={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
+ // a press on an already-selected face arms a drag but runs nothing: the press has to stay a tap,
+ // because tapping that face again is what steps the surface down to the single face
+ if(selAuto&&core&&selF.size){
+  try{
+   const fi=pickFace(e.clientX,e.clientY);
+   if(fi>=0&&selF.has(fi)){
+    const ax=faceDragAxis(fi);
+    if(ax){hist.hold=true;fd={x0:e.clientX,y0:e.clientY,nx:ax.nx,ny:ax.ny,axis:ax.axis,sign:ax.sign,px:ax.px,dt:ax.dot,started:0,tri0:0,diag:0,last:null};
+     console.log('DRAGARM axis='+ax.axis+' dot='+ax.dot.toFixed(3)+' px='+ax.px.toFixed(2));}
+   }
+  }catch(err){}
+ }
  try{if(hitSel(e.clientX,e.clientY)&&startMove(e.clientX,e.clientY)){d0.mv=1;e.stopPropagation()}}catch(err){}
  setTimeout(()=>{try{drag=null}catch(err){}},0);
 },true);
@@ -3205,14 +3618,47 @@ window.addEventListener('pointermove',e=>{
  if(!on||!d0||e.pointerId!==d0.id)return;
  const d=Math.hypot(e.clientX-d0.x,e.clientY-d0.y);
  if(d>3)d0.moved=1;
+ if(fd&&d>3){
+  // distance along the normal's screen direction, not along x: a top face is dragged up, and the
+  // first version measured only clientX, so a vertical drag never started
+  const dx=(e.clientX-fd.x0)*fd.nx+(e.clientY-fd.y0)*fd.ny;
+  if(!fd.started){
+   if(Math.abs(dx)<7)return;
+   // an axis pointing at the camera has almost no screen direction: the drag would build a zero-length
+   // extrude and store a number that means nothing. Refuse BEFORE anything is built, and log the
+   // measured screen length so the threshold can be tuned from data.
+   if(!(fd.dt<=DRAG_DOT_MAX)){console.log('DRAGREFUSE axis='+fd.axis+' dot='+(fd.dt||0).toFixed(3)+' px='+(fd.px||0).toFixed(2));edTipMsg('الوش ده باصص لك — اسحب المقبض');fd=null;return}
+   hideSelMenu();
+   fd.tri0=core.T.length;fd.diag=selDiag();
+   if(!extrudeSel()){fd=null;return}
+   fd.started=1;
+  }
+  const diag=fd.diag||0.01;
+  const m=Math.max(-0.9*diag,Math.min(0.9*diag,dx/Math.max(40,(exSnap&&exSnap.px)||180)*diag));
+  pSet('extrude',m);pSync();
+  extrudeSlide();
+  const f0=selF.values().next().value;
+  const dir=f0!==undefined&&core.F[f0]?core.F[f0].n:null;
+  const why=faceDragGuard(fd.tri0,dir,m);
+  if(why){restoreSnap();pSet('extrude',null);pSync();edTipMsg(why);fd.blocked=why;fd.last=null}
+  else{fd.blocked=null;fd.last=m;edNumShow('extrude');edNumPaint();e.stopPropagation()}
+ }
  if(d0.mv&&d>2){applyMove(e.clientX,e.clientY);e.stopPropagation()}
 },true);
 window.addEventListener('pointerup',e=>{
  if(!on||!d0||e.pointerId!==d0.id)return;
  const wasTap=!d0.moved,mv=d0.mv,md=dragMv;
+ if(fd){
+  const done=fd.started&&fd.last!==null;
+  fd=null;
+  if(done){d0=null;dragMv=null;return}
+ }
  if(!wasTap&&md)try{applyMove(e.clientX,e.clientY)}catch(err){}
+
+ try{if(fd&&fd.started)hist.hold=true}catch(err){}
  d0=null;dragMv=null;
- if(!wasTap&&md)try{syncGeom(md.vs,true)}catch(err){}
+ if(!wasTap&&md)try{syncGeom(md.vs,true);histCommit()}catch(err){}
+ if(hist.hold){hist.hold=false;histCommit()}
  if(wasTap){if(kpArm&&kpTap(e.clientX,e.clientY)){}else if(curArm&&placeCursor(e.clientX,e.clientY)){curArm=false;paintCur()}else tapAt(e.clientX,e.clientY)}
 },true);
 // the room is a model too: tap a wall in object mode and it selects like any item
@@ -5611,6 +6057,31 @@ window.edApi={enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:
  if(typeof f!=='function')return;
  window.edApi[k]=function(){const r=f.apply(this,arguments);if(r)reapplyShade();return r};
 });
+// every op that changes geometry records the state it lands in. The wrapper lives here, at the end
+// of the closure, so no button can reach an op without passing through it.
+{const wrap=(f,l)=>function(){const r=f.apply(this,arguments);try{histCommit()}catch(e){}return r};
+ try{extrudeSel=wrap(extrudeSel,'سحب')}catch(e){}
+ try{extrudeNormalSel=wrap(extrudeNormalSel,'سحب')}catch(e){}
+ try{extrudeIndivSel=wrap(extrudeIndivSel,'سحب')}catch(e){}
+ try{insetSel=wrap(insetSel,'إطار')}catch(e){}
+ try{insetEach=wrap(insetEach,'إطار')}catch(e){}
+ try{insetRegion=wrap(insetRegion,'إطار')}catch(e){}
+ try{insetSlide=wrap(insetSlide,'إطار')}catch(e){}
+ try{bevelSel=wrap(bevelSel,'شطف')}catch(e){}
+ try{loopCutSel=wrap(loopCutSel,'قطع')}catch(e){}
+ try{loopSlide=wrap(loopSlide,'قطع')}catch(e){}
+ try{subdivideSel=wrap(subdivideSel,'تقسيم')}catch(e){}
+ try{mergeByDistance=wrap(mergeByDistance,'دمج')}catch(e){}
+ try{weldTJunctions=wrap(weldTJunctions,'لحم')}catch(e){}
+ try{deleteSel=wrap(deleteSel,'مسح')}catch(e){}
+ try{dissolveFaces=wrap(dissolveFaces,'إزالة')}catch(e){}
+ try{fillSel=wrap(fillSel,'ملء')}catch(e){}
+ try{bridgeSel=wrap(bridgeSel,'وصل')}catch(e){}
+ try{symmetrizeSel=wrap(symmetrizeSel,'تماثل')}catch(e){}
+ try{shadeSel=wrap(shadeSel,'سلّح')}catch(e){}
+ try{creaseSel=wrap(creaseSel,'طية')}catch(e){}
+ try{joinObjects=wrap(joinObjects,'ضم')}catch(e){}
+}
 })();
 
 // hidden hooks the sheet clicks. They live outside the edit-mode closure, so everything they use
