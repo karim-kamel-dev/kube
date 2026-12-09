@@ -420,6 +420,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-rail .t.down .ic{transform:scale(1.18)}',
   '#kv-rail .t{box-sizing:border-box!important;border:1px solid transparent!important}',
   '#kv-rail .t[data-on="1"]{background:rgba(168,224,99,.2)!important;border:1px solid rgba(168,224,99,.42)!important;border-radius:16px!important;box-shadow:none!important}',
+  /* gen 43 #6: library / add / layers / export are neutral rows - armed they are a grey wash, never green */
+  '#kv-rail .t[data-on="1"][data-k="library"],#kv-rail .t[data-on="1"][data-k="add"],#kv-rail .t[data-on="1"][data-k="layers"],#kv-rail .t[data-on="1"][data-k="export"]{background:rgba(220,228,238,.14)!important;border-color:rgba(220,228,238,.28)!important}',
+  '#kv-rail .t[data-on="1"][data-k="library"] .nm,#kv-rail .t[data-on="1"][data-k="add"] .nm,#kv-rail .t[data-on="1"][data-k="layers"] .nm,#kv-rail .t[data-on="1"][data-k="export"] .nm{color:#DCE4EE!important}',
   '#kv-rail .t[data-on="1"] .ic{background:transparent!important;color:#C9F58C!important;box-shadow:none!important}',
   /* generation 21: the name lives inside the armed row only, next to the icon. No text outside the rail. */
   '#kv-rail .t .nm{display:none!important}',
@@ -764,7 +767,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     });
    });
    b.addEventListener('click',function(){ if(t.k==='undo')return; tap(t.k) });
-   b.__nm=nm;
+   b.__nm=nm; b.dataset.k=t.k;
    rail.appendChild(b); rows[t.k]=b;
   });
   railGeometry();
@@ -962,9 +965,10 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   if(WINS[k])return WINS[k];
   var el=d.createElement('section'); el.className='kv-win'; el.dataset.k=k;
   el.style.cssText='position:fixed;left:12px;bottom:392px;width:240px;max-height:470px;display:none;flex-direction:column;background:rgba(20,22,26,.94);backdrop-filter:none;-webkit-backdrop-filter:none;border:0;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden;pointer-events:auto;direction:rtl';
-  var tb=d.createElement('div'); tb.style.cssText='height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 0 0 12px;border-bottom:1px solid #1a2432;font:600 14px/20px '+FONT+';color:#dbe6f2';
+  /* gen 43 #5: the close button is 48x48 on the window's own edge, so the header carries no padding */
+  var tb=d.createElement('div'); tb.style.cssText='height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0;border-bottom:1px solid #1a2432;font:600 14px/20px '+FONT+';color:#dbe6f2';
   var t=d.createElement('span'); t.textContent=title; tb.appendChild(t);
-  var x=d.createElement('button'); x.textContent='✕'; x.style.cssText='margin-inline-start:auto;width:48px;height:48px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px';
+  var x=d.createElement('button'); x.textContent='✕'; x.style.cssText='margin:0;margin-inline-start:auto;width:48px;height:48px;flex:0 0 48px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px';
   x.onclick=function(){ closeWin() }; tb.appendChild(x);
   /* generation 25: the window caps at 470 and the list scrolls inside it */
   var bd=d.createElement('div'); bd.style.cssText='display:flex;flex-direction:column;overflow-y:auto;min-height:0;flex:1 1 auto;padding:0 8px 8px;box-sizing:border-box';
