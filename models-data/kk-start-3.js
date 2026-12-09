@@ -422,10 +422,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-window-props .tb{height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 0 0 12px;border-bottom:1px solid #1a2432;font:600 14px/20px '+FONT+';color:#dbe6f2;direction:rtl}',
   '#kv-window-props .tb .x{margin-inline-start:auto;width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px}',
   '#kv-window-props .bd{padding:12px;display:flex;flex-direction:column;gap:8px;direction:rtl;overflow-y:auto}',
-  '#kv-window-props .row{display:flex;align-items:center;gap:8px}',
-  '#kv-window-props .row .lb{flex:0 0 56px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right}',
+  '#kv-window-props .row{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;min-width:0}',
+  '#kv-window-props .bd{width:100%;box-sizing:border-box;overflow:hidden}',
+  '#kv-window-props .row .lb{flex:0 0 48px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right}',
   '#kv-window-props .row input{flex:1 1 0;min-width:0;height:36px;text-align:center;font:500 14px/20px '+FONT+';font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;background:#0b1017;border:1px solid #22303f;border-radius:10px;color:#dbe6f2;padding:0}',
-  '#kv-window-props .row .u{flex:0 0 18px;font:400 12px/18px '+FONT+';color:#6f7f95;direction:ltr}',
+  '#kv-window-props .row .u{flex:0 0 14px;font:400 12px/18px '+FONT+';color:#6f7f95;direction:ltr}',
   '#kv-library,#kv-uv2d,#kv-load,#kv-window-stack{display:none!important}'
  ].join('');
  if(!d.getElementById('kv-font')){var lk=d.createElement('link'); lk.id='kv-font'; lk.rel='stylesheet'; lk.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap'; d.head.appendChild(lk)}
@@ -567,7 +568,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  function paintProps(){
   if(!pw||!propsOpen())return;
   var t=d.getElementById('kv-props-title');
-  if(t) t.textContent = SEL ? ('خصائص · '+(SEL.name||'أوبجكت')) : 'خصائص';
+  if(t) t.textContent = SEL ? ('خصائص '+(SEL.name||'أوبجكت')) : 'خصائص';
   var dis=!SEL;
   var hint2=d.getElementById('kv-props-hint'); if(hint2) hint2.style.display = dis?'block':'none';
   [].forEach.call(pw.querySelectorAll('.row'), function(r){ r.style.display = dis?'none':'' });
