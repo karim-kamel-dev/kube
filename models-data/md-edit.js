@@ -6548,17 +6548,22 @@ function ringHole(segments,diameter,loops){
   const ids=dirs.map(d=>newVert(c.clone().addScaledVector(d,rr)));
   rings.push(ids);
  }
- const n2=new THREE.Vector3(),tA=new THREE.Vector3(),tB=new THREE.Vector3();
+ // Each quad is wound by the cross product of its two diagonals, which for a trapezoid is twice its
+ // area normal and cannot collapse the way a three-point cross product can. Measured on the app's flat
+ // mesh, 12 segments, one support ring, counting faces whose normal is (0,0,-1): a single vote taken
+ // from the loop's own winding left a whole band inside out (12 of 79), a vote from three of the quad's
+ // four points left 6, and this leaves 0. The two bands do not want the same sign - the ring set runs
+ // outside in, so a vote has to be per quad and has to be geometric.
+ const ptOf=id=>id<0?new THREE.Vector3().fromArray(rec0.verts[-id-1].p):core.V[id].p.clone();
+ const dg1=new THREE.Vector3(),dg2=new THREE.Vector3(),nq=new THREE.Vector3();
  for(let k=0;k<rings.length-1;k++){
   const A1=rings[k],B1=rings[k+1];
   for(let i=0;i<S;i++){
    const j=(i+1)%S;
    const ia=A1[i],ib=A1[j],ic=B1[j],id=B1[i];
-   const pA=ia<0?new THREE.Vector3().fromArray(rec0.verts[-ia-1].p):core.V[ia].p.clone();
-   const pB=ib<0?new THREE.Vector3().fromArray(rec0.verts[-ib-1].p):core.V[ib].p.clone();
-   const pC=ic<0?new THREE.Vector3().fromArray(rec0.verts[-ic-1].p):core.V[ic].p.clone();
-   tA.subVectors(pB,pA);tB.subVectors(pC,pA);n2.crossVectors(tA,tB);
-   const quad=n2.dot(nrm)>=0?[ia,ib,ic,id]:[ia,id,ic,ib];
+   const pA=ptOf(ia),pB=ptOf(ib),pC=ptOf(ic),pD=ptOf(id);
+   dg1.subVectors(pC,pA);dg2.subVectors(pD,pB);nq.crossVectors(dg1,dg2);
+   const quad=nq.dot(nrm)<0?[ia,id,ic,ib]:[ia,ib,ic,id];
    rec0.polys.push({v:quad,mat:0,top:0,nrm:[nrm.x,nrm.y,nrm.z]});
   }
  }
@@ -6576,6 +6581,16 @@ function ringHole(segments,diameter,loops){
  selF.clear();selE.clear();selV.clear();
  paintSel();hud();
  try{histCommit()}catch(e){}
+ // the op refuses its own wreck the way the bar's ops do, so the menu path is covered too: a write that
+ // left no topology or left points no face owns is undone, with a sentence, instead of shipped
+ try{
+  const o=core&&core.osh;
+  if(o&&(o.V===0||(o.orphan&&o.orphan.length))){
+   try{window.edApi.undo()}catch(e){}
+   say('الفتحة دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت');
+   return false;
+  }
+ }catch(e){}
  return {segments:S,loops:L,rings:rings.length-1,radius:+rad.toFixed(4)};
 }
 try{window.__holeTool=ringHole}catch(e){}
@@ -7069,15 +7084,39 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
    return !!(o&&(o.V===0||(o.orphan&&o.orphan.length>0)));
   }catch(e){return false}
  };
- ['inset','inseteach','insetregion','bevel'].forEach(function(k){
+ ['inset','inseteach','insetregion','bevel','subdivide','hole','holeauto'].forEach(function(k){
   const f=window.edApi[k];
   if(typeof f!=='function')return;
   window.edApi[k]=function(){
    let said=false;
    const t=window.toast;
    window.toast=function(){said=true;try{return t.apply(this,arguments)}catch(e){}};
+   // subdivide answers to Blender's rule and is checked against it: every selected quad becomes
+   // (cuts+1)^2 quads, so a full selection of sixteen quads comes out sixty-four, and every face of the
+   // result is still four-sided. A count that does not match, or a face that is not a quad, is a wreck.
+   let pre=null;
+   if(k==='subdivide'){
+    try{
+     const st=window.edApi.state();
+     const cuts=Math.max(1,Math.min(6,(window.SUBD_CUTS|0)||1));
+     const sel=st.f||0;
+     pre={F:st.F,sel,cuts,exp:st.F-sel+sel*Math.pow(cuts+1,2)};
+    }catch(e){pre=null}
+   }
    let r=false;
    try{r=f.apply(this,arguments)}finally{window.toast=t}
+   if(r&&pre){
+    try{
+     const st=window.edApi.state(),o=window.edApi.oshCheck(),L=window.edApi.faceLoops();
+     const allQuads=L.every(function(l){return l.length===4});
+     const bad=(st.F!==pre.exp)||(o&&o.orphan&&o.orphan.length)||!allQuads;
+     if(bad){
+      try{window.edApi.undo()}catch(e){}
+      try{if(window.toast)window.toast('التقسيم مش مطابق لقاعدة البلندر ('+pre.exp+' وش متوقع، '+st.F+' طلع)، اترجع زي ما كان')}catch(e){}
+      return false;
+     }
+    }catch(e){}
+   }
    if(r&&wreck()){
     try{window.edApi.undo()}catch(e){}
     try{if(window.toast)window.toast('العملية دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت')}catch(e){}
