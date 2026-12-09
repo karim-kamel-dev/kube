@@ -105,6 +105,10 @@ function storedSeamsWorld(){
  return out;
 }
 
+// The face layer's builder, published for the read-only topology counter the UI reads (__kubeTopo at
+// the end of this file). It builds nothing on the scene: same triangles, same rings, same seams.
+function kubeTopoCore(ms){try{return buildCore(ms)}catch(e){return null}}
+try{window.__kubeTopoCore=kubeTopoCore}catch(e){}
 function buildCore(ms){
  if(!Array.isArray(ms))ms=[ms];
  const K=(x,y,z)=>Math.round(x*1e4)+','+Math.round(y*1e4)+','+Math.round(z*1e4);
@@ -7504,3 +7508,36 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
  };
  window.__kubeRender=obj;
 })();
+
+// ---- the logical topology, for the UI ----
+// The numbers the tools print (12V/20E/10F/20T) are the core's, not the geometry's attributes: a cube
+// has 8 vertices in the core and 24 positions in its buffer, so a stats line built from the attributes
+// would read 24/36/12 and be wrong. Read-only: while something is open in the editor it reports the
+// core that is already built, and otherwise it builds the same face layer from the selected object
+// without entering it and without writing anything to the scene.
+let topoMemo={k:'',t:0,r:null};
+window.__kubeTopo=function(){
+ const zero={v:0,e:0,f:0,tris:0};
+ try{
+  const s=(window.edApi&&window.edApi.state)?window.edApi.state():null;
+  if(s&&(s.V||s.E||s.F||s.T))return {v:s.V,e:s.E,f:s.F,tris:s.T};
+  let o=null;
+  try{o=(window.kvShell&&window.kvShell.sel&&window.kvShell.sel())||null}catch(e){o=null}
+  if(!o)try{o=(typeof sel!=='undefined')?sel:null}catch(e){}
+  if(!o)try{const L=(window.items||items);o=(L&&L.length)?L[L.length-1]:null}catch(e){}
+  if(!o||!o.traverse)return zero;
+  const ms=[];o.traverse(x=>{if(x.isMesh&&!(x.userData&&x.userData.shadow)&&x.geometry)ms.push(x)});
+  if(!ms.length)return zero;
+  let tris=0;
+  ms.forEach(m=>{const g=m.geometry;const n=g.index?g.index.count:(g.attributes.position?g.attributes.position.count:0);tris+=n/3});
+  if(tris>200000)return zero;
+  const now=Date.now();
+  const k=(o.uuid||'')+'|'+ms.length+'|'+tris;
+  if(topoMemo.k===k&&now-topoMemo.t<200&&topoMemo.r)return topoMemo.r;
+  const c=(window.__kubeTopoCore?window.__kubeTopoCore(ms):null);
+  if(!c)return zero;
+  const r={v:c.V.length,e:c.E.length,f:c.F.length,tris:c.T.length};
+  topoMemo={k:k,t:now,r:r};
+  return r;
+ }catch(e){return zero}
+};
