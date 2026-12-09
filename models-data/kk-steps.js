@@ -31,6 +31,11 @@
   '  bottom:auto!important;width:366px!important;max-width:366px!important;visibility:hidden!important;',
   '  pointer-events:none!important;z-index:-1!important}',
   '#rs-grab,#rs-fab,#rs-chev{display:none!important}',
+  /* the app's icon row is 406 px wide at a 360 px screen, so its last icon sat under the edge.
+     Same icons, tighter padding and gap, and it fits without scrolling. */
+  '#rs-vm{gap:0!important;padding:4px 5px!important}',
+  '#rs-vm>div{margin-left:1px!important;margin-right:1px!important}',
+  '#rs-vm>button{padding-left:3px!important;padding-right:3px!important}',
 
   /* ---- row 1: the selector ---- */
   '#ks-bar{position:fixed;left:0;right:0;bottom:0;height:calc('+BAR+'px + env(safe-area-inset-bottom));',
@@ -134,9 +139,12 @@
   '  align-items:center!important;justify-content:center!important;gap:2px!important;padding:2px!important}',
   '#ks-sw canvas{width:24px!important;height:24px!important;border-radius:7px;display:block}',
   '#ks-sw button span,#ks-sw button{overflow:hidden;text-overflow:ellipsis}',
-  '#ks-lmir button.ks-lbtn,#ks-lbtn{flex:0 1 auto;height:42px;border-radius:13px;padding:0 12px;',
+  /* flex:0 1 auto let these shrink below their label on a 360 screen, and nowrap text then painted
+     over the neighbour: the mashed row he sent. They keep their width and the row scrolls instead. */
+  '#ks-lmir button.ks-lbtn,#ks-lbtn{flex:0 0 auto;height:42px;border-radius:13px;padding:0 12px;',
   '  display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);',
-  '  border:1px solid rgba(255,255,255,.12);color:#cfd3da;font-size:12px;min-height:0;white-space:nowrap}',
+  '  border:1px solid rgba(255,255,255,.12);color:#cfd3da;font-size:12px;min-height:0;white-space:nowrap;',
+  '  max-width:46vw;overflow:hidden;text-overflow:ellipsis}',
   '#ks-lmir button.ks-lbtn.on{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)}',
   '#ks-listmore{flex:0 0 auto;width:40px;height:42px;border-radius:13px;display:none;align-items:center;',
   '  justify-content:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);',
