@@ -1,0 +1,45 @@
+const p=require('/tmp/pt/node_modules/puppeteer-core');
+const w=ms=>new Promise(r=>setTimeout(r,ms));
+const PORT=+(process.argv[2]||9093);
+(async()=>{
+const b=await p.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+const pg=await b.newPage();await pg.setViewport({width:420,height:900});
+pg.on('pageerror',e=>console.log('PAGEERR',e.message.slice(0,200)));
+await pg.goto('http://127.0.0.1:'+PORT+'/ready-room-lab.html',{waitUntil:'domcontentloaded'});
+await pg.waitForFunction(()=>typeof edApi!=='undefined',{timeout:25000}).catch(()=>console.log('boot-timeout'));
+await w(2500);
+await pg.addScriptTag({path:'/home/sandbox/kube/models-data/md-savegeo.js'});
+await pg.evaluate(()=>{window.alert=m=>{window.__alert=String(m)}});
+await pg.evaluate(()=>{window.addShape('مكعب')});await w(500);
+await pg.evaluate(()=>{const bs=[...document.querySelectorAll('button,div')].filter(e=>e.textContent.trim()==='تم'&&e.offsetParent);if(bs.length)bs[bs.length-1].click()});await w(300);
+await pg.evaluate(()=>{const o=items[items.length-1];window.__o=o;o.scale.set(1.6,0.5,1.05);o.updateMatrixWorld(true);edApi.enter(o);edApi.setMode('f')});
+const selAllE=()=>pg.evaluate(()=>{const n=edApi.edges().length;const a=[];for(let i=0;i<n;i++)a.push(i);return edApi.selEset(a)});
+await selAllE();await pg.evaluate(()=>edApi.subdivide());await w(300);
+await selAllE();await pg.evaluate(()=>edApi.subdivide());await w(300);
+await pg.evaluate(()=>{const V=new Map();edApi.edges().forEach(e=>{V.set(e.a,e.pa);V.set(e.b,e.pb)});
+ const fl=edApi.faceLoops(),fs=edApi.faces();let yT=-1e9;V.forEach(p=>{if(p[1]>yT)yT=p[1]});
+ const a=[];fl.forEach((l,i)=>{const f=fs[i];if(!f||f.n[1]<=0.5)return;const ps=l.map(vi=>V.get(vi)).filter(Boolean);
+  if(ps.length&&ps.every(p=>Math.abs(p[1]-yT)<1e-3))a.push(i)});return edApi.selFset(a)});
+await pg.evaluate(()=>edApi.extrude(0.20));await w(300);
+await pg.evaluate(()=>edApi.subdivide());await w(300);
+await pg.evaluate(()=>{const V=new Map();edApi.edges().forEach(e=>{V.set(e.a,e.pa);V.set(e.b,e.pb)});
+ const fl=edApi.faceLoops(),fs=edApi.faces();let yT=-1e9;V.forEach(p=>{if(p[1]>yT)yT=p[1]});
+ const a=[];fl.forEach((l,i)=>{const f=fs[i];if(!f||f.n[1]<=0.5)return;const ps=l.map(vi=>V.get(vi)).filter(Boolean);
+  if(ps.length&&ps.every(p=>Math.abs(p[1]-yT)<1e-3))a.push(i)});return edApi.selFset(a)});
+await pg.evaluate(()=>edApi.extrude(0.20));await w(300);
+await selAllE();await pg.evaluate(()=>{window.BEVEL_D=0.0504;window.BEVEL_SEG=1;edApi.bevel()});await w(600);
+await pg.evaluate(()=>{try{window.uvApi.grid()}catch(e){}});await w(400);
+await pg.evaluate(()=>{try{edApi.exit()}catch(e){}});await w(300);
+const m=await pg.evaluate(async()=>{
+ const d=window.sceneData();const it=d.items[items.indexOf(window.__o)];
+ const js=JSON.stringify(d);
+ const gz=async s=>{const raw=new TextEncoder().encode(s);const cs=new CompressionStream('gzip');const out=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(cs)).arrayBuffer());let bin='';for(let i=0;i<out.length;i+=0x8000)bin+=String.fromCharCode.apply(null,out.subarray(i,i+0x8000));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'').length};
+ const withExt=await gz(js);
+ const d2=JSON.parse(js);d2.items.forEach(x=>{if(x.ext)delete x.ext});
+ const without=await gz(JSON.stringify(d2));
+ return {v:d.v,ext:it.ext?Object.keys(it.ext):null,json:js.length,linkWith:withExt,linkWithout:without,
+   tris:(()=>{const ms=[];window.__o.traverse(x=>{if(x.isMesh&&!x.userData.shadow)ms.push(x)});return ms.map(x=>x.geometry.index?x.geometry.index.count/3:x.geometry.attributes.position.count/3)})()};
+});
+console.log('CARLINK',JSON.stringify(m));
+await b.close();
+})();
