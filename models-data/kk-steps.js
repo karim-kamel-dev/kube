@@ -524,6 +524,10 @@
    else if(activeMode!==matMode)matSuppress=true;
    else matSuppress=false; // back in the mode the step belongs to: the marker is trustworthy again
    var matOpen=rawMat&&!matSuppress;
+   /* a panel the app left behind must not count as the current one either: with the marker still on #mtp the
+      card's own show test went true and the app's whole material panel appeared over the canvas at 12 fps.
+      Dropping the stale marker here keeps every row and the card agreed on what is open. */
+   if(matSuppress&&openEl&&openEl.id==='mtp')openEl=null;
    matOpenNow=matOpen;
    if(!matOpen)matMore=false;
    if(!(openEl&&openEl.id==='lp'))lightMore=false;
