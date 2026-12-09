@@ -82,9 +82,9 @@
   /* generation 23: the object card is properties + delete only: 240 x 270 = 48 header + 168 (3x56 rows) + 4 + 44 delete + 6 */
   '#kv-window-props{position:fixed!important;left:12px!important;bottom:8px!important;width:240px!important;height:358px!important;padding:8px 0 2px!important;max-height:none!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.88)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;pointer-events:auto!important;overflow:hidden!important;direction:rtl}',
   '#kv-window-props[data-on="1"]{display:flex!important}',
-  '#kv-window-props .tb{height:48px!important;flex:0 0 48px!important;display:flex;align-items:center;gap:8px;padding:0 12px 0 0;border-bottom:0;font:600 14px/20px '+FONT+';color:#dbe6f2;direction:rtl}',
+  '#kv-window-props .tb{height:48px!important;flex:0 0 48px!important;display:flex;align-items:center;gap:4px;padding:0 8px 0 4px;border-bottom:0;font:600 14px/20px '+FONT+';color:#dbe6f2;direction:rtl}',
   '#kv-window-props .tb .x{margin-inline-start:auto;width:44px;height:44px;flex:0 0 44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px}',
-  '#kv-window-props .tb #kv-props-title{font:600 14px/20px '+FONT+'!important;white-space:nowrap}',
+  '#kv-window-props .tb #kv-props-title{font:600 14px/20px '+FONT+'!important;white-space:nowrap;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;margin-inline-end:auto}',
   '#kv-window-props .bd{display:flex!important;flex-direction:column!important;padding:0 8px 6px!important;box-sizing:border-box!important;overflow:hidden!important;width:100%!important;gap:0!important;direction:rtl}',
   '#kv-window-props .row{display:flex;align-items:center;gap:4px;width:224px;height:56px;flex:0 0 56px;box-sizing:border-box;min-width:0}',
   '#kv-window-props .row .lb{flex:0 0 56px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right;white-space:nowrap}',
@@ -634,6 +634,10 @@
  }
  function hdBtn(kind,path,title){
   var b=d.createElement('button'); b.className='hd'; b.dataset.hd=kind; b.setAttribute('aria-label',title);
+  /* the box is set on the element itself: a stylesheet rule lost to whatever else styles buttons here */
+  ['width','min-width','max-width'].forEach(function(k){ b.style.setProperty(k,'44px','important') });
+  b.style.setProperty('height','44px','important');
+  b.style.setProperty('flex','0 0 44px','important');
   b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
   b.onclick=function(){ var on=b.dataset.on==='1'; if(on) delete b.dataset.on; else b.dataset.on='1'; window['__kv'+kind]=!on };
   return b;
@@ -644,6 +648,8 @@
   var tb=d.createElement('div'); tb.className='tb';
   var title=d.createElement('span'); title.id='kv-props-title'; title.textContent='خصائص أوبجكت';
   var x=d.createElement('button'); x.className='x'; x.textContent='✕'; x.onclick=function(){ openProps(false) };
+  ['width','min-width','max-width'].forEach(function(k){ x.style.setProperty(k,'44px','important') });
+  x.style.setProperty('height','44px','important'); x.style.setProperty('flex','0 0 44px','important');
   tb.appendChild(title);
   tb.appendChild(hdBtn('Chain','<path d="M9.5 14.5 14.5 9.5"/><path d="M11 7l1.5-1.5a3.5 3.5 0 0 1 5 5L16 12"/><path d="M13 17l-1.5 1.5a3.5 3.5 0 0 1-5-5L8 12"/>','سلسلة النسب'));
   tb.appendChild(hdBtn('Lock','<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>','قفل'));
