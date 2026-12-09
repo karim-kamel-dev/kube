@@ -92,7 +92,7 @@
   {id:'loopcut',  label:'حلقة',    icon:IC.loopcut,  panel:'',      settings:PNUM},
   {id:'subdivide',label:'تقسيم',   icon:IC.subdivide,panel:'ed-sd', settings:SUBD},
   {id:'dissolve', label:'دوبان',   icon:IC.dissolve, panel:'',      settings:null},
-  {id:'delface',  label:'حذف وش',  icon:IC.delface,  panel:'ed-x',  settings:null},
+  {id:'delface',  label:'حذف وش',  icon:IC.delface,  panel:'',      settings:null},
   {id:'merge',    label:'دمج',     icon:IC.merge,    panel:'ed-mg', settings:PNUM},
   {id:'crease',   label:'طيّة',    icon:IC.crease,   panel:'',      settings:PNUM}
  ];
@@ -220,6 +220,8 @@
  // the panel's own button for a tool: clicking it runs the tool the app's way and, just as
  // important, points the app's single numeric field at that tool's own parameter
  function runTool(t){
+  // the extrude button runs on pointerdown, so a plain click on it does nothing: call the tool itself
+  if(t.id==='extrude'){try{return !!(window.edApi&&edApi.extrude&&edApi.extrude())}catch(e){}}
   var b=t.panel?document.getElementById(t.panel):null;
   if(b){try{b.click();return true}catch(e){}}
   var f=({extrude:()=>edApi.hndArm&&edApi.hndArm('extrude'),inset:()=>edApi.inset&&edApi.inset(),

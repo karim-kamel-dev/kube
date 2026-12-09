@@ -1904,6 +1904,26 @@ function syncGeom(vs,final){
   try{g.computeVertexNormals();if(g.attributes.normal)g.attributes.normal.needsUpdate=true;g.computeBoundingSphere();g.computeBoundingBox()}catch(e){}});
  if(final&&obj)obj.userData.edited=true;
 }
+// recompute every triangle's and every face's normal from where the vertices are now. Cheap enough
+// to run once when a gesture ends (a cube is 12 triangles), and it is the only thing that keeps
+// core.n honest after a grab, since a move writes positions and never rebuilds core.
+function coreNormalsRefresh(){
+ if(!core||!core.T)return 0;
+ const ab=new THREE.Vector3(),ac=new THREE.Vector3(),n=new THREE.Vector3();
+ core.T.forEach(t=>{if(!t||!t.v)return;
+  const p0=core.V[t.v[0]],p1=core.V[t.v[1]],p2=core.V[t.v[2]];
+  if(!p0||!p1||!p2)return;
+  ab.subVectors(p1.p,p0.p);ac.subVectors(p2.p,p0.p);
+  n.crossVectors(ab,ac);
+  if(n.lengthSq()>1e-20)t.n=n.clone().normalize();
+ });
+ if(core.F)core.F.forEach(F=>{if(!F||!F.t)return;
+  n.set(0,0,0);
+  F.t.forEach(ti=>{const t=core.T[ti];if(t&&t.n)n.add(t.n)});
+  if(n.lengthSq()>1e-20)F.n=n.clone().normalize();
+ });
+ return 1;
+}
 function refreshOverlay(){
  if(!root)return;
  if(pV){const a=pV.geometry.attributes.position;
@@ -4296,26 +4316,9 @@ window.addEventListener('pointerdown',e=>{
  if(e.target&&e.target.closest&&e.target.closest('#ed-bar,#ed-hnd,#rs,#rs-pie,#rs-nav,#rs-vm'))return;
  if(hist.hold&&!hnd&&!fd){hist.hold=false;hndPend=null;histCommit()}
  d0={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
- // a press on an already-selected face arms a drag but runs nothing: the press has to stay a tap,
- // because tapping that face again is what steps the surface down to the single face
- // m23: a drag on a selected face is the plain grab now - the face and its neighbours move, no
- // geometry is built (Karim: «ايوه زي بليندر»). The extrude lives on the سحب tile, not on the drag.
- if(selAuto&&core&&selF.size){
-  try{
-   const fi=pickFace(e.clientX,e.clientY);
-   if(fi>=0&&selF.has(fi)){
-    const ax=faceDragAxis(fi);
-    if(ax){
-     // a face pointing at the camera has almost no screen direction for its normal. The arrow that used
-     // to cover that case is gone, so the finger's own vertical travel takes over: up is outward, at the
-     // same 180 px per unit the rest of the drags use. Every other face keeps following its own axis.
-     const headon=!(ax.dot<=DRAG_DOT_MAX);
-     if(headon){ax.nx=0;ax.ny=-1;ax.px=180}
-     hist.hold=true;fd={x0:e.clientX,y0:e.clientY,nx:ax.nx,ny:ax.ny,axis:ax.axis,sign:ax.sign,px:ax.px,dt:ax.dot,headon:headon?1:0,started:0,tri0:0,diag:0,last:null};
-     console.log('DRAGARM axis='+ax.axis+' dot='+ax.dot.toFixed(3)+' px='+ax.px.toFixed(2)+' headon='+(headon?1:0));}
-   }
-  }catch(err){}
- }
+ // m23: a drag on a face is the plain grab and nothing else. The press arms no second gesture: the
+ // old extrude-on-drag arm is gone, so no path can run an extrude beside the move (Karim: «ايوه زي
+ // بليندر» - the face moves and the body follows). The extrude lives on the سحب tile.
  try{if(hitSel(e.clientX,e.clientY)&&startMove(e.clientX,e.clientY)){d0.mv=1;e.stopPropagation()}}catch(err){}
  setTimeout(()=>{try{drag=null}catch(err){}},0);
 },true);
@@ -4333,47 +4336,21 @@ window.addEventListener('pointermove',e=>{
  if(!on||!d0||e.pointerId!==d0.id)return;
  const d=Math.hypot(e.clientX-d0.x,e.clientY-d0.y);
  if(d>3)d0.moved=1;
- if(fd&&d>3){
-  // distance along the normal's screen direction, not along x: a top face is dragged up, and the
-  // first version measured only clientX, so a vertical drag never started
-  const dx=(e.clientX-fd.x0)*fd.nx+(e.clientY-fd.y0)*fd.ny;
-  if(!fd.started){
-   if(Math.abs(dx)<7)return;
-   hideSelMenu();
-   fd.tri0=core.T.length;fd.diag=selDiag();
-   if(!extrudeSel()){fd=null;return}
-   fd.started=1;
-  }
-  const diag=fd.diag||0.01;
-  // a head-on face has no measurable screen length for its normal, so its drag keeps the fixed 180 px
-  // per unit armed above instead of the face's own measurement
-  const mpx=fd.headon?fd.px:((exSnap&&exSnap.px)||180);
-  const m=Math.max(-0.9*diag,Math.min(0.9*diag,dx/Math.max(40,mpx)*diag));
-  pSet('extrude',m);pSync();
-  extrudeSlide();
-  const f0=selF.values().next().value;
-  const dir=f0!==undefined&&core.F[f0]?core.F[f0].n:null;
-  const why=faceDragGuard(fd.tri0,dir,m);
-  if(why){restoreSnap();pSet('extrude',null);pSync();edTipMsg(why);fd.blocked=why;fd.last=null}
-  else{fd.blocked=null;fd.last=m;edNumShow('extrude');edNumPaint();e.stopPropagation()}
- }
  if(d0.mv&&d>2){applyMove(e.clientX,e.clientY);e.stopPropagation()}
 },true);
 window.addEventListener('pointerup',e=>{
  if(!on||!d0||e.pointerId!==d0.id)return;
  const wasTap=!d0.moved,mv=d0.mv,md=dragMv;
- if(fd){
-  const done=fd.started&&fd.last!==null;
-  fd=null;
-  if(done){d0=null;dragMv=null;return}
- }
  if(!wasTap&&md)try{applyMove(e.clientX,e.clientY)}catch(err){}
 
- try{if(fd&&fd.started)hist.hold=true}catch(err){}
  d0=null;dragMv=null;
  if(!wasTap&&md)try{
   const sv=(md.soft||[]).filter(s=>!s.sel).map(s=>s.i);
   syncGeom(sv.length?md.vs.concat(sv):md.vs,true);
+  // m23: a move writes positions only, and core is not rebuilt after it, so every triangle and face
+  // the move touched kept the normal it had before the stretch. The next extrude, bevel or inset on
+  // one of those faces then pushed along the old direction. Recompute them once, here.
+  coreNormalsRefresh();
   histCommit();
  }catch(err){}
  try{softRing(null,0,false)}catch(err){}
