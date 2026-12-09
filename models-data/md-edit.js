@@ -7050,7 +7050,12 @@ window.edApi={pickAt,topo:topoAudit,enter,exit,
   });
   return {V:o.V.length,E:o.E.length,F:o.F.length,HE:o.HE.length,edgeFaces:ef,twinOK,twinBad,boundary,
    ringBad,areaMax:+areaMax.toFixed(6),orphan:o.orphan.length,euler:o.V.length-o.E.length+o.F.length};
- },restore:()=>{try{return histApply(hist.list[hist.i])}catch(e){return false}},clearSel,snap:(on_,fix)=>{if(on_!==undefined)snapOn=!!on_;if(fix!==undefined)snapFix=+fix||0;paintSnap();return {on:snapOn,step:snapStep()}},snapState:()=>({on:snapOn,fix:snapFix,step:snapStep(),last:window.__snapLast||null}),cursor:()=>({on:window.cur3.on,p:window.cur3.p.toArray().map(v=>+v.toFixed(3)),armed:curArm}),arm:(v)=>{curArm=!!v;paintCur();return curArm},place:(x,y)=>{const r=placeCursor(x,y);if(r)curArm=false;paintCur();return {ok:r,p:window.cur3.p.toArray().map(v=>+v.toFixed(3))}},moveNum:(d,a)=>moveNum(d,a),moveAxis:(a)=>{if(a)moveAxis=a;return moveAxis},proj:(p)=>{const q=new THREE.Vector3(p[0],p[1],p[2]).project(cam);const r=document.getElementById('c').getBoundingClientRect();return [(q.x*.5+.5)*r.width+r.left,(-q.y*.5+.5)*r.height+r.top]},hist:()=>({i:hist.i,n:hist.list.length}),undo:()=>histUndo(),redo:()=>histRedo(),soft:(v)=>{if(v&&typeof v==='object'){if(v.on!==undefined)SOFT.on=!!v.on;if(v.radius!==undefined)SOFT.radius=+v.radius||0;if(v.shape)SOFT.shape=v.shape}return {on:SOFT.on,radius:softRadius(),shape:SOFT.shape}},dragTest:(sx,sy,tx,ty)=>{if(!hitSel(sx,sy)||!startMove(sx,sy))return null;const md=dragMv;applyMove(tx,ty);const p=selVerts().map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(3)));const l=window.__snapLast||null;
+ },restore:()=>{try{return histApply(hist.list[hist.i])}catch(e){return false}},
+ // a guard outside this closure has to put the mesh back exactly where the op found it. restore()
+ // answers the last *committed* snapshot, which is not the same thing: an op that came in through
+ // edApi commits nothing before it runs, so restore() jumped back over an earlier cut and the user's
+ // work disappeared. cap()/put() are that missing pair - take the state now, put it back later.
+ cap:()=>{try{return histCap()}catch(e){return null}},put:(s)=>{try{return s?histApply(s):false}catch(e){return false}},clearSel,snap:(on_,fix)=>{if(on_!==undefined)snapOn=!!on_;if(fix!==undefined)snapFix=+fix||0;paintSnap();return {on:snapOn,step:snapStep()}},snapState:()=>({on:snapOn,fix:snapFix,step:snapStep(),last:window.__snapLast||null}),cursor:()=>({on:window.cur3.on,p:window.cur3.p.toArray().map(v=>+v.toFixed(3)),armed:curArm}),arm:(v)=>{curArm=!!v;paintCur();return curArm},place:(x,y)=>{const r=placeCursor(x,y);if(r)curArm=false;paintCur();return {ok:r,p:window.cur3.p.toArray().map(v=>+v.toFixed(3))}},moveNum:(d,a)=>moveNum(d,a),moveAxis:(a)=>{if(a)moveAxis=a;return moveAxis},proj:(p)=>{const q=new THREE.Vector3(p[0],p[1],p[2]).project(cam);const r=document.getElementById('c').getBoundingClientRect();return [(q.x*.5+.5)*r.width+r.left,(-q.y*.5+.5)*r.height+r.top]},hist:()=>({i:hist.i,n:hist.list.length}),undo:()=>histUndo(),redo:()=>histRedo(),soft:(v)=>{if(v&&typeof v==='object'){if(v.on!==undefined)SOFT.on=!!v.on;if(v.radius!==undefined)SOFT.radius=+v.radius||0;if(v.shape)SOFT.shape=v.shape}return {on:SOFT.on,radius:softRadius(),shape:SOFT.shape}},dragTest:(sx,sy,tx,ty)=>{if(!hitSel(sx,sy)||!startMove(sx,sy))return null;const md=dragMv;applyMove(tx,ty);const p=selVerts().map(i=>core.V[i].p.toArray().map(v=>+v.toFixed(3)));const l=window.__snapLast||null;
  const softP=(md.soft||[]).filter(s=>!s.sel).map(s=>({i:s.i,w:+s.w.toFixed(3),p:core.V[s.i].p.toArray().map(v=>+v.toFixed(3))}));
  const sv=(md.soft||[]).filter(s=>!s.sel).map(s=>s.i);
  try{syncGeom(sv.length?md.vs.concat(sv):md.vs,true)}catch(e){}
@@ -7518,13 +7523,33 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
       neigh=nb.size;
      }catch(e){neigh=0}
      const gain=(cuts%2)?cuts+1:cuts;
-     pre={F:st.F,sel,cuts,neigh,exp:st.F-sel+sel*Math.pow(cuts+1,2)+neigh*gain};
+     // the count rule above was measured on a mesh made of quads. On a mesh that already carries a cut
+     // the faces beside it are triangles, the split pattern differs, and the rule refused a correct cut:
+     // measured on a 17-face cube with one cut (12 triangles, 5 quads), cutting one triangle came out
+     // 21 faces with euler 2, no T-junction and no orphan while the rule wanted 26, and cutting all
+     // sixteen came out 56 while the rule wanted 67. A refusal there is not free - it throws away a
+     // valid cut - so the rule answers only where it was measured and wreck() guards everywhere else.
+     let allQuad=true;
+     try{
+      const L3=window.edApi.faceLoops();
+      const sf3=new Set(window.edApi.selFaces?window.edApi.selFaces():[]);
+      const ekk3=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+      const owner3=new Map();
+      L3.forEach((l,fi)=>{for(let i=0;i<l.length;i++){const kk=ekk3(l[i],l[(i+1)%l.length]);let a3=owner3.get(kk);if(!a3){a3=[];owner3.set(kk,a3)}a3.push(fi)}});
+      const touched=new Set(sf3);
+      sf3.forEach(fi=>{const l=L3[fi];if(!l)return;
+       for(let i=0;i<l.length;i++){const kk=ekk3(l[i],l[(i+1)%l.length]);(owner3.get(kk)||[]).forEach(fj=>touched.add(fj))}});
+      touched.forEach(fi=>{const l=L3[fi];if(!l||l.length!==4)allQuad=false});
+     }catch(e){allQuad=false}
+     if(allQuad)pre={F:st.F,sel,cuts,neigh,exp:st.F-sel+sel*Math.pow(cuts+1,2)+neigh*gain};
     }catch(e){pre=null}
    }
    let r=false;
    const b0=_oshNow();
+   // the state this op is about to change, so a refusal can put back exactly this and nothing older
+   const pre0=(function(){try{return window.edApi.cap?window.edApi.cap():null}catch(e){return null}})();
    try{r=f.apply(this,arguments)}finally{window.toast=t}
-   if(r&&pre){
+   if(r&&pre&&!window.__guardOff){
     try{
      const st=window.edApi.state(),o=window.edApi.oshCheck(),L=window.edApi.faceLoops();
      // not "every face is a quad": Blender's own pattern leaves triangles when the cut count is odd
@@ -7534,15 +7559,17 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
      if(bad){
       // undo() needs a snapshot newer than the one it restores, and the op has not committed one yet,
       // so this branch used to say "اترجع زي ما كان" while the mesh stayed exactly as the op left it.
-      // restore() puts the current snapshot back, which is the state before this op.
-      try{if(window.edApi.restore)window.edApi.restore();else window.edApi.undo()}catch(e){}
+      // restore() answers the last committed snapshot, which after a cut made through edApi is older
+      // than this op: it took the cut away with it. pre0 is the state the op actually found.
+      try{window.__guardLog=(window.__guardLog||[]).concat([{k:k,exp:pre.exp,F:st.F,orph:(o&&o.orphan?o.orphan.length:0),pre0:!!pre0}])}catch(e){}
+      try{if(pre0&&window.edApi.put)window.edApi.put(pre0);else if(window.edApi.restore)window.edApi.restore();else window.edApi.undo()}catch(e){}
       try{if(window.toast)window.toast('التقسيم مش مطابق لقاعدة البلندر ('+pre.exp+' وش متوقع، '+st.F+' طلع)، اترجع زي ما كان')}catch(e){}
       return false;
      }
     }catch(e){}
    }
-   if(r&&wreck(b0)){
-    try{window.edApi.undo()}catch(e){}
+   if(r&&wreck(b0)&&!window.__guardOff){
+    try{if(pre0&&window.edApi.put)window.edApi.put(pre0);else window.edApi.undo()}catch(e){}
     try{if(window.toast)window.toast('العملية دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت')}catch(e){}
     return false;
    }
