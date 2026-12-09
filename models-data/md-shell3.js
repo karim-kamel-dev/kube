@@ -227,8 +227,8 @@
    var e=edOn(), m=gizMode(), c=selCount();
    if(e!==le||m!==lm||c!==lc){ le=e; lm=m; lc=c; paintRail();
     var el=lcolBuild();
-    if(el) el.style.display = e?'flex':'none';
-    if(e) paintLcol();
+    if(el) el.style.display = (e&&!lcolArmed)?'flex':'none';
+    if(e) paintLcol(); else paintPanel();
    }
   },400);
  })();
@@ -784,6 +784,7 @@
    if(lcolArmed===k){ b.style.setProperty('background',ACC_ED_FILL,'important'); b.style.setProperty('color',ACC_ED,'important') }
    else { b.style.setProperty('background','transparent','important'); b.style.setProperty('color','#A9B5C4','important') }
   });
+  try{ paintPanel() }catch(e){}
  }
  function lcolChip(b,name){
   var e=chipEl(); if(!e||!b)return;
@@ -814,6 +815,121 @@
   return lcol;
  }
  window.__kvLcol={el:function(){return lcol},run:runCmd,armed:function(){return lcolArmed}};
+
+ /* ---- generation 23/25: the 240 edit panel. left 6, bottom 8, header 48 (back / title / hide / close,
+    each 44x44 with 8 between), the three mode cells 72x56 in a 64 row, the armed-tool chip in a 30 row,
+    three 56 param rows (168), a 4 gap, then the 3x3 command grid 224x140. 460 with a tool armed, 430
+    without it. While the panel is open the left column is display:none: the panel takes its place. ---- */
+ var MODES=[['f','وش','<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>'],
+            ['e','ضلع','<path d="M4 19 20 5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>'],
+            ['v','رأس','<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>']];
+ var PTOOLS={bevel:[['شطف','م'],['القطع','#'],['البروفايل','٪']],
+             extrude:[['المسافة','م'],['الاتجاه','#'],['الانقسام','#']],
+             inset:[['المسافة','م'],['البروفايل','٪'],['الاتجاه','#']],
+             subdiv:[['القطع','#'],['الانقسام','#'],['الحد','#']]};
+ var pnl=null, pnlHidden=false, pnlTool=null;
+ function pnlBtn(id,svg,fn,color){
+  var b=d.createElement('button'); b.id=id;
+  b.style.cssText='width:44px;height:44px;flex:0 0 44px;border:0;border-radius:12px;background:transparent;color:'+(color||'#9BA7B7')+';display:flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box';
+  b.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+svg+'</svg>';
+  b.onclick=fn; return b;
+ }
+ function pnlEl(){
+  if(pnl&&pnl.parentNode)return pnl;
+  pnl=d.createElement('div'); pnl.id='kv-editpanel';
+  pnl.style.cssText='position:fixed!important;left:6px!important;bottom:8px!important;width:240px!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;overflow:hidden!important;pointer-events:auto!important;direction:rtl;z-index:214!important';
+  var hd=d.createElement('div'); hd.id='kv-pnl-hd';
+  hd.style.cssText='height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 8px;box-sizing:border-box';
+  var title=d.createElement('span'); title.id='kv-pnl-title'; title.textContent='التعديل';
+  title.style.cssText='flex:1 1 auto;font:600 14px/24px '+FONT+';color:#DCE4EE;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  hd.appendChild(pnlBtn('kv-pnl-back','<path d="M14 6l6 6-6 6"/>',function(){ pnlClose() }));
+  hd.appendChild(title);
+  hd.appendChild(pnlBtn('kv-pnl-hide','<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><path d="M4.5 19.5 19.5 4.5"/>',function(){ pnlHidden=!pnlHidden; paintPanel() }));
+  hd.appendChild(pnlBtn('kv-pnl-close','<path d="M6 6l12 12M18 6 6 18"/>',function(){ try{ window.edApi&&edApi.exit&&edApi.exit() }catch(e){}; pnlClose() }));
+  pnl.appendChild(hd);
+  var mr=d.createElement('div'); mr.id='kv-pnl-modes';
+  mr.style.cssText='height:64px;flex:0 0 64px;display:flex;gap:4px;padding:4px 8px;box-sizing:border-box';
+  MODES.forEach(function(m){
+   var c=d.createElement('button'); c.dataset.m=m[0];
+   c.style.cssText='width:72px;height:56px;flex:0 0 72px;box-sizing:border-box;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:transparent;color:#9BA7B7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0';
+   c.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+m[2]+'</svg><span style="font:500 13px/19px '+FONT+'">'+m[1]+'</span>';
+   c.onclick=function(){ try{ window.edApi&&edApi.setMode&&edApi.setMode(m[0]) }catch(e){}; paintPanel() };
+   mr.appendChild(c);
+  });
+  pnl.appendChild(mr);
+  var tc=d.createElement('div'); tc.id='kv-pnl-tool';
+  tc.style.cssText='height:30px;flex:0 0 30px;display:flex;align-items:center;padding:0 8px;box-sizing:border-box';
+  var tcs=d.createElement('span'); tcs.id='kv-pnl-toolchip';
+  tcs.style.cssText='height:24px;display:none;align-items:center;padding:0 10px;border-radius:12px;font:600 13px/19px '+FONT+';background:rgba(201,160,240,.20);color:#C9A0F0;white-space:nowrap';
+  tc.appendChild(tcs); pnl.appendChild(tc);
+  var pr=d.createElement('div'); pr.id='kv-pnl-params';
+  pr.style.cssText='height:168px;flex:0 0 168px;display:flex;flex-direction:column;padding:0 8px;box-sizing:border-box';
+  pnl.appendChild(pr);
+  var gw=d.createElement('div'); gw.id='kv-pnl-gridwrap';
+  gw.style.cssText='flex:0 0 140px;margin-top:4px;padding:0 8px 6px;box-sizing:border-box';
+  var g=d.createElement('div'); g.id='kv-pnl-grid';
+  g.style.cssText='display:grid;grid-template-columns:repeat(3,72px);grid-auto-rows:44px;gap:4px;width:224px;height:140px';
+  LCOL.forEach(function(c){
+   var b=d.createElement('button'); b.dataset.k=c[0];
+   b.style.cssText='width:72px;height:44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:transparent;color:#DCE4EE;display:flex;align-items:center;justify-content:center;gap:4px;padding:0';
+   b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+c[2]+'</svg><span style="font:500 13px/19px '+FONT+'">'+c[1]+'</span>';
+   b.onclick=function(){ lcolArmed=c[0]; runCmd(c[0]); paintLcol(); paintPanel() };
+   g.appendChild(b);
+  });
+  gw.appendChild(g); pnl.appendChild(gw);
+  (d.getElementById('kv-windows')||d.body).appendChild(pnl);
+  return pnl;
+ }
+ function pnlParams(tool){
+  var pr=pnl&&pnl.querySelector('#kv-pnl-params'); if(!pr)return;
+  var rows=PTOOLS[tool]||[]; pr.innerHTML='';
+  for(var i=0;i<3;i++){
+   var r=d.createElement('div'); r.className='prow';
+   r.style.cssText='height:56px;flex:0 0 56px;display:flex;align-items:center;gap:4px;box-sizing:border-box';
+   var nm=d.createElement('span'); nm.style.cssText='width:56px;flex:0 0 56px;font:500 13px/19px '+FONT+';color:#DCE4EE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+   nm.textContent=rows[i]?rows[i][0]:'—';
+   var un=d.createElement('span'); un.style.cssText='width:20px;flex:0 0 20px;font:400 11px/16px '+FONT+';color:#9BA7B7;text-align:center';
+   un.textContent=rows[i]?rows[i][1]:'';
+   r.appendChild(nm); r.appendChild(un);
+   for(var j=0;j<3;j++){
+    var c=d.createElement('button'); c.className='pcell'; c.disabled=!rows.length;
+    c.style.cssText='width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#DCE4EE;font:500 13px/19px '+FONT+';padding:0;opacity:'+(rows.length?'1':'0.4');
+    c.textContent='—';
+    r.appendChild(c);
+    if(j<2){ var sp=d.createElement('span'); sp.style.cssText='width:4px;flex:0 0 4px'; r.appendChild(sp) }
+   }
+   pr.appendChild(r);
+  }
+ }
+ function pnlOpen(){ return !!(pnl&&pnl.style.display==='flex') }
+ function pnlClose(){ pnlHidden=false; if(pnl) pnl.style.display='none'; paintLcol() }
+ function paintPanel(){
+  var e=edOn(), armed=lcolArmed;
+  /* the panel takes the column's place at left 6: while it is open the column is display:none, not covered */
+  var colHide=function(){ try{ if(lcol) lcol.style.display='none' }catch(err){} };
+  var colShow=function(){ try{ if(lcol&&edOn()) lcol.style.display='flex' }catch(err){} };
+  if(!e){ if(pnl){ pnl.style.display='none' } return }
+  var el=pnlEl();
+  if(!armed){ pnlHidden=false; el.style.display='none'; colShow(); return }
+  if(pnlHidden){ el.style.display='none'; colShow(); return }
+  el.style.display='flex'; colHide();
+  el.style.setProperty('height',(armed?460:430)+'px','important');
+  var mode=''; try{ mode=window.edApi&&edApi.mode?edApi.mode():'' }catch(err){}
+  [].forEach.call(el.querySelectorAll('#kv-pnl-modes button'),function(b){
+   if(b.dataset.m===mode){ b.style.background='rgba(168,224,99,.16)'; b.style.borderColor='rgba(168,224,99,.55)'; b.style.color='#C9F58C' }
+   else { b.style.background='transparent'; b.style.borderColor='rgba(255,255,255,.08)'; b.style.color='#9BA7B7' }
+  });
+  var tcs=el.querySelector('#kv-pnl-toolchip');
+  if(tcs){ var nm=''; LCOL.forEach(function(c){ if(c[0]===armed) nm=c[1] });
+   if(nm){ tcs.textContent=nm; tcs.style.display='flex' } else { tcs.style.display='none' } }
+  if(armed!==pnlTool){ pnlTool=armed; pnlParams(armed) }
+  [].forEach.call(el.querySelectorAll('#kv-pnl-grid button'),function(b){
+   var k=b.dataset.k, off=((k==='merge'||k==='split')&&mode==='f')||(k==='repeat'&&!lastCmd);
+   b.disabled=off; b.style.opacity=off?'0.4':'1';
+   if(k===armed){ b.style.background=ACC_ED_FILL; b.style.color=ACC_ED; b.style.borderColor='rgba(201,160,240,.42)' }
+   else { b.style.background='transparent'; b.style.color='#DCE4EE'; b.style.borderColor='rgba(255,255,255,.08)' }
+  });
+ }
 
  /* ---- generation 22: the numeric keypad in the card. 4x4 = 16 keys 52x44 in 220x188, the card 240x352
     (48 header + 56 value row + 196 keypad + 52 footer). Digits read left to right, the numbers are LTR. ---- */
