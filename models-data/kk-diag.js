@@ -310,6 +310,15 @@
    o.box=bx&&getComputedStyle(bx).display!=='none'?1:0;
    var sh=document.getElementById('rs-sheet');
    o.sheet=sh&&getComputedStyle(sh).display!=='none'?(sh.getAttribute('data-s')||'1'):'0';
+   // which panels are open. A tap that opens the materials sheet, the settings sheet or the grid is
+   // doing something, even when nothing in the scene moves - without this, every one of them reads
+   // as a dead control and the detector cries wolf on correct taps.
+   var open=[];
+   ['mtp','ku-set','ku-grid','kk-dg','lp','itp','rs-grid'].forEach(function(id){
+    var e=document.getElementById(id);
+    if(e&&getComputedStyle(e).display!=='none')open.push(id);
+   });
+   o.pan=open.join('+')||'-';
   }catch(e){}
   return o;
  }
@@ -327,6 +336,7 @@
   p.push('تحرير '+(o.ed?'مفتوح':'مقفول'));
   p.push('صندوق '+(o.box?'مفتوح':'مقفول'));
   p.push('شيت '+(o.sheet||'-'));
+  p.push('بانل '+(o.pan||'-'));
   return p.join(' · ');
  }
  // controls that are meant to be no-ops, or that only move the interface: never checked
@@ -463,10 +473,25 @@
   notes.forEach(function(n,i){L.push((i+1)+') '+hhmmss(n.t)+' · '+n.m)});
   if(pending)L.push((notes.length+1)+') (لسه مش محفوظة) · '+pending);
   L.push('');
+  var masked=real.filter(function(e){return /^Script error\.?$/i.test(String(e.m))}).length;
+  if(masked){
+   L.push('— تفاصيل مخفية ('+masked+' من '+real.length+'):');
+   L.push('المتصفح شال ملف وسطر '+masked+' خطأ من دول، لأن الخطأ طالع من سكربت من أصل تاني');
+   L.push('من غير crossorigin، فالتقرير شايف إن في خطأ ومش شايف هو فين.');
+   L.push('غالبًا ده سبب واحد مش '+masked+' مشاكل. تحت كل خطأ منهم في سطر بالسكربتات');
+   L.push('اللي الصفحة حمّلتها وملفات اتحمّلت في نفس الثانية - دي اللي بتدل على المصدر.');
+   L.push('ولو الصفحة دي مش آخر إصدار (شوف سطر الملفات فوق)، افتح اللينك تاني بـ ?x=1');
+   L.push('قبل ما تبعت التقرير، عشان جيت هَب بيخلي المتصفح يستعمل نسخة قديمة ١٠ دقايق.');
+   L.push('');
+  }
   L.push('— أخطاء ('+real.length+'):');
   if(!real.length)L.push('مفيش');
+  var shownMasked=0;
   real.forEach(function(e,i){
    L.push((i+1)+') '+hhmmss(e.t)+(e.n>1?' ×'+e.n:'')+' · '+e.k+' · '+e.m);
+   // nine masked errors are one problem: describe the surroundings once, not nine times
+   var isMasked=/^Script error\.?$/i.test(String(e.m));
+   if(isMasked&&shownMasked++)return;
    if(e.s)L.push('   '+e.s+(e.l?':'+e.l+(e.c?':'+e.c:''):''));
    if(e.st){
     e.st.split('\n').slice(1,4).map(function(x){return x.trim()}).filter(Boolean).forEach(function(f){L.push('   '+f.slice(0,110))});
