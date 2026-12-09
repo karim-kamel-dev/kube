@@ -93,7 +93,7 @@
   '#kv-window-props .cell .ax{font:600 10px/12px '+FONT+';color:#9BA7B7}',
   '#kv-window-props .cell .v{font:500 13px/16px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}',
   /* generation 22: the numeric keypad, 4x4 = 16 keys 52x44 in 220x188, inside the 352-tall input state */
-  '#kv-window-props[data-in="1"]{height:352px!important}',
+  '#kv-window-props[data-in="1"]{height:300px!important}',
   '#kv-window-props .in{display:none;flex-direction:column;flex:0 0 auto;width:100%;box-sizing:border-box;padding:0 8px;direction:rtl}',
   '#kv-window-props[data-in="1"] .in{display:flex}',
   '#kv-window-props[data-in="1"] .bd{display:none!important}',
@@ -102,9 +102,11 @@
   '#kv-window-props .in .vrow .u{font:400 11px/16px '+FONT+';color:#9BA7B7}',
   '#kv-window-props .in .vrow .b{margin-inline-start:auto;font:600 17px/24px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}',
   '#kv-window-props .kpad{height:196px;flex:0 0 196px;display:flex;flex-direction:column;gap:4px;padding:4px 0;box-sizing:border-box;align-items:flex-start}',
-  '#kv-window-props .krow{display:flex;gap:4px;width:220px;height:44px;flex:0 0 44px;flex-direction:row-reverse}',
-  '#kv-window-props .krow button{width:52px;height:44px;flex:0 0 52px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 15px/20px '+FONT+';padding:0}',
-  '#kv-window-props .krow button.fn{color:#9BA7B7}',
+  '#kv-window-props .krow{display:flex;gap:4px;width:224px;height:44px;flex:0 0 44px;flex-direction:row-reverse}',
+  '#kv-window-props .krow button{width:53px;height:44px;flex:0 0 53px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 15px/20px '+FONT+';padding:0}',
+  '#kv-window-props .krow button.fn{color:#9BA7B7;font:500 13px/18px '+FONT+'}',
+  '#kv-window-props .krow button.apply{background:rgba(168,224,99,.20);color:#C9F58C;font:600 13px/18px '+FONT+'}',
+  '#kv-window-props .krow button.apply[disabled]{opacity:.4}',
   '#kv-window-props .ftr{height:52px;flex:0 0 52px;display:flex;align-items:center;gap:8px;width:224px;box-sizing:border-box}',
   '#kv-window-props .ftr button{height:44px;flex:1 1 0;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(0,0,0,.26);color:#dbe6f2;font:600 13px/19px '+FONT+'}',
   '#kv-window-props .ftr button#kv-props-apply{background:rgba(168,224,99,.15);border-color:rgba(168,224,99,.42);color:#C9F58C}',
@@ -513,6 +515,7 @@
  };
  function openProps(on){
   if(!pw)return;
+  if(!on&&INPUT.on){ closeKeypad(false) }
   if(on) pw.dataset.on='1'; else delete pw.dataset.on;
   if(on){
    /* one window at a time: a rail window goes when the card opens */
@@ -660,23 +663,21 @@
   var b=d.createElement('span'); b.className='b'; b.id='kv-kp-b'; b.textContent='0';
   vr.appendChild(l); vr.appendChild(u); vr.appendChild(b); wrap.appendChild(vr);
   var kp=d.createElement('div'); kp.className='kpad';
-  var KEYS=['1','2','3','⌫','4','5','6','C','7','8','9','−','.','0','±','+'];
+  /* generation 25: no Latin letters in an Arabic keypad, and «تطبيق» is the sixteenth key */
+  var KEYS=['1','2','3','⌫','4','5','6','مسح','7','8','9','−','.','0','±','تطبيق'];
   for(var r=0;r<4;r++){
    var row=d.createElement('div'); row.className='krow';
    for(var c=0;c<4;c++){
     var k=KEYS[r*4+c];
     var bt=d.createElement('button'); bt.textContent=k; bt.dataset.k=k;
-    if('⌫C−±+'.indexOf(k)>=0) bt.className='fn';
+    if(k==='تطبيق'){ bt.className='apply'; bt.id='kv-props-apply' }
+    else if('⌫مسح−±'.indexOf(k)>=0) bt.className='fn';
     (function(kk){ bt.addEventListener('click',function(){ keyPress(kk) }) })(k);
     row.appendChild(bt);
    }
    kp.appendChild(row);
   }
   wrap.appendChild(kp);
-  var ftr=d.createElement('div'); ftr.className='ftr';
-  var cn=d.createElement('button'); cn.textContent='إلغاء'; cn.onclick=function(){ closeKeypad(false) };
-  var ap=d.createElement('button'); ap.id='kv-props-apply'; ap.textContent='تطبيق'; ap.onclick=function(){ closeKeypad(true) };
-  ftr.appendChild(cn); ftr.appendChild(ap); wrap.appendChild(ftr);
   return wrap;
  }
  function openKeypad(g,idx,cell){
@@ -690,7 +691,8 @@
  }
  function keyPress(k){
   var g=INPUT.g;
-  if(k==='C'){ INPUT.buf='0' }
+  if(k==='تطبيق'){ closeKeypad(true); return }
+  if(k==='مسح'){ INPUT.buf='0' }
   else if(k==='⌫'){ INPUT.buf = INPUT.buf.length>1? INPUT.buf.slice(0,-1) : '0' }
   else if(k==='±'){ INPUT.buf = INPUT.buf.charAt(0)==='-'? INPUT.buf.slice(1) : '-'+INPUT.buf }
   else if(k==='−'){ INPUT.buf=String(+(((parseFloat(INPUT.buf)||0)-STEP[g]).toFixed(4))) }
