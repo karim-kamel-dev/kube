@@ -441,12 +441,13 @@
  function winBox(k,title){
   if(WINS[k])return WINS[k];
   var el=d.createElement('section'); el.className='kv-win'; el.dataset.k=k;
-  el.style.cssText='position:fixed;left:12px;bottom:392px;width:240px;display:none;flex-direction:column;background:rgba(20,22,26,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:0;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden;pointer-events:auto;direction:rtl';
+  el.style.cssText='position:fixed;left:12px;bottom:392px;width:240px;max-height:470px;display:none;flex-direction:column;background:rgba(20,22,26,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:0;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden;pointer-events:auto;direction:rtl';
   var tb=d.createElement('div'); tb.style.cssText='height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 0 0 12px;border-bottom:1px solid #1a2432;font:600 14px/20px '+FONT+';color:#dbe6f2';
   var t=d.createElement('span'); t.textContent=title; tb.appendChild(t);
   var x=d.createElement('button'); x.textContent='✕'; x.style.cssText='margin-inline-start:auto;width:44px;height:44px;border:0;background:transparent;color:#8fa0b6;font:400 15px/1 '+FONT+';border-radius:10px';
   x.onclick=function(){ closeWin() }; tb.appendChild(x);
-  var bd=d.createElement('div'); bd.style.cssText='display:flex;flex-direction:column;overflow-y:auto;max-height:calc(100vh - 120px);padding:0 8px;box-sizing:border-box';
+  /* generation 25: the window caps at 470 and the list scrolls inside it */
+  var bd=d.createElement('div'); bd.style.cssText='display:flex;flex-direction:column;overflow-y:auto;min-height:0;flex:1 1 auto;padding:0 8px 8px;box-sizing:border-box';
   el.appendChild(tb); el.appendChild(bd);
   var host=d.getElementById('kv-windows')||d.body; host.appendChild(el);
   WINS[k]={el:el,body:bd}; return WINS[k];
@@ -476,14 +477,44 @@
     bar.appendChild(c);
    });
    bd.appendChild(bar);
-   [['UV',function(){ kvApi.showMessage('UV هتيجي في المكتبة'); closeWin() }],
-    ['عرض',function(){ kvApi.showMessage('العرض دخل نافذة الرندر'); closeWin() }]
-   ].forEach(function(r){ bd.appendChild(winRow(r[0],r[1])) });
-   /* the list ends with the two sections; their rows are not in the document yet */
-   ['قياس','شخصيات'].forEach(function(nm){
+   /* generation 25: two sections, each a 32 title and four 44 rows (32 + 176 = 208, both 416 and the list scrolls) */
+   function sec(nm){
     var h=d.createElement('div'); h.className='sec'; h.textContent=nm;
-    h.style.cssText='width:224px;height:32px;flex:0 0 32px;display:flex;align-items:center;padding:0 2px;font:600 12px/18px '+FONT+';color:#9BA7B7;box-sizing:border-box;border-top:1px solid rgba(255,255,255,.05)';
+    h.style.cssText='width:224px;height:32px;flex:0 0 32px;display:flex;align-items:center;padding:0 12px;font:600 13px/19px '+FONT+';color:#9BA7B7;box-sizing:border-box';
     bd.appendChild(h);
+   }
+   var ICON={
+    ruler:'<path d="M4 15 15 4l5 5L9 20z"/><path d="M8 11l2 2M11 8l2 2"/>',
+    angle:'<path d="M5 19h14"/><path d="M5 19 16 7"/><path d="M9 19a4 4 0 0 0 2-3"/>',
+    area:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>',
+    cube:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
+    arrow:'<path d="M14 6l-6 6 6 6"/>'
+   };
+   function libRow(name,val,icon,chip){
+    var b=d.createElement('button'); b.className='lrow';
+    b.style.cssText='width:224px;height:44px;flex:0 0 44px;display:flex;align-items:center;gap:8px;border:0;border-radius:12px;background:transparent;padding:0 8px;box-sizing:border-box;direction:rtl;text-align:right';
+    var ic=d.createElement('span');
+    if(chip){ ic.style.cssText='width:24px;height:24px;flex:0 0 24px;border-radius:8px;background:'+chip+';display:block' }
+    else { ic.style.cssText='width:24px;height:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center;color:#A9B5C4';
+     ic.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON[icon]||ICON.cube)+'</svg>' }
+    var nm=d.createElement('span'); nm.textContent=name;
+    nm.style.cssText='font:500 13px/19px '+FONT+';color:#DCE4EE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    var vl=d.createElement('span'); vl.textContent=val;
+    vl.style.cssText='margin-inline-start:auto;font:400 11px/16px '+FONT+';color:#6E7887;white-space:nowrap';
+    b.appendChild(ic); b.appendChild(nm); b.appendChild(vl);
+    return b;
+   }
+   sec('قياس');
+   [['مسطرة','م','ruler'],['زاوية','°','angle'],['مساحة','م²','area'],['حجم','م³','cube']].forEach(function(r){
+    var b=libRow(r[0],r[1],r[2]);
+    b.onclick=function(){ kvApi.showMessage('أداة '+r[0]+' هتيجي مع أدوات القياس'); closeWin() };
+    bd.appendChild(b);
+   });
+   sec('شخصيات');
+   [['كريم','★','','#8f7a6a'],['رجل أعمال','متحرك','','#5f6b7a'],['طفل','متحرك','','#6b7a5f'],['كل الشخصيات','6','arrow']].forEach(function(r){
+    var b=libRow(r[0],r[1],r[2]||'cube',r[3]);
+    b.onclick=function(){ kvApi.showMessage('الشخصيات هتيجي في المكتبة'); closeWin() };
+    bd.appendChild(b);
    });
   }
   if(k==='add'){
@@ -526,8 +557,14 @@
   if(WIN_OPEN&&WIN_OPEN!==k){ var o=WINS[WIN_OPEN]; if(o)o.el.style.display='none' }
   fillWin(k);
   var rowEl=rows[k]?rows[k].getBoundingClientRect():null;
-  w.el.style.bottom=rowEl?Math.max(8,Math.round(784-rowEl.top+8))+'px':'392px';
-  w.el.style.display='flex'; WIN_OPEN=k;
+  w.el.style.display='flex';
+  /* the window opens above the row that asked for it, but its top never leaves the screen: a 470-tall list
+     gets bottom = 784 - 8 - 470 */
+  var hh=Math.round(w.el.getBoundingClientRect().height)||0;
+  var bot=rowEl?Math.max(8,Math.round(784-rowEl.top+8)):392;
+  bot=Math.max(8,Math.min(bot, 784-8-hh));
+  w.el.style.bottom=bot+'px';
+  WIN_OPEN=k;
   crawlOpen(); paintDim();
   return true;
  };
