@@ -234,6 +234,53 @@
   for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=(h*16777619)>>>0}
   return h.toString(16);
  }
+ // the app keeps its scene in a closure. three renders it every frame, so a wrapper on the
+ // renderer's render() remembers the scene for us, and the material state becomes readable.
+ function hookScene(){
+  try{
+   if(hookScene.done||!window.THREE||!THREE.WebGLRenderer)return;
+   hookScene.done=1;
+   var wrap=function(R){
+    return function(sc,cam){
+     try{if(sc&&sc.isScene)window.__kkScene=sc}catch(e){}
+     return R.apply(this,arguments);
+    };
+   };
+   THREE.WebGLRenderer.prototype.render=wrap(THREE.WebGLRenderer.prototype.render);
+   // the app draws on demand and may hold its own reference to render, so wrap the live renderer too
+   try{
+    var r=window.__kubeRender&&window.__kubeRender.renderer;
+    if(r&&r.render&&!r.__kkHook){r.__kkHook=1;r.render=wrap(r.render)}
+    if(window.__kubeRender&&window.__kubeRender.requestDraw)window.__kubeRender.requestDraw();
+   }catch(e){}
+  }catch(e){}
+ }
+ // what a material looks like: its id, colour, roughness, metalness, and the texture key with the
+ // size of the image behind it - a swatch that applies a texture changes this, a dead swatch does not
+ function matState(){
+  var out=[],n=0;
+  try{
+   hookScene();
+   var sc=window.__kkScene||(window.sel&&window.sel.parent);
+   if(!sc||!sc.traverse)return '';
+   sc.traverse(function(m){
+    if(!m.isMesh||(m.userData&&m.userData.shadow)||n>=40)return;
+    n++;
+    var mm=m.material,arr=Array.isArray(mm)?mm:[mm];
+    arr.forEach(function(x){
+     if(!x)return;
+     out.push([
+      String(x.uuid||'').slice(0,5),
+      x.color?x.color.getHexString():'-',
+      x.roughness!=null?(+x.roughness).toFixed(2):'-',
+      x.metalness!=null?(+x.metalness).toFixed(2):'-',
+      x.map?(String(x.map.uuid||'').slice(0,5)+(x.map.image?((x.map.image.width|0)+'x'+(x.map.image.height|0)):'')):'-'
+     ].join(','));
+    });
+   });
+  }catch(e){}
+  return out.join('|');
+ }
  function sig(){
   var o={};
   try{
@@ -263,6 +310,15 @@
    }
   }catch(e){}
   try{
+   var ms=matState();
+   if(ms){
+    var parts=ms.split('|');
+    o.msig=hashStr(ms);
+    o.mn=parts.length;
+    o.mshow=parts[0].split(',').slice(1).join('/');
+   }
+  }catch(e){}
+  try{
    o.tool=(window.kkToolstrip&&kkToolstrip.current&&kkToolstrip.current())||'-';
    o.mode=(window.edApi&&edApi.mode&&edApi.mode())||'-';
    o.ed=window.__edOn?1:0;
@@ -282,6 +338,7 @@
   if(o.v!==undefined)p.push('v '+o.v+'/f '+o.f);
   if(o.mat)p.push('mat '+o.mat);
   if(o.scene!==undefined)p.push('scene '+o.scene);
+  if(o.msig)p.push('مواد '+o.mn+' · خامة '+o.mshow+' · #'+o.msig);
   p.push('أداة '+(o.tool||'-'));
   p.push('وضع '+(o.mode||'-'));
   p.push('تحرير '+(o.ed?'مفتوح':'مقفول'));
@@ -325,10 +382,16 @@
     if(Math.abs(ev.clientX-p.x)>14||Math.abs(ev.clientY-p.y)>14)return;  // a drag on a control is not a tap
     setTimeout(function(){
      try{
-      var a=sigLine(p.sig),b=sigLine(sig());
-      if(a===b)push('مفيش تغيير','مفيش تغيير · '+p.label,'','','','','قبل: '+a+'\nبعد: '+b);
+      var a=sigLine(p.sig);
+      if(a!==sigLine(sig()))return;          // it changed something
+      // and again a second later: a swatch that is still building its texture is not a dead control
+      setTimeout(function(){
+       try{
+        if(a===sigLine(sig()))push('مفيش تغيير','مفيش تغيير · '+p.label,'','','','','قبل: '+a+'\nبعد: '+a);
+       }catch(e){}
+      },1100);
      }catch(e){}
-    },420);
+    },500);
    }catch(e){}
   },true);
  }catch(e){}
