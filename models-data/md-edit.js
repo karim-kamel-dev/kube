@@ -6501,6 +6501,20 @@ window.edApi={enter,exit,isOn:()=>on,surf:surfaceFaces,surfdeg:surfDeg,lastSurf:
  try{insetEach=keep(insetEach,'إنسِت')}catch(e){}
  try{insetRegion=keep(insetRegion,'إنسِت')}catch(e){}
  try{bevelSel=keep(bevelSel,'شطف')}catch(e){}
+ // a refusal the user cannot see is the same as a dead button: if bevel declined and said nothing,
+ // say something
+ try{
+  const _bv=bevelSel;
+  bevelSel=function(){
+   window.__toasted=false;
+   const t=window.toast;
+   window.toast=function(){window.__toasted=true;try{return t.apply(this,arguments)}catch(e){}};
+   let r=false;
+   try{r=_bv.apply(this,arguments)}finally{window.toast=t}
+   if(!r&&!window.__toasted){try{if(window.toast)toast('الشطف مش ممكن على الاختيار ده')}catch(e){}}
+   return r;
+  };
+ }catch(e){}
 }
 // long press on empty canvas opens إضافة in place, without reaching for the bottom tab, and anything
 // added from there arrives selected with its strip open, so the next gesture is an edit.
@@ -6824,4 +6838,37 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
   rings:()=>S.stats.map((s,i)=>({i,n:s.n,rep:s.rep,self:s.self,degen:s.degen,col:s.col,area:s.area,dev:s.dev,mat:s.mat})),
   pick:pickRing,pickFace,dump:i=>S.stats[i]||null,isOn:()=>S.on,rebuild:()=>S.on?on():null};
  try{if(document.body)ui();else document.addEventListener('DOMContentLoaded',ui)}catch(e){}
+})();
+// ---- the public entry points get the same guard as the buttons ----
+// window.edApi was built from the originals before the in-closure wrappers existed, so a call through
+// the console could still reach an unguarded op. These wrap whatever edApi holds, at load, so both
+// paths behave the same: an op that wrecks the mesh is undone and says so, and an op that refuses says
+// why instead of doing nothing.
+(function(){
+ if(!window.edApi)return;
+ const wreck=function(){
+  try{
+   const s=window.edApi.state(),o=window.edApi.oshCheck();
+   if(!s||!s.F)return false;
+   return !!(o&&(o.V===0||(o.orphan&&o.orphan.length>0)));
+  }catch(e){return false}
+ };
+ ['inset','inseteach','insetregion','bevel'].forEach(function(k){
+  const f=window.edApi[k];
+  if(typeof f!=='function')return;
+  window.edApi[k]=function(){
+   let said=false;
+   const t=window.toast;
+   window.toast=function(){said=true;try{return t.apply(this,arguments)}catch(e){}};
+   let r=false;
+   try{r=f.apply(this,arguments)}finally{window.toast=t}
+   if(r&&wreck()){
+    try{window.edApi.undo()}catch(e){}
+    try{if(window.toast)window.toast('العملية دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت')}catch(e){}
+    return false;
+   }
+   if(!r&&!said){try{if(window.toast)window.toast('العملية دي مش ممكنة على الاختيار ده')}catch(e){}}
+   return r;
+  };
+ });
 })();
