@@ -6954,7 +6954,16 @@ try{window.__holeTool=ringHole}catch(e){}
   return r;
  };
 }
-window.edApi={topo:topoAudit,enter,exit,
+/* what a tap at a point would land on, without selecting anything: the same three pickers the editor's
+   own tap uses, plus the surface the face belongs to. Read-only - the selection counts it reports are
+   the ones already there, so a measurement never disturbs the state it is measuring. */
+function pickAt(x,y){
+ if(!core)return null;
+ const v=pickVertex(x,y), e=pickEdge(x,y), f=pickFace(x,y);
+ let sfc=null; if(f>=0){ try{ sfc=surfaceFaces(f,surfDeg()) }catch(err){ sfc=null } }
+ return {mode,v,e,f,surface:sfc,sel:{v:selV.size,e:selE.size,f:selF.size}};
+}
+window.edApi={pickAt,topo:topoAudit,enter,exit,
  // the pivot hook: set a point to scale (and rotate) about, or null to go back to the selection's
  // own centre. getPivot answers what is set now, as an array, or null.
  // arm a handle from outside: the tool name and the handle's own elements live in this closure, and the
