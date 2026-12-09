@@ -441,6 +441,11 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-dim .l{font:500 11px/16px '+FONT+';color:#9BA7B7}',
   '#kv-dim .v{font:600 15px/20px '+FONT+';font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}',
   '#kv-dim .u{font:400 11px/16px '+FONT+';color:#9BA7B7}',
+  /* generation 22: the row name chip, 44 high, 13px/600, 8px from the rail's left edge */
+  '#kv-chip{position:fixed;display:none;height:44px;box-sizing:border-box;padding:0 12px;align-items:center;justify-content:center;background:rgba(11,14,18,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid #1d2735;border-radius:12px;font:600 13px/19px '+FONT+';color:#dbe6f2;white-space:nowrap;pointer-events:none;z-index:230;direction:rtl}',
+  /* generation 22: the count badge, 16x16, 10px/600, on the edit row, only above one */
+  '#kv-rail .t .cnt{position:absolute;right:4px;top:4px;width:16px;height:16px;border-radius:8px;background:#A8E063;color:#0E1408;font:600 10px/16px '+FONT+';text-align:center;display:none;font-variant-numeric:tabular-nums}',
+  '#kv-rail .t[data-cnt] .cnt{display:block}',
   '#kv-library,#kv-uv2d,#kv-load,#kv-window-stack{display:none!important}'
  ].join('');
  if(!d.getElementById('kv-font')){var lk=d.createElement('link'); lk.id='kv-font'; lk.rel='stylesheet'; lk.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap'; d.head.appendChild(lk)}
@@ -499,7 +504,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  ];
  var rail=d.getElementById('kv-rail'), armed=null, rows={}, dragging=0;
  function railWidth(){ return dragging?180:(armed?104:48) }
- function applyRailWidth(){ if(rail) rail.style.setProperty('width', railWidth()+'px','important') }
+ function applyRailWidth(){ if(rail) rail.style.setProperty('width', railWidth()+'px','important'); try{ anchorChip() }catch(e){} }
  /* the app writes top/bottom/height on #kv-rail as an inline !important style, which beats the stylesheet.
     Generation 21 anchors the rail at the bottom with seven rows (7*48 + 6*8 = 384), so the shell owns those
     three values on the element itself and puts them back if anything rewrites the attribute. */
@@ -528,10 +533,10 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
  /* the edit dot and the transform icon follow the app, which has no event for either: a slow poll repaints
     the two rows only when the state actually changed */
  (function watchModes(){
-  var le=null,lm=null;
+  var le=null,lm=null,lc=null;
   setInterval(function(){
-   var e=edOn(), m=gizMode();
-   if(e!==le||m!==lm){ le=e; lm=m; paintRail() }
+   var e=edOn(), m=gizMode(), c=selCount();
+   if(e!==le||m!==lm||c!==lc){ le=e; lm=m; lc=c; paintRail() }
   },400);
  })();
  /* the gizmo shows only while the transform row is armed, so the page starts with it disarmed */
@@ -585,15 +590,16 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    var nm=d.createElement('span'); nm.className='nm'; nm.textContent=t.n;
    b.appendChild(ic); b.appendChild(nm);
    if(t.k==='edit'){ var dt=d.createElement('i'); dt.className='dot'; b.appendChild(dt) }
+   var cn=d.createElement('i'); cn.className='cnt'; b.appendChild(cn);
    paintIcon(b,t.k);
    var hp=0, didLong=0;
    b.addEventListener('pointerdown',function(){
-    b.classList.add('down'); didLong=0;
+    b.classList.add('down'); didLong=0; showChip(b,t.n);
     if(t.k==='undo'){ hp=setTimeout(function(){ hp=0; didLong=1; undoStep(true) },400) }
    });
    ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
     b.addEventListener(ev,function(){
-     b.classList.remove('down'); if(hp){clearTimeout(hp);hp=0}
+     b.classList.remove('down'); if(hp){clearTimeout(hp);hp=0} hideChipLater();
      if(t.k==='undo'&&ev==='pointerup'&&!didLong) undoStep(false);
     });
    });
@@ -603,6 +609,46 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   });
   railGeometry();
  })();
+ /* ---- generation 22: the row name chip and the selection count ---- */
+ var chip=null, chipT=0;
+ function chipEl(){
+  if(chip&&chip.parentNode)return chip;
+  chip=d.createElement('div'); chip.id='kv-chip';
+  (d.getElementById('kv-windows')||d.body).appendChild(chip);
+  return chip;
+ }
+ var chipRow=null, chipName='';
+ function showChip(b,name){
+  var e=chipEl(); if(!e||!b)return;
+  chipRow=b; chipName=name;
+  e.textContent=name; e.style.display='flex';
+  var w=e.getBoundingClientRect().width||120;
+  var rr=rail?rail.getBoundingClientRect():null, br=b.getBoundingClientRect();
+  /* chip.right === rail.left - 8, centred on the row */
+  var rightEdge=(rr?rr.left:366-48)-8;
+  e.style.left=Math.round(rightEdge-w)+'px';
+  e.style.right='auto';
+  e.style.top=Math.round(br.top+(br.height-44)/2)+'px';
+  if(chipT)clearTimeout(chipT);
+  chipT=setTimeout(function(){ e.style.display='none' },1200);
+ }
+ function anchorChip(){
+  var e=chip; if(!e||!chipRow||e.style.display==='none')return;
+  var w=e.getBoundingClientRect().width||120;
+  var rr=rail?rail.getBoundingClientRect():null, br=chipRow.getBoundingClientRect();
+  var rightEdge=(rr?rr.left:(innerWidth||366)-48)-8;
+  e.style.left=Math.round(rightEdge-w)+'px';
+  e.style.top=Math.round(br.top+(br.height-44)/2)+'px';
+ }
+ function hideChipLater(){
+  var e=chip; if(!e)return;
+  if(chipT)clearTimeout(chipT);
+  chipT=setTimeout(function(){ e.style.display='none' },1200);
+ }
+ function selCount(){
+  try{ if(typeof window.__kvSelCount==='number') return window.__kvSelCount }catch(e){}
+  return SEL?1:0;
+ }
  var lastTap=0;
  function arm(k){ armed=(armed===k)?null:k; paintRail(); applyRailWidth() }
  function showNames(){}
@@ -612,6 +658,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    var b=rows[k]; if(!b)return;
    if(armed===k) b.dataset.on='1'; else delete b.dataset.on;
    if(k==='edit'){ if(on) b.dataset.ed='1'; else delete b.dataset.ed }
+   if(k==='edit'){ var n=selCount(), ce=b.querySelector('.cnt');
+    if(ce){ ce.textContent = n>1? String(n) : '';
+     if(n>1) b.dataset.cnt='1'; else delete b.dataset.cnt } }
    if(k==='transform') paintIcon(b,k);
    b.style.width = (armed?railWidth():48)+'px';
   });
@@ -675,7 +724,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   if(CRAWL.on&&CRAWL.openPx===px)return;
   CRAWL.on=true;CRAWL.openPx=px;
   try{ if(window.kvView&&kvView.clearUserMoved) kvView.clearUserMoved() }catch(e){}
-  crawlAnimate(px,180);
+  /* the window sits at the bottom, so the scene has to move UP to leave room for it: the camera target
+     goes down by the same distance (the sign was the other way and pushed the selection into the window) */
+  crawlAnimate(-px,180);
  }
  function crawlClose(){
   if(!CRAWL.on)return;
@@ -768,9 +819,44 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    /* one window at a time: a rail window goes when the card opens */
    if(WIN_OPEN){ var ow=WINS[WIN_OPEN]; if(ow) ow.el.style.display='none'; WIN_OPEN=null; }
    buildProps(); paintProps(); crawlOpen();
+   setTimeout(ensureVisible,220);   /* the fit runs after the crawl has landed */
   } else { crawlClose() }
   paintDim(); paintRail();
  }
+ /* ---- generation 23: the selection has to be readable above the window. If it is not fully inside the
+    clean rectangle above the window, the camera fits it to 70% of that rectangle, after the crawl. ---- */
+ function cleanRect(){
+  var top=innerHeight||784;
+  try{ if(pw&&propsOpen()) top=pw.getBoundingClientRect().top }catch(e){}
+  return {x:6,y:8,w:(innerWidth||366)-48-12,h:Math.max(120,Math.round(top)-16)};
+ }
+ function selScreen(){
+  try{
+   var b=new THREE.Box3().setFromObject(SEL), cam=window.__kubeRender.camera, v=new THREE.Vector3();
+   var mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;
+   for(var i=0;i<8;i++){
+    v.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).project(cam);
+    var sx=(v.x*.5+.5)*(innerWidth||366), sy=(-v.y*.5+.5)*(innerHeight||784);
+    mnx=Math.min(mnx,sx); mxx=Math.max(mxx,sx); mny=Math.min(mny,sy); mxy=Math.max(mxy,sy);
+   }
+   return {x:Math.round(mnx),y:Math.round(mny),w:Math.round(mxx-mnx),h:Math.round(mxy-mny)};
+  }catch(e){ return null }
+ }
+ function ensureVisible(){
+  if(!SEL||!propsOpen())return null;
+  var r=cleanRect(), m=selScreen(); if(!m)return null;
+  var inside = m.x>=r.x-1 && m.y>=r.y-1 && m.x+m.w<=r.x+r.w+1 && m.y+m.h<=r.y+r.h+1;
+  var big = Math.max(m.w,m.h) > 0.7*r.h;
+  if(inside&&!big){ window.__kvFit={did:false,before:m,rect:r}; return window.__kvFit }
+  try{ if(window.kvView&&kvView.fit) kvView.fit() }catch(e){}
+  /* the fit re-centres the target on the object, so the crawl has to run again to leave room for the card */
+  try{ if(window.kvView&&kvView.crawlEnd) kvView.crawlEnd() }catch(e){}
+  CRAWL.on=false; CRAWL.px=0; CRAWL.openPx=0;
+  crawlOpen();
+  window.__kvFit={did:true,before:m,after:selScreen(),rect:r};
+  return window.__kvFit;
+ }
+ window.__kvEnsureVisible=ensureVisible;
  window.__labPropsOpen=function(){ openProps(true) };
  function row(label,unit){
   /* generation 23: name 56 + 4 + unit 20 + 4 + three 44x44 cells + two 4 gaps = 224, RTL: the name is on
@@ -853,7 +939,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   ['pos','rot','scl'].forEach(function(g){
    fields[g].forEach(function(c,idx){
     var v=dis?0:curVal(g,idx);
-    var txt = dis?'0.00':(g==='rot'?String(Math.round(v)):v.toFixed(2));
+    var txt = dis?'0.000':(g==='rot'?v.toFixed(1):v.toFixed(3));
     if(/^-0(\.0+)?$/.test(txt)) txt = txt.slice(1);
     c.v.textContent = txt;
    });
