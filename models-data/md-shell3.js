@@ -1762,6 +1762,11 @@
     d.body.appendChild(chip); CTX.label=chip;
    }
    clearTimeout(CTX.labelT);
+   /* gen 46 (ج): the counter fades out in 80ms while the name chip is up, and comes back 120ms after it */
+   try{ if(CTX.chip){
+    CTX.chip.style.setProperty('transition','opacity 80ms linear','important');
+    CTX.chip.style.setProperty('opacity','0','important');
+   } }catch(e){}
    chip.textContent=txt;
    chip.style.setProperty('display','flex','important');
    var br=btn.getBoundingClientRect(), cr=chip.getBoundingClientRect();
@@ -1772,7 +1777,15 @@
  }
  function ctxLabelHideLater(){
   clearTimeout(CTX.labelT);
-  CTX.labelT=setTimeout(function(){ if(CTX.label) CTX.label.style.setProperty('display','none','important') },1200);
+  CTX.labelT=setTimeout(function(){
+   if(CTX.label) CTX.label.style.setProperty('display','none','important');
+   setTimeout(function(){
+    try{ if(CTX.chip&&CTX.shown){
+     CTX.chip.style.setProperty('transition','opacity 120ms linear','important');
+     CTX.chip.style.setProperty('opacity','1','important');
+    } }catch(e){}
+   },120);
+  },1200);
  }
  function ctxBuild(){
   if(CTX.el)return CTX.el;
