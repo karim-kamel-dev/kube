@@ -163,7 +163,10 @@
  var SEL=null;
  function meshOf(o){ if(!o)return null; if(o.geometry)return o; var q=[o]; while(q.length){var n=q.shift(); if(n.geometry)return n; if(n.children&&n.children.length)q.push.apply(q,n.children)} return null }
  var _sel=window.select;
- if(_sel){ window.select=function(o){ SEL=meshOf(o); paintRail(); paintProps(); paintDim(); return _sel.apply(this,arguments) } }
+ /* gen 36: the app selects the object itself (a group for a model, a mesh for a cube) and its gizmo moves
+    that object. The shell used to keep the first mesh inside it, so the card read a child's local position
+    and the app's gizmo moved the parent: two selections. SEL is now the same reference the app holds. */
+ if(_sel){ window.select=function(o){ SEL=o||null; paintRail(); paintProps(); paintDim(); return _sel.apply(this,arguments) } }
 
  /* ---- kv-rail: rows generated from the tool registry ---- */
 
@@ -765,6 +768,7 @@
  try{ window.kvCardCrawl=function(){ var out={}; try{ out.hasCam=!!(window.__kubeRender&&__kubeRender.camera); out.sel=!!SEL; out.pw=!!pw; cardCrawl(); out.dy=CRAWL.dy }catch(e){ out.err=e.message } return out } }catch(e){}
  function openProps(on){
   if(!pw)return;
+  if(on&&!SEL)return;              /* no selection means no card at all, never a card of zeros */
   if(!on&&INPUT.on){ closeKeypad(false) }
   if(on) pw.dataset.on='1'; else delete pw.dataset.on;
   if(on){
@@ -1489,6 +1493,13 @@
   function cancel(){ if(t){clearTimeout(t);t=0} }
   /* a long press on a mesh opens the card; on empty canvas nothing happens here, so the app's own selection
      box still runs */
+  function hitsObj(o,cx,cy){
+   try{
+    var rc2=new THREE.Raycaster(); var W=innerWidth||366,H=innerHeight||784;
+    rc2.setFromCamera(new THREE.Vector2((cx/W)*2-1,-(cy/H)*2+1), window.__kubeRender.camera);
+    return rc2.intersectObject(o,true).length>0;
+   }catch(e){ return false }
+  }
   function pick(cx,cy){
    try{
     var rc=new THREE.Raycaster();
@@ -1498,7 +1509,13 @@
       if(o&&o.geometry&&o.visible!==false) objs.push(o);
       if(o&&o.children&&o.children.length) walk(o.children) } })(items||[]);
     var hit=rc.intersectObjects(objs,false);
-    if(hit&&hit.length) return hit[0].object;
+    if(hit&&hit.length){
+     /* the app selects the item (a group for a model, the mesh for a cube), and its gizmo moves that item,
+        so a pick walks up to the top-level object instead of returning the child mesh that was hit */
+     var o=hit[0].object, up=o;
+     while(up&&up.parent&&up.parent.type!=='Scene'){ up=up.parent }
+     return up||o;
+    }
    }catch(e){}
    return null;
   }
@@ -1507,20 +1524,25 @@
    if(ev.isPrimary===false)return; cancel(); x0=ev.clientX; y0=ev.clientY; downAt=performance.now();
    try{ if(INPUT.on) closeKeypad(false) }catch(e){}
    /* generation 25: the long press belongs to the selection box; the card opens from the dimension line */
-   t=setTimeout(function(){ t=0; var o=pick(x0,y0); if(o){ try{ window.select(o) }catch(e){} } },500);
+   /* gen 36: a 500ms press on a mesh selects it and opens the card; a plain tap only selects */
+   t=setTimeout(function(){ t=0; var o=pick(x0,y0); if(o){ try{ window.select(o) }catch(e){}; try{ openProps(true) }catch(e){} } },500);
   },{passive:true});
-  /* generation 34: in object mode a tap on a mesh selects it and opens the card. The transform row keeps
-     its gesture for the gizmo, and a tap on empty canvas is left to the app's own selection box. */
+  /* gen 36 (gesture map): a plain tap selects only, a second tap on the same mesh clears the selection,
+     and a tap on empty canvas clears it and closes the card. The card itself comes from the 500ms press. */
   c.addEventListener('pointerup',function(ev){
    if(ev.isPrimary===false||!downAt)return;
    var dt=performance.now()-downAt, far=Math.hypot(ev.clientX-x0,ev.clientY-y0)>8;
    downAt=0;
    if(far||dt>450)return;
    if(armed==='transform')return;
+   /* the second tap is judged by what is under the finger, not by object identity: the app's own selection
+      highlight can be the first thing the ray hits, so the test asks whether the current selection is
+      under the tap at all */
+   var cur=null; try{ cur=(typeof sel!=='undefined')?sel:null }catch(e){}
+   var onSel=false; try{ onSel=!!(cur&&hitsObj(cur,ev.clientX,ev.clientY)) }catch(e){}
    var o=pick(ev.clientX,ev.clientY);
-   if(!o)return;
+   if(!o||onSel){ try{ window.select(null) }catch(e){}; try{ openProps(false) }catch(e){}; return }
    try{ window.select(o) }catch(e){}
-   try{ openProps(true) }catch(e){}
   },{passive:true});
   c.addEventListener('pointermove',function(ev){ if(t&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>8) cancel() },{passive:true});
   ['pointerup','pointercancel','pointerleave'].forEach(function(e){ c.addEventListener(e,cancel,{passive:true}) });
