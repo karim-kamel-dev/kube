@@ -1022,6 +1022,36 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   crawlOpen(); paintDim();
   return true;
  };
+ var CRAWL={dy:0};
+ function cardCrawl(){
+  try{
+   var cam2=window.__kubeRender&&__kubeRender.camera; if(!cam2||!pw)return;
+   var up=new THREE.Vector3(0,1,0).applyQuaternion(cam2.quaternion);
+   function move(m){
+    cam2.position.addScaledVector(up,m);
+    if(cam2.updateMatrixWorld)cam2.updateMatrixWorld(true);
+    try{ if(window.__kubeRender&&__kubeRender.requestDraw)__kubeRender.requestDraw() }catch(e){}
+   }
+   var on=false; try{ on=propsOpen() }catch(e){}
+   if(!on){ if(Math.abs(CRAWL.dy)>0.001){ move(-CRAWL.dy); CRAWL.dy=0 } return }
+   if(!SEL)return;
+   var top=pw.getBoundingClientRect().top-8;
+   var b=new THREE.Box3().setFromObject(SEL), v=new THREE.Vector3(), maxy=-1e9;
+   for(var i=0;i<8;i++){
+    v.set(i&1?b.max.x:b.min.x, i&2?b.max.y:b.min.y, i&4?b.max.z:b.min.z).project(cam2);
+    var sy=(-v.y*.5+.5)*(innerHeight||784); if(sy>maxy)maxy=sy;
+   }
+   var need=maxy-top;
+   if(need>0.5){
+    var mid=new THREE.Vector3((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2);
+    var dist=Math.max(0.2, cam2.position.distanceTo(mid));
+    var pxPerM=(innerHeight||784)/(2*dist*Math.tan((cam2.fov||50)*Math.PI/360));
+    var m=need/pxPerM;
+    move(-m); CRAWL.dy+=m;
+   }
+  }catch(e){}
+ }
+ try{ window.kvCardCrawl=function(){ var out={}; try{ out.hasCam=!!(window.__kubeRender&&__kubeRender.camera); out.sel=!!SEL; out.pw=!!pw; cardCrawl(); out.dy=CRAWL.dy }catch(e){ out.err=e.message } return out } }catch(e){}
  function openProps(on){
   if(!pw)return;
   if(!on&&INPUT.on){ closeKeypad(false) }
@@ -1032,14 +1062,9 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
    buildProps(); paintProps(); crawlOpen();
    setTimeout(ensureVisible,220);   /* the fit runs after the crawl has landed */
   } else { crawlClose() }
-  /* the card is a bottom surface exactly like the edit panel: the canvas ends where it begins, so the
-     model is never hidden behind it. The app owns this inset in edit mode; here the shell does it. */
-  try{
-   if(!(window.edApi&&edApi.isOn&&edApi.isOn())){
-    window.edInset = on ? Math.max(0, Math.round(window.__kvInset())) : 0;
-    if(typeof window.size==='function') window.size();
-   }
-  }catch(e){}
+  /* the canvas keeps its full height: the camera crawls instead, just far enough that the whole
+     selection sits above the card's top edge, and crawls back when the card closes */
+  cardCrawl();
   paintDim(); paintRail();
  }
  /* ---- generation 23: the selection has to be readable above the window. If it is not fully inside the
@@ -1251,6 +1276,13 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     /* «-12.500» and «1000.000» are wider than the 44px cell at 13px: they drop to 11px rather than
        being clipped or spilling out of the rounded box */
     c.v.style.fontSize = txt.length>5 ? '11px' : '13px';
+    /* «1000.000» is still 49px at 11px inside a 44px cell, so anything that does not fit is squeezed
+       horizontally instead of being clipped or spilling over the rounded edge */
+    c.v.style.transform='none';
+    try{
+     var avail=40, ww=c.v.getBoundingClientRect().width;
+     if(ww>avail) c.v.style.transform='scaleX('+(avail/ww).toFixed(3)+')';
+    }catch(e){}
    });
   });
  }
