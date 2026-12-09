@@ -1281,7 +1281,7 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
     back exactly as they were the moment the panel closes - nothing is lost, they are one tap away */
  function pnlAppHide(){
   /* every app surface whose id starts with ed-: the bar, the body menu, the tooltip and any help line */
-  var L=d.querySelectorAll('[id^="ed-"]');
+  var L=d.querySelectorAll('[id^="ed-"], #rs-toast');
   for(var i=0;i<L.length;i++){ var x=L[i], id=x.id; if(!id)continue;
    if(!(id in pnlSaved)) pnlSaved[id]=x.style.display||'';
    x.style.setProperty('display','none','important') }
