@@ -109,7 +109,7 @@
  var SEL=null;
  function meshOf(o){ if(!o)return null; if(o.geometry)return o; var q=[o]; while(q.length){var n=q.shift(); if(n.geometry)return n; if(n.children&&n.children.length)q.push.apply(q,n.children)} return null }
  var _sel=window.select;
- if(_sel){ window.select=function(o){ SEL=meshOf(o); paintRail(); paintProps(); return _sel.apply(this,arguments) } }
+ if(_sel){ window.select=function(o){ SEL=meshOf(o); openProps(!!SEL); paintRail(); paintProps(); return _sel.apply(this,arguments) } }
 
  /* ---- kv-rail: rows generated from the tool registry ---- */
 
@@ -244,6 +244,7 @@
   'kv-rail':['flex','right:0;top:0;bottom:0;width:48px'],
   'kv-rail-controls':['block','right:48px;top:0;bottom:0'],
   'kv-windows':['block','inset:0;pointer-events:none'],
+  'qfps':['block','left:8px;top:8px;width:44px;height:12px'],
   'kv-library':['none',''],'kv-uv2d':['none',''],'kv-load':['none',''],'kv-dialog':['none','top:8px;left:6px;width:min(240px,calc(100vw - 120px))'],'kv-window-stack':['none','']
  };
  function own(){
