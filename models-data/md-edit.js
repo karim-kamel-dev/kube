@@ -414,6 +414,8 @@ function paintBase(){
  lE.renderOrder=10;
  root.add(lE);root.add(pV);
  (typeof S!=='undefined'&&S?S:mesh).add(root);
+ /* harness hook: the overlay's parent scene and its two objects, so a test can read them */
+ try{ window.__kubeScene=S||null; window.__kubeRoot=root; window.__kubeMesh=mesh }catch(e){}
  paintSel();
 }
 // the pull handle: an arrow standing on the face's own axis. A face that points at the camera has
@@ -621,6 +623,17 @@ function hndUp(e){
  hnd=null;hndPend=null;hist.hold=false;histCommit();hndPaint();
  selMenuBack();
 }
+/* The viewport draws on demand: R.render(S,cam) runs inside the app's draw(), and nothing redraws
+ just because an object was added to the scene. The edit markers were in the scene the whole time and
+ simply off the canvas until a gesture asked for a frame (measured at 366x784: 0 marker pixels after
+ entering edit, 18378 after a 4px drag). Every change to the overlay ends in paintSel, so the frame
+ request lives here, coalesced to at most one per frame. */
+var edFramePend=false;
+function edFrame(){
+ if(edFramePend)return; edFramePend=true;
+ const run=function(){edFramePend=false;try{if(typeof draw==='function')draw()}catch(e){}};
+ try{requestAnimationFrame(run)}catch(e){run()}
+}
 function paintSel(){
  if(!root)return;
  const cb=new THREE.Color(COL.base),cs=new THREE.Color(COL.sel);
@@ -643,6 +656,7 @@ function paintSel(){
  if(sb){const fOnly=!selE.size&&selF.size>0;
   sb.textContent=fOnly?'تقسيم الحدود':'تقسيم';
   sb.title=fOnly?'Subdivide: حواف حدود الوش المختار بس - جوه الوش محتاج grid fill ولسه مش موجود':'Subdivide: قسّم الحواف المختارة (القطع = عدد النقط في كل حرف)';}
+ edFrame();
 }
 function clearSel(){selV.clear();selE.clear();selF.clear();paintSel();hud()}
 
