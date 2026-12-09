@@ -95,11 +95,15 @@ function buildCore(ms){
  // Every write-back leaves the polygons it wrote on the mesh (userData.edCage.rings, the same rings
  // commitMesh builds the cage from). Those are the faces the operations made, and some of them are not
  // planar: a bevel corner patch sits on the rounded profile, so the coplanar merge below can only
- // split it into its triangles. With the flag on, a triangle joins the smallest polygon that holds its
- // three corners, and every triangle no polygon covers still goes through the merge, so a mesh written
- // without rings behaves exactly as it did. Off by default (OSH_FACES=1 turns it on): it changes what
- // the tools see, so it is measured before it is trusted.
- if(window.OSH_FACES===1){
+ // split it into its triangles. A triangle joins the smallest polygon that holds its three corners,
+ // and every triangle no polygon covers still goes through the merge, so a mesh written without rings
+ // behaves exactly as it did.
+ //
+ // On by default for the case the merge cannot produce: a written polygon that is not planar. A ring
+ // whose triangles are all coplanar is released back to the merge, so a mesh whose rings are flat
+ // cells (a subdivided face, the car) reads exactly as it did before this existed. OSH_FACES=1 makes
+ // every ring authoritative, measured in OPEN-ISSUES.md; OSH_FACES=0 turns the layer off entirely.
+ if(window.OSH_FACES!==0){
   const tOfMesh=new Map();
   T.forEach((t,ti)=>{let a=tOfMesh.get(t.m);if(!a){a=[];tOfMesh.set(t.m,a)}a.push(ti)});
   const polyOf=new Array(T.length).fill(-1);
@@ -133,6 +137,23 @@ function buildCore(ms){
     }
    });
   });
+  // a ring whose triangles already lie on one plane is a face the merge below can build on its own:
+  // give its triangles back, so the default path changes nothing about flat-cell meshes. OSH_FACES=1
+  // keeps every ring authoritative, which is the mode OPEN-ISSUES.md measured.
+  if(window.OSH_FACES!==1){
+   const gT=new Map(),flat=new Set(),d=new THREE.Vector3();
+   T.forEach((t,ti)=>{const g=polyOf[ti];if(g<0)return;let a=gT.get(g);if(!a){a=[];gT.set(g,a)}a.push(ti)});
+   gT.forEach((tl,g)=>{
+    const n0=T[tl[0]].n,p0=V[T[tl[0]].v[0]].p;let planar=true;
+    for(let k=0;k<tl.length&&planar;k++){
+     if(T[tl[k]].n.dot(n0)<0.9995){planar=false;break}
+     const vv=T[tl[k]].v;
+     for(let j=0;j<3;j++){d.subVectors(V[vv[j]].p,p0);if(Math.abs(d.dot(n0))>1e-3){planar=false;break}}
+    }
+    if(planar)flat.add(g);
+   });
+   if(flat.size)T.forEach((t,ti)=>{if(polyOf[ti]>=0&&flat.has(polyOf[ti]))polyOf[ti]=-1});
+  }
   const byGid=new Map();
   T.forEach((t,ti)=>{const g=polyOf[ti];if(g<0)return;let a=byGid.get(g);if(!a){a=[];byGid.set(g,a)}a.push(ti)});
   [...byGid.keys()].sort((a,b)=>byGid.get(a)[0]-byGid.get(b)[0]).forEach(g=>{

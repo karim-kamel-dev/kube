@@ -12,7 +12,7 @@ measurements alone.
 | `window.SUBD_CELLS` | on | the kept-n-gon path hands the cage the cell rings of the triangles it merges; `=0` restores the old merged boundary ring |
 | `window.BEVEL_GRIDFILL` | on | the 2- and 3-segment Grid Fill corner patch; `=0` restores the single n-gon |
 | `window.BEVEL_CLAMP` | on | the overlap clamp; `=0` turns it off for a test, the تداخل button still toggles it |
-| `window.OSH_FACES` | on | the face layer built from the polygons the operations wrote; `=0` turns it off |
+| `window.OSH_FACES` | non-planar rings | the face layer built from the polygons the operations wrote: on for a written polygon the merge cannot build (a bevel corner patch), a flat ring is left to the merge; `=1` makes every ring authoritative, `=0` turns the layer off (`test/osh-face-default.md`) |
 
 ## 1. What the bevel leaves along the cabin roof rim
 
@@ -63,13 +63,15 @@ The count is not monotonic in the width, the tear starts just past the width the
 0.20 all land at the clamped 0.03: 742 verts, 632 edges, 167 faces, 1480 tris, 0 open. The clamp is now on
 by default for that reason, and where it reduces a typed width the bar says both numbers.
 
-## 2. The OSH_FACES face layer is in, behind a flag, off by default
+## 2. The OSH_FACES face layer: on by default for non-planar rings (2026-12-09)
 
 `buildCore` merges triangles whose normals agree to 0.9995, so a face the operations wrote as one
-polygon but which is not planar reads as two faces. With `window.OSH_FACES=1` a triangle joins the
-smallest polygon the mesh already carries (`userData.edCage.rings`, rings of 4 or more points) that
-holds its three corners; triangles no polygon covers still go through the merge, so a mesh written
-without rings behaves as before.
+polygon but which is not planar reads as two faces. A triangle now joins the smallest polygon the mesh
+already carries (`userData.edCage.rings`, rings of 4 or more points) that holds its three corners, and
+a polygon whose triangles all lie on one plane is released back to the merge - so a flat-cell mesh
+reads exactly as it did, and only the faces the merge cannot build change. `window.OSH_FACES=1` makes
+every ring authoritative; `=0` turns the layer off. The measurements for the default are in
+`test/osh-face-default.md`.
 
 Cube, all 12 edges bevelled, 2 segments, width 0.15:
 
@@ -77,6 +79,7 @@ Cube, all 12 edges bevelled, 2 segments, width 0.15:
 |---|---|---|
 | flag off | 78 (30 quads + 48 triangles) | 54 quads |
 | flag on | 54 quads, matching Blender's 54 | 54 quads |
+| default (2026-12-09) | 54 quads, matching Blender's 54 | 54 quads |
 
 Render, same page and same scene, 520x760: run to run 0 differing pixels, and flag off against flag
 on 0 differing pixels of 395,200. The surface is pixel-identical.
