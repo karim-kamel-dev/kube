@@ -6917,11 +6917,19 @@ window.edApi={topo:topoAudit,enter,exit,
  const _geoBack=s=>{if(!s)return;try{
   s.forEach(x=>{try{x.m.geometry.dispose()}catch(e){}x.m.geometry=x.g.clone()});
   core=buildCore(core.meshes);paintBase();paintSel();hud();}catch(e){}};
- const _wrecked=()=>{try{return !!(core&&core.F&&core.F.length&&core.osh&&(core.osh.V===0||(core.osh.orphan&&core.osh.orphan.length>0)))}catch(e){return false}};
+ // measured before and after, not in the absolute: a clean cylinder already carries two points the
+ // osh layer counts as orphans (its caps are n-gons over a triangle fan, 48 of its 50 points are owned
+ // by a face), so an absolute test refused every op on it - inset on one cap face said "breaks the
+ // mesh" on a mesh nothing had touched. An op is a wreck when it makes the count WORSE than it found
+ // it, which is the same rule the winding guard uses.
+ const _oshNow=()=>{try{return (core&&core.osh)?{V:core.osh.V,orph:(core.osh.orphan?core.osh.orphan.length:0),F:(core.F?core.F.length:0)}:null}catch(e){return null}};
+ const _worse=(b)=>{try{const a=_oshNow();if(!a||!a.F)return false;if(a.V===0)return true;
+  return a.orph>(b?b.orph:0);}catch(e){return false}};
  const keep=(f,label)=>function(){
   const snap=_geoSnap();
+  const b0=_oshNow();
   const r=f.apply(this,arguments);
-  if(r&&_wrecked()){
+  if(r&&_worse(b0)){
    _geoBack(snap);
    try{if(window.toast)toast(label+': العملية دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت')}catch(e){}
    return false;
@@ -7278,11 +7286,18 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
 (function(){
  if(!window.edApi)return;
  try{if(window.__holeTool)window.edApi.hole=window.__holeTool}catch(e){}
- const wreck=function(){
+ const _oshNow=function(){
+  try{const s=window.edApi.state(),o=window.edApi.oshCheck();
+   if(!s||!s.F)return null;
+   return {V:(o?o.V:0),orph:(o&&o.orphan?o.orphan.length:0)};}catch(e){return null}
+ };
+ // worse than it found it, not worse in the absolute: see the note on keep() above
+ const wreck=function(b){
   try{
-   const s=window.edApi.state(),o=window.edApi.oshCheck();
-   if(!s||!s.F)return false;
-   return !!(o&&(o.V===0||(o.orphan&&o.orphan.length>0)));
+   const a=_oshNow();
+   if(!a)return false;
+   if(a.V===0)return true;
+   return a.orph>(b?b.orph:0);
   }catch(e){return false}
  };
  ['inset','inseteach','insetregion','bevel','subdivide','hole','holeauto'].forEach(function(k){
@@ -7305,6 +7320,7 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
     }catch(e){pre=null}
    }
    let r=false;
+   const b0=_oshNow();
    try{r=f.apply(this,arguments)}finally{window.toast=t}
    if(r&&pre){
     try{
@@ -7318,7 +7334,7 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
      }
     }catch(e){}
    }
-   if(r&&wreck()){
+   if(r&&wreck(b0)){
     try{window.edApi.undo()}catch(e){}
     try{if(window.toast)window.toast('العملية دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت')}catch(e){}
     return false;
