@@ -674,6 +674,7 @@ function pickFace(x,y){
  return -1;
 }
 function tapAt(x,y){
+ if(window.__menuTapAt&&performance.now()-window.__menuTapAt<350)return;
  if(selAuto)return tapAuto(x,y);
  if(mode==='v'){const i=pickVertex(x,y);if(i<0){clearSel();return}selV.has(i)?selV.delete(i):selV.add(i);paintSel();hud();return}
  if(mode==='e'){const i=pickEdge(x,y);if(i<0){clearSel();return}selE.has(i)?selE.delete(i):selE.add(i);paintSel();hud();return}
@@ -709,6 +710,9 @@ const SEL_TITLE={f:'الوش',e:'الضلع',b:'الجسم'};
 let smRoot=null;
 function hideSelMenu(){if(smEl)smEl.style.display='none'}
 function selMenu(x,y,kind){
+ // a menu click must not come back: the operation it ran selects what it made, and that re-opened the
+ // sheet over the model. The stamp is the same one tapAt uses, so the whole gesture stays one gesture.
+ if(window.__menuTapAt&&performance.now()-window.__menuTapAt<400)return;
  const items=SEL_MENU[kind];if(!items)return;
  // the page's sheet adopts any new child of body that holds a button and then flattens it
  // (position:static!important, 44px rows), so the column lives in a shadow root: the sheet's
@@ -738,14 +742,21 @@ function selMenu(x,y,kind){
  // only while something is selected: with nothing selected there is nothing to deselect
  if(selV.size||selE.size||selF.size){
   const dz=document.createElement('button');dz.className='dz';dz.textContent='إلغاء التحديد';dz.dataset.op='إلغاء التحديد';
-  dz.onclick=function(){clearSel();hideSelMenu()};
+  dz.onclick=function(){window.__menuTapAt=performance.now();clearSel();hideSelMenu()};
   head.appendChild(dz);
  }
  box.appendChild(head);
  items.forEach(function(pair){
   const b=document.createElement('button');
   b.textContent=pair[0];b.dataset.op=pair[0];
-  b.onclick=function(){hideSelMenu();try{pair[1]()}catch(e){if(window.alert)alert('فشل: '+((e&&e.message)||e))}};
+  // the tap that pressed this button also reaches the canvas (the page listens for the touch on the
+  // document, not on the menu), which selected whatever sat under the sheet and re-opened it. The stamp
+  // makes tapAt ignore that one gesture, so the sheet really closes after an operation.
+  b.onclick=function(){window.__menuTapAt=performance.now();hideSelMenu();
+   try{pair[1]()}catch(e){if(window.alert)alert('فشل: '+((e&&e.message)||e))}
+   // the operation itself re-opens the sheet (it selects what it just made), which leaves the model
+   // covered by the menu it came from. The sheet belongs to a tap, not to an operation: close it again.
+   try{hideSelMenu()}catch(e){} };
   box.appendChild(b);
  });
  smEl.style.display='block';
@@ -5384,7 +5395,10 @@ function subdivideSel(){
   core.E.forEach(e=>{
    // the faces beside the edge come from the layer; without it the edge's triangles are counted per
    // face, which answers the same question
-   const fs=facesOfEdge(e);
+   let fs=facesOfEdge(e);
+   // after a rebuild the layer can answer nothing for an edge of the mesh it just made; the edge's own
+   // triangles still know which faces sit beside it, so a second and third cut are not refused
+   if(!fs.length&&e.t&&e.t.length){ fs=[]; e.t.forEach(ti=>{const f=core.fOf[ti]; if(f!=null&&f>=0&&fs.indexOf(f)<0)fs.push(f)}) }
    if(!fs.length)return;
    let inSel=0;fs.forEach(fi=>{if(selF.has(fi))inSel++});
    if(!inSel)return;
