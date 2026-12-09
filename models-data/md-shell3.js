@@ -509,7 +509,8 @@
   var anyWin=false; try{ anyWin=!!WIN_OPEN||propsOpen()||!!(pnl&&pnl.style.display==='flex') }catch(err){}
   if(!SEL||anyWin){ delete e.dataset.on; return }
   /* the collapsed card sits at the card's own x: 12 in object mode, 62 in edit mode */
-  try{ e.style.setProperty('left',(edOn()?62:12)+'px','important') }catch(err){}
+  /* gen 39 #5: the line is at 60 in edit mode, clear of the panel's mirror row */
+  try{ e.style.setProperty('left',(edOn()?60:12)+'px','important') }catch(err){}
   var w=0,h=0,dd=0;
   /* gen 36: the size is the world-space box of the selection itself, not a local geometry box: the app
      selects a group for a model, and a group has no geometry of its own (that read as 0.00 x 0.00 x 0.00) */
@@ -692,8 +693,19 @@
   if(k==='add'){
    /* gen 36: the shape asks for its value first, in a second step inside the same window - a 220 wide
       row of 44 + 132 + 44 (minus, value, plus) and a green create button, 224x44. */
+   /* gen 39 #3: before a shape is chosen the window is 240x224 = 48 header + 4 rows of 44 */
+   var w=WINS.add;
+   if(w){
+    w.el.style.setProperty('height','224px','important');
+    w.el.style.setProperty('max-height','224px','important');
+    w.body.style.setProperty('padding','0','important');
+    if(w.foot) w.foot.style.setProperty('display','none','important');
+   }
    ['مكعب','كورة','أسطوانة','مستوى'].forEach(function(n){
-    bd.appendChild(winRow(n,function(){ addStep(n) }));
+    var r=winRow(n,function(){ addStep(n) });
+    r.style.setProperty('height','44px','important');
+    r.style.setProperty('min-height','44px','important');
+    bd.appendChild(r);
    });
   }
   if(k==='layers'){
@@ -1051,10 +1063,10 @@
  function hdBtn(kind,path,title){
   var b=d.createElement('button'); b.className='hd'; b.dataset.hd=kind; b.setAttribute('aria-label',title);
   /* the box is set on the element itself: a stylesheet rule lost to whatever else styles buttons here */
-  /* the document's touch minimum is 48, and the header row is 48 tall, so the three header buttons are 48 */
-  ['width','min-width','max-width'].forEach(function(k){ b.style.setProperty(k,'48px','important') });
-  b.style.setProperty('height','48px','important');
-  b.style.setProperty('flex','0 0 48px','important');
+  /* gen 39 #1: two header buttons at 44, so the title gets 128 and "خصائص أوبجكت" is not cut */
+  ['width','min-width','max-width'].forEach(function(k){ b.style.setProperty(k,'44px','important') });
+  b.style.setProperty('height','44px','important');
+  b.style.setProperty('flex','0 0 44px','important');
   b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
   b.onclick=function(){ var on=b.dataset.on==='1'; if(on) delete b.dataset.on; else b.dataset.on='1'; window['__kv'+kind]=!on };
   return b;
@@ -1064,12 +1076,16 @@
   pw.innerHTML='';
   var tb=d.createElement('div'); tb.className='tb';
   var title=d.createElement('span'); title.id='kv-props-title'; title.textContent='خصائص أوبجكت';
+  /* gen 39: 128 for the title, no ellipsis - the two 44 buttons leave it exactly that */
+  ['width','min-width','max-width','flex'].forEach(function(k){ title.style.setProperty(k,'128px','important') });
+  title.style.setProperty('overflow','hidden','important');
+  title.style.setProperty('white-space','nowrap','important');
+  title.style.setProperty('text-overflow','clip','important');
   var x=d.createElement('button'); x.className='x'; x.textContent='✕'; x.onclick=function(){ openProps(false) };
-  ['width','min-width','max-width'].forEach(function(k){ x.style.setProperty(k,'48px','important') });
-  x.style.setProperty('height','48px','important'); x.style.setProperty('flex','0 0 48px','important');
+  ['width','min-width','max-width'].forEach(function(k){ x.style.setProperty(k,'44px','important') });
+  x.style.setProperty('height','44px','important'); x.style.setProperty('flex','0 0 44px','important');
   tb.appendChild(title);
   tb.appendChild(hdBtn('Chain','<path d="M9.5 14.5 14.5 9.5"/><path d="M11 7l1.5-1.5a3.5 3.5 0 0 1 5 5L16 12"/><path d="M13 17l-1.5 1.5a3.5 3.5 0 0 1-5-5L8 12"/>','سلسلة النسب'));
-  tb.appendChild(hdBtn('Lock','<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>','قفل'));
   tb.appendChild(x); pw.appendChild(tb);
   var bd=d.createElement('div'); bd.className='bd';
   /* the name row, 44 */
@@ -1540,6 +1556,16 @@
   if(rc) rc.style.setProperty('width','0px','important');
   var rail2=d.getElementById('kv-rail');
   if(rail2) rail2.style.setProperty('width',railWidth()+'px','important');
+  /* gen 39 #7: the object/edit row is purple in edit mode, green in object mode */
+  try{
+   var er=rows['edit'];
+   if(er&&er.el){
+    var dot=er.el.querySelector('.dot');
+    var col=edOn()?ACC_ED:'#A8E063';
+    if(dot) dot.style.setProperty('background',col,'important');
+    er.el.style.setProperty('color',edOn()?ACC_ED:'','important');
+   }
+  }catch(e){}
   var dlg2=d.getElementById('kv-dialog');
   if(dlg2) dlg2.style.setProperty('display', dlg2.children.length? 'block':'none','important');
   var hud2=d.getElementById('kv-hud');
@@ -1665,7 +1691,7 @@
   /* the page's sheet adopts any body child that holds a button and hides the adopted copy, so the strip
      lives in a shadow root: the sheet's observer cannot see these buttons and its rules cannot reach them */
   var el=d.createElement('div'); el.id='kv-ctx';
-  var geo={'position':'fixed','left':'12px','top':'636px','width':'284px','height':'44px','box-sizing':'border-box',
+  var geo={'position':'fixed','left':'12px','top':'680px','width':'284px','height':'44px','box-sizing':'border-box',
    'z-index':'190','opacity':'0','transform':'translateY(8px)','transition':'opacity 120ms linear,transform 120ms ease-out',
    'pointer-events':'auto','direction':'rtl'};
   Object.keys(geo).forEach(function(k){ el.style.setProperty(k,geo[k],'important') });
@@ -1700,7 +1726,7 @@
    row.appendChild(b);
   });
   var chip=d.createElement('div'); chip.id='kv-ctxn';
-  var cg={'position':'fixed','left':'252px','top':'610px','height':'20px','min-width':'44px','box-sizing':'border-box',
+  var cg={'position':'fixed','left':'252px','top':'654px','height':'20px','min-width':'44px','box-sizing':'border-box',
    'align-items':'center','justify-content':'center','padding':'0 8px','border-radius':'10px',
    'background':'rgba(20,22,26,.94)','border':'1px solid #1d2735','color':'#dbe6f2','font':'600 11px/16px '+FONT,
    'direction':'rtl','z-index':'190','font-variant-numeric':'tabular-nums'};
