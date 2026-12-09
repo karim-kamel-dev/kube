@@ -76,6 +76,12 @@
   '  height:'+STEP+'px;padding:0 6px;display:flex;align-items:center;gap:6px;z-index:91;',
   '  background:rgba(11,12,14,.88);border-top:1px solid rgba(255,255,255,.07);box-sizing:border-box}',
   '#ks-step.hide{display:none!important}',
+  /* the material step adds a second line above the nav row instead of replacing it */
+  '#ks-step.mat2{height:calc('+(STEP*2+GAP)+'px + env(safe-area-inset-bottom));align-items:flex-start;padding-top:3px}',
+  '#ks-mat{position:absolute;left:0;right:0;bottom:2px;height:46px;min-width:0;display:none;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;padding:0 8px;box-sizing:border-box}',
+  '#ks-mat::-webkit-scrollbar{display:none}',
+  '#ks-card.mat2{bottom:calc('+(BAR+GAP+STEP*2+8)+'px + env(safe-area-inset-bottom))}',
+  '#ks-card.mat2.nostep{bottom:calc('+(BAR+GAP+STEP+8)+'px + env(safe-area-inset-bottom))}',
   /* the report sheet belongs to kk-diag: fixed at bottom:58, z-index 89, which puts its copy,
      share and clear buttons under these two rows. While it is open they step aside. */
   'html.kk-dg #ks-bar,html.kk-dg #ks-step{display:none!important}',
@@ -267,6 +273,7 @@
   var step=mk('div','ks-step',R);
   var back=mk('button','ks-back',step);back.type='button';back.innerHTML=svg(IC.back)+'<span>أدوات النمذجة</span>';
   var cats=mk('div','ks-cats',step);
+  var matRow=null; // the swatch line, created on the first material step: it sits on its own line inside the step row
   /* الجودة helpers: the cinema panel has no id, so it is found by its own title text once and then
      remembered. Nothing here reimplements quality; it presses the app's own button. */
   function cinePanel(){
@@ -693,10 +700,24 @@
    }else if(perfWas){perfWas=false;perfPanelOut()}
    pmir.style.display=perfOpen?'flex':'none';
    var listRow=matOpen||lightOpen||qualOpen||perfOpen;
-   if(matOpen){tabs.style.setProperty('display','none','important');sw.style.display='flex'}
-   else{sw.style.display='none'}
+   /* The nav row (#rs-tabs) is never hidden: hiding navigation the moment a step opens traps him in the
+      step, and he wants the interface to stay put while he works. The material step takes a second line
+      above the nav row instead, categories on the first line and swatches on the second, and the step row
+      grows by one STEP while it is open. The swatch row lives in #ks-bar otherwise, so it is moved back
+      when the step closes rather than duplicated. */
+   if(!matRow)matRow=mk('div','ks-mat',step);
+   if(matOpen){
+    sw.style.display='flex';
+    if(sw.parentElement!==matRow)matRow.appendChild(sw);
+    matRow.style.display='flex';
+    step.classList.add('mat2');card.classList.add('mat2');
+   }else{
+    sw.style.display='none';
+    if(matRow.style.display!=='none'){matRow.style.display='none';if(sw.parentElement!==bar)bar.appendChild(sw)}
+    step.classList.remove('mat2');card.classList.remove('mat2');
+   }
    cats.style.display=listRow?'flex':'none';
-   if(!matOpen)tabs.style.removeProperty('display');
+   tabs.style.removeProperty('display');
    listMore.style.display=listRow?'flex':'none';
    var sizeStep=meshPanel&&!meshMore&&!meshVis;
    meshRow.style.display=sizeStep?'flex':'none';
