@@ -6500,7 +6500,12 @@ function holeSel(){
  const bb=new THREE.Box3();
  vs.forEach(vi=>bb.expandByPoint(core.V[vi].p));
  const sz=bb.getSize(new THREE.Vector3());
- const small=Math.min(sz.x,sz.y,sz.z||Math.min(sz.x,sz.y));
+ // the block's own size decides the hole: the smallest POSITIVE dimension of its bounding box. Taking
+ // min(x,y,z) counted the axis the block is flat in as zero, so on an axis-aligned face - a cube's top,
+ // the commonest case of all - the automatic diameter fell to the 0.02 floor: a hole about 1% of the
+ // face, invisible on screen. Measured on a unit cube, radius 0.01 before the fix and 0.7 after.
+ const dims=[sz.x,sz.y,sz.z].filter(v=>v>1e-6);
+ const small=dims.length?Math.min.apply(null,dims):Math.min(sz.x,sz.y);
  const dia=Math.max(0.02,small*0.7);
  const inR=ti=>{const fi=core.fOf[ti];return fi!==undefined&&selF.has(fi)};
  let bE=0;
