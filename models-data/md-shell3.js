@@ -978,6 +978,23 @@
    pr.appendChild(r);
   }
  }
+ /* the app's own bar is closed for good while edit mode is on: it sits over the canvas at z 9001 and the
+    only way to select a face is to have the canvas reachable. Its five functions move into the panel. */
+ function barKill(){
+  var b=d.getElementById('ed-bar'); if(!b)return;
+  var on=false; try{ on=!!(window.edApi&&edApi.isOn&&edApi.isOn()) }catch(e){}
+  if(on){ if(b.style.getPropertyValue('display')!=='none'||b.style.getPropertyPriority('display')!=='important') b.style.setProperty('display','none','important') }
+  else if(b.style.getPropertyPriority('display')==='important'){ b.style.removeProperty('display') }
+ }
+ /* the bar element is created lazily by the app, so the guard is a cheap tick rather than a one-shot hook */
+ try{ setInterval(barKill,200) }catch(e){}
+ try{
+  var _bk0=d.getElementById('ed-bar');
+  if(_bk0) new MutationObserver(barKill).observe(_bk0,{attributes:true,attributeFilter:['style']});
+  var _x0=window.edApi&&edApi.exit, _e0=window.edApi&&edApi.enter;
+  if(window.edApi){ edApi.enter=function(){ var r=_e0.apply(this,arguments); setTimeout(barKill,0); setTimeout(barKill,120); return r };
+   edApi.exit=function(){ var r=_x0.apply(this,arguments); setTimeout(barKill,0); return r } }
+ }catch(e){}
  var pnlSaved={};
  /* while the panel is open the app's own bar (and the body menu that rides on the touch) are hidden, and put
     back exactly as they were the moment the panel closes - nothing is lost, they are one tap away */
