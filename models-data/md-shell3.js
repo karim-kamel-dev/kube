@@ -67,7 +67,7 @@
   '#kv-rail .t .ic{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:transparent;transition:transform .14s cubic-bezier(.2,0,0,1)}',
   '#kv-rail .t.down .ic{transform:scale(1.18)}',
   '#kv-rail .t{box-sizing:border-box!important;border:1px solid transparent!important}',
-  '#kv-rail .t[data-on="1"]{background:rgba(168,224,99,.15)!important;border:1px solid rgba(168,224,99,.42)!important;border-radius:16px!important;box-shadow:none!important}',
+  '#kv-rail .t[data-on="1"]{background:rgba(168,224,99,.2)!important;border:1px solid rgba(168,224,99,.42)!important;border-radius:16px!important;box-shadow:none!important}',
   '#kv-rail .t[data-on="1"] .ic{background:transparent!important;color:#C9F58C!important;box-shadow:none!important}',
   /* generation 21: the name lives inside the armed row only, next to the icon. No text outside the rail. */
   '#kv-rail .t .nm{display:none!important}',
@@ -78,7 +78,7 @@
   '#kv-rail .t[data-ed="1"] .dot{display:block}',
   '#kv-rail-controls{border-left:0!important;box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:0!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
-  '#kv-windows{position:fixed!important;inset:0!important;z-index:220!important;pointer-events:none!important}',
+  '#kv-windows{position:fixed!important;inset:0!important;z-index:9002!important;pointer-events:none!important}',
   /* generation 23: the object card is properties + delete only: 240 x 270 = 48 header + 168 (3x56 rows) + 4 + 44 delete + 6 */
   '#kv-window-props{position:fixed!important;left:12px!important;bottom:8px!important;width:240px!important;height:358px!important;padding:8px 0 2px!important;max-height:none!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;pointer-events:auto!important;overflow:hidden!important;direction:rtl}',
   '#kv-window-props[data-on="1"]{display:flex!important}',
@@ -109,9 +109,9 @@
   '#kv-window-props .krow button.apply[disabled]{opacity:.4}',
   '#kv-window-props .ftr{height:52px;flex:0 0 52px;display:flex;align-items:center;gap:8px;width:224px;box-sizing:border-box}',
   '#kv-window-props .ftr button{height:44px;flex:1 1 0;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(0,0,0,.26);color:#dbe6f2;font:600 13px/19px '+FONT+'}',
-  '#kv-window-props .ftr button#kv-props-apply{background:rgba(168,224,99,.15);border-color:rgba(168,224,99,.42);color:#C9F58C}',
+  '#kv-window-props .ftr button#kv-props-apply{background:rgba(168,224,99,.2);border-color:rgba(168,224,99,.42);color:#C9F58C}',
   '#kv-window-props .ftr button#kv-props-apply[disabled]{opacity:.4}',
-  '#kv-window-props .row.flash{background:rgba(168,224,99,.15);border-radius:12px}',
+  '#kv-window-props .row.flash{background:rgba(168,224,99,.2);border-radius:12px}',
   '#kv-window-props .del{flex:0 0 44px;width:224px;height:44px;margin:0;border:0;border-radius:12px;background:rgba(224,106,97,.12);color:#E06A61;font:600 13px/19px '+FONT+';display:flex;align-items:center;justify-content:center;gap:6px}',
   /* generation 25 rows: the name row and the material row are 44 each */
   '#kv-window-props .nrow,#kv-window-props .mrow{height:44px;flex:0 0 44px;width:224px;display:flex;align-items:center;gap:8px;box-sizing:border-box}',
@@ -475,10 +475,10 @@
    ['سوليد','ماتيريال','رندر'].forEach(function(nm,i){
     var c=d.createElement('button'); c.className='vm'; c.textContent=nm;
     c.style.cssText='width:72px;height:44px;flex:0 0 72px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 13px/19px '+FONT+';padding:0';
-    if(i===0){ c.dataset.on='1'; c.style.borderColor='rgba(168,224,99,.42)'; c.style.background='rgba(168,224,99,.15)'; c.style.color='#C9F58C' }
+    if(i===0){ c.dataset.on='1'; c.style.borderColor='rgba(168,224,99,.42)'; c.style.background='rgba(168,224,99,.2)'; c.style.color='#C9F58C' }
     c.onclick=function(){
      [].forEach.call(bar.querySelectorAll('.vm'),function(o){ delete o.dataset.on; o.style.borderColor='rgba(255,255,255,.07)'; o.style.background='rgba(0,0,0,.26)'; o.style.color='#dbe6f2' });
-     c.dataset.on='1'; c.style.borderColor='rgba(168,224,99,.42)'; c.style.background='rgba(168,224,99,.15)'; c.style.color='#C9F58C';
+     c.dataset.on='1'; c.style.borderColor='rgba(168,224,99,.42)'; c.style.background='rgba(168,224,99,.2)'; c.style.color='#C9F58C';
      window.__kvViewMode=nm;
     };
     bar.appendChild(c);
@@ -843,7 +843,7 @@
  function pnlEl(){
   if(pnl&&pnl.parentNode)return pnl;
   pnl=d.createElement('div'); pnl.id='kv-editpanel';
-  pnl.style.cssText='position:fixed!important;left:62px!important;bottom:8px!important;width:240px!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;overflow:hidden!important;pointer-events:auto!important;direction:rtl;z-index:214!important';
+  pnl.style.cssText='position:fixed!important;left:62px!important;bottom:8px!important;width:240px!important;box-sizing:border-box!important;display:none;flex-direction:column!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important;overflow:hidden!important;pointer-events:auto!important;direction:rtl;z-index:9600!important';
   var hd=d.createElement('div'); hd.id='kv-pnl-hd';
   hd.style.cssText='height:48px;flex:0 0 48px;display:flex;align-items:center;gap:8px;padding:0 12px;box-sizing:border-box';
   /* the document asks for two buttons only: the title sits at the far right (12 from the edge), then the
@@ -852,7 +852,7 @@
   title.style.cssText='flex:1 1 auto;font:600 14px/24px '+FONT+';color:#DCE4EE;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
   hd.appendChild(title);
   hd.appendChild(pnlBtn('kv-pnl-hide','<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><path d="M4.5 19.5 19.5 4.5"/>',function(){ pnlHidden=!pnlHidden; paintPanel() }));
-  hd.appendChild(pnlBtn('kv-pnl-close','<path d="M6 6l12 12M18 6 6 18"/>',function(){ try{ window.edApi&&edApi.exit&&edApi.exit() }catch(e){}; pnlClose() }));
+  hd.appendChild(pnlBtn('kv-pnl-close','<path d="M6 6l12 12M18 6 6 18"/>',function(){ lcolArmed=null; pnlClose(); paintLcol(); try{ paintDim() }catch(e){} }));
   pnl.appendChild(hd);
   var mr=d.createElement('div'); mr.id='kv-pnl-modes';
   mr.style.cssText='height:64px;flex:0 0 64px;display:flex;gap:4px;padding:4px 8px;box-sizing:border-box';
@@ -913,7 +913,7 @@
  function pnlRestoreEl(){
   if(pnlRestore&&pnlRestore.parentNode)return pnlRestore;
   pnlRestore=d.createElement('button'); pnlRestore.id='kv-pnl-restore';
-  pnlRestore.style.cssText='position:fixed!important;left:66px!important;top:318px!important;width:44px!important;height:44px!important;box-sizing:border-box!important;display:none;align-items:center;justify-content:center;border:0!important;border-radius:12px!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;color:#C9A0F0;padding:0;pointer-events:auto!important;z-index:215!important';
+  pnlRestore.style.cssText='position:fixed!important;left:66px!important;top:318px!important;width:44px!important;height:44px!important;box-sizing:border-box!important;display:none;align-items:center;justify-content:center;border:0!important;border-radius:12px!important;background:rgba(20,22,26,.94)!important;backdrop-filter:none!important;color:#C9A0F0;padding:0;pointer-events:auto!important;z-index:9601!important';
   pnlRestore.onclick=function(){ pnlHidden=false; paintPanel() };
   (d.getElementById('kv-windows')||d.body).appendChild(pnlRestore);
   return pnlRestore;
@@ -941,12 +941,15 @@
    return }
   if(pnlRestore) pnlRestore.style.display='none';
   el.style.display='flex';
+  /* while the panel is open it is the only surface in its area: the app's touch menu and tooltip are
+     closed, and the panel itself sits above them (9600 > #ed-selm 9500 > #ed-bar 9001) */
+  try{ ['ed-selm','ed-tip'].forEach(function(id){ var x=d.getElementById(id); if(x) x.style.setProperty('display','none','important') }) }catch(err){}
   try{ crawlOpen() }catch(err){}
   try{ paintDim() }catch(err){}
   el.style.setProperty('height',(armed?460:430)+'px','important');
   var mode=''; try{ mode=window.edApi&&edApi.mode?edApi.mode():'' }catch(err){}
   [].forEach.call(el.querySelectorAll('#kv-pnl-modes button'),function(b){
-   if(b.dataset.m===mode){ b.style.background='rgba(201,160,240,.16)'; b.style.borderColor='rgba(201,160,240,.55)'; b.style.color='#C9A0F0' }
+   if(b.dataset.m===mode){ b.style.background='rgba(201,160,240,.2)'; b.style.borderColor='rgba(201,160,240,.55)'; b.style.color='#C9A0F0' }
    else { b.style.background='transparent'; b.style.borderColor='rgba(255,255,255,.08)'; b.style.color='#9BA7B7' }
   });
   var tcs=el.querySelector('#kv-pnl-toolchip');
