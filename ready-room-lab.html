@@ -2666,7 +2666,8 @@ window.Q=Q;window.applyQ=applyQ;
   '#lab-props .pn{font-size:13px;line-height:1.5;color:#c7d2e0;flex:1 1 auto;text-align:right}',
   '#lab-props input{width:56px;height:30px;text-align:center;font-size:12px;direction:ltr;unicode-bidi:isolate;background:#0b1017;border:1px solid #22303f;border-radius:8px;color:#dbe6f2;font-family:inherit}',
   '#lab-props .pc{font-size:12px;line-height:1.5;color:#9fb0c6;direction:ltr;text-align:center;flex:1 1 auto}',
-  '#lab-props .pt{font-size:11px;color:#5f7288;text-align:center}'
+  '#lab-props .pt{font-size:11px;color:#5f7288;text-align:center}',
+  '#mdit{display:none!important}'
  ].join('');
  document.documentElement.appendChild(stl); document.documentElement.appendChild(win);
  function row(){var d=document.createElement('div');d.className='pr';return d}
@@ -2711,15 +2712,32 @@ window.Q=Q;window.applyQ=applyQ;
   cv.textContent = c ? (c.poly? ('V '+c.V+' · E '+c.E+' · F '+c.F+' · T '+c.T) : ('V '+c.V+' · E '+c.E+' · T '+c.T)) : '—';
   cr.appendChild(cl);cr.appendChild(cv);win.appendChild(cr);
   var P=o.position, R=o.rotation, S2=o.scale, d2r=Math.PI/180;
-  win.appendChild(field('س',function(){return +P.x.toFixed(3)},function(v){P.x=v;o.updateMatrixWorld(true)}));
-  win.appendChild(field('ص',function(){return +P.y.toFixed(3)},function(v){P.y=v;o.updateMatrixWorld(true)}));
-  win.appendChild(field('ع',function(){return +P.z.toFixed(3)},function(v){P.z=v;o.updateMatrixWorld(true)}));
-  win.appendChild(field('دوران س',function(){return +(R.x/d2r).toFixed(1)},function(v){R.x=v*d2r;o.updateMatrixWorld(true)},'1'));
-  win.appendChild(field('دوران ص',function(){return +(R.y/d2r).toFixed(1)},function(v){R.y=v*d2r;o.updateMatrixWorld(true)},'1'));
-  win.appendChild(field('دوران ع',function(){return +(R.z/d2r).toFixed(1)},function(v){R.z=v*d2r;o.updateMatrixWorld(true)},'1'));
-  win.appendChild(field('حجم س',function(){return +S2.x.toFixed(3)},function(v){S2.x=v;o.updateMatrixWorld(true)}));
-  win.appendChild(field('حجم ص',function(){return +S2.y.toFixed(3)},function(v){S2.y=v;o.updateMatrixWorld(true)}));
-  win.appendChild(field('حجم ع',function(){return +S2.z.toFixed(3)},function(v){S2.z=v;o.updateMatrixWorld(true)}));
+  function trio(label,items){
+   var r=row(), l=lab(label); l.style.flex='0 0 auto';
+   r.appendChild(l);
+   items.forEach(function(it){var i=document.createElement('input');i.type='number';i.step=it.step||'0.1';i.value=it.get();i.style.width='44px';
+    i.oninput=function(){var v=parseFloat(i.value);if(!isNaN(v))it.set(v)};r.appendChild(i)});
+   return r;
+  }
+  win.appendChild(trio('موضع',[
+   {get:function(){return +P.x.toFixed(3)},set:function(v){P.x=v;o.updateMatrixWorld(true)}},
+   {get:function(){return +P.y.toFixed(3)},set:function(v){P.y=v;o.updateMatrixWorld(true)}},
+   {get:function(){return +P.z.toFixed(3)},set:function(v){P.z=v;o.updateMatrixWorld(true)}}]));
+  win.appendChild(trio('دوران',[
+   {get:function(){return +(R.x/d2r).toFixed(1)},set:function(v){R.x=v*d2r;o.updateMatrixWorld(true)},step:'1'},
+   {get:function(){return +(R.y/d2r).toFixed(1)},set:function(v){R.y=v*d2r;o.updateMatrixWorld(true)},step:'1'},
+   {get:function(){return +(R.z/d2r).toFixed(1)},set:function(v){R.z=v*d2r;o.updateMatrixWorld(true)},step:'1'}]));
+  win.appendChild(trio('حجم',[
+   {get:function(){return +S2.x.toFixed(3)},set:function(v){S2.x=v;o.updateMatrixWorld(true)}},
+   {get:function(){return +S2.y.toFixed(3)},set:function(v){S2.y=v;o.updateMatrixWorld(true)}},
+   {get:function(){return +S2.z.toFixed(3)},set:function(v){S2.z=v;o.updateMatrixWorld(true)}}]));
+  if(o.userData&&o.userData.shape){
+   var rr=document.createElement('div');rr.className='pr';
+   var rb=document.createElement('button');rb.textContent='استعادة الشكل الأصلي';
+   rb.style.cssText='flex:1 1 auto;height:32px;border-radius:8px;font-size:12px;background:#101822;border:1px solid #22303f;color:#c7d2e0;font-family:inherit';
+   rb.onclick=function(){try{if(typeof shapeReset==='function'){shapeReset();build()}}catch(e){}};
+   rr.appendChild(rb);win.appendChild(rr);
+  }
  }
  function place(){
   var right=true; try{ right=(localStorage.getItem('kube-lab-rail-side')||'right')!=='left'; }catch(e){}
