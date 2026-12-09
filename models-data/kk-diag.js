@@ -498,7 +498,9 @@
  function render(){
   if(!panel)return;
   if(ta)ta.value=report();
-  var real=0;errs.forEach(function(e){if(e.k!=='كونسول')real++});
+  // the chip counts real errors only: a tap that changed nothing is not an error, and a chip
+  // reading «أخطاء 1» over a report that says «مفيش» would teach him to distrust the count
+  var real=0;errs.forEach(function(e){if(e.k!=='كونسول'&&e.k!=='مفيش تغيير')real++});
   if(vals[0])vals[0].textContent=window.KKV||'—';
   if(vals[1])vals[1].textContent='أخطاء '+real;
   if(vals[2])vals[2].textContent='لمسات '+trail.length;
