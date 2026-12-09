@@ -89,6 +89,11 @@
   '#kv-rail.armed .t[data-on="1"] .nm{display:block!important;position:static!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;padding:0!important;font:500 13px/19px '+FONT+'!important;color:#C9F58C!important;white-space:nowrap}',
   '#kv-rail .t .dot{position:absolute;left:8px;top:50%;margin-top:-6px;width:12px;height:12px;border-radius:6px;background:#A8E063;display:none}',
   '#kv-rail .t[data-ed="1"] .dot{display:block}',
+  /* gen 48: the armed row wears the colour of the mode it is in. Green is the object mode's accent; in
+     edit mode the accent is #C9A0F0, and the document forbids the two on one screen. */
+  '#kv-rail.ed .t[data-on="1"]{background:rgba(201,160,240,.2)!important;border:1px solid rgba(201,160,240,.42)!important}',
+  '#kv-rail.ed .t[data-on="1"] .nm{color:#C9A0F0!important}',
+  '#kv-rail.ed .t .dot{background:#C9A0F0}',
   '#kv-rail-controls{border-left:0!important;box-sizing:border-box!important;position:fixed!important;right:48px!important;top:0!important;bottom:0!important;width:0!important;z-index:205!important;overflow:hidden!important;background:rgba(11,16,23,.98)!important;border-left:0!important;transition:width .22s cubic-bezier(.05,.7,.1,1)!important}',
   '#kv-rail-controls.on{width:104px!important}',
   '#kv-windows{position:fixed!important;inset:0!important;z-index:9002!important;pointer-events:none!important}',
@@ -369,7 +374,8 @@
    var inEdit=false; try{ inEdit=!!(window.edApi&&edApi.isOn&&edApi.isOn()) }catch(e){}
    if(!inEdit){ try{ if(!SEL)return }catch(e){return} }
    ev.preventDefault(); ev.stopPropagation();
-   var w=new THREE.Vector3(); if(SEL.getWorldPosition) SEL.getWorldPosition(w); else w.copy(SEL.position);
+   /* in edit mode there is no object selection to read: the drag moves whatever the edit selection is */
+   var w=new THREE.Vector3(); if(!inEdit){ if(SEL.getWorldPosition) SEL.getWorldPosition(w); else w.copy(SEL.position) }
    var o=GZ.axes[k];
    start={sx:ev.clientX, sy:ev.clientY, pos:w.clone(), nx:o.nx, ny:o.ny, px:o.px||1, edit:inEdit, last:0};
    try{ hit.setPointerCapture(ev.pointerId) }catch(e){}
@@ -396,7 +402,10 @@
    if(start&&start.edit){ try{ edApi.moveSel(0,0,0,true) }catch(err){} }
    start=null },true) });
  }
- try{ setInterval(function(){ gzPaint(); selframePaint() },100) }catch(e){}
+ try{ setInterval(function(){
+  gzPaint(); selframePaint();
+  try{ var rl=d.getElementById('kv-rail'); if(rl) rl.classList.toggle('ed', !!(window.edApi&&edApi.isOn&&edApi.isOn())) }catch(e){}
+ },100) }catch(e){}
  try{ window.kvGizmo={paint:gzPaint,state:function(){return {mode:GZ.mode,shown:!!(GZ.el&&GZ.el.style.display==='block')}}} }catch(e){}
  /* the app writes an inline !important style on #qfps as well, so the shell sets the four values on the
     element itself: 44x12, 11px, and visible only on ?debug=1 */
