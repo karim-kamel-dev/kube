@@ -216,8 +216,10 @@
     if(el&&el.closest&&el.closest('#kk-dg,#kk-dg-btn'))return;
     var lb=labelOf(el);
     if(!lb)return;
-    trail.push({t:Date.now(),l:lb});
-    while(trail.length>TRAIL_CAP)trail.shift();
+    var now=Date.now(), last=trail[trail.length-1];
+    // hammering one control is one line with a count, not ten identical ones
+    if(last&&last.l===lb&&now-last.t<2000){last.n=(last.n||1)+1;last.t=now}
+    else{trail.push({t:now,l:lb,n:1});while(trail.length>TRAIL_CAP)trail.shift()}
    }catch(x){}
   },true);
  }catch(e){}
@@ -441,7 +443,7 @@
   L.push('');
   L.push('— آخر اللمسات ('+trail.length+'):');
   if(!trail.length)L.push('مفيش');
-  trail.forEach(function(x){L.push(hhmmss(x.t)+' · '+x.l)});
+  trail.forEach(function(x){L.push(hhmmss(x.t)+(x.n>1?' ×'+x.n:'')+' · '+x.l)});
   var out=L.join('\n');
   return out.length>6000?out.slice(0,6000)+'\n…':out;
  }
