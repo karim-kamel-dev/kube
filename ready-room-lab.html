@@ -14,7 +14,7 @@
 #kk-load.bad .kkl-retry{display:inline-block}
 #kk-load.bad .kkl-spin{border-top-color:#f0724c;animation:none}
 </style><script>
-window.KKV='42dadfa5';
+window.KKV='0b2b2890';
 window.kkL=(function(){
 var FILES=['three.min.js','kk-start-1.js','kk-start-2.js','kk-start-3.js'];
 var TOTAL=FILES.length+1;
@@ -1492,7 +1492,7 @@ function updCam(){
 const actBV=()=>{if(!roomOn)return;inside=!inside;$('bv').classList.toggle('on',inside);pit=inside?-.1:.45;yaw=inside?0:.6;applyLight()};
 ACT['#bv']=actBV;$('bv').onclick=actBV;
 function size(){const w=innerWidth,h=Math.max(200,innerHeight-(window.edInset|0));R.setSize(w,h);if(window.comp!==undefined&&typeof comp!=='undefined'&&comp){comp.setSize(w,h)}cam.aspect=w/h;cam.updateProjectionMatrix()}
-addEventListener('resize',size);size();
+addEventListener('resize',size);addEventListener('orientationchange',function(){size();setTimeout(size,250)});try{if(window.visualViewport)visualViewport.addEventListener('resize',size)}catch(e){}size();
 const ray=new THREE.Raycaster(),fl=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function ndc(e){const r=$('c').getBoundingClientRect();return new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1)}
 function floorPt(e,y=0){ray.setFromCamera(ndc(e),cam);const p=new THREE.Vector3();return ray.ray.intersectPlane(y?new THREE.Plane(new THREE.Vector3(0,1,0),-y):fl,p)?p:null}
@@ -2286,7 +2286,7 @@ window.Q=Q;window.applyQ=applyQ;
 // while the scene sits still, so a frame counter reports 60 for a page that draws nothing
 let drawsN=0;(function(){const _d=window.draw;if(typeof _d==='function')window.draw=function(){drawsN++;return _d.apply(this,arguments)}})();
 (function loop(){updCam();kfTick();if(window.__kubeRender)window.__kubeRender.frame();else draw();const n=performance.now();if(n-t0>1000){$('qfps').textContent=String(Math.round(drawsN*1000/(n-t0)));drawsN=0;t0=n}requestAnimationFrame(loop)})();
-</script><script src="models-data/kk-start-1.js?v=42dadfa5" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=42dadfa5" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=42dadfa5" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=42dadfa5"></script><script src="models-data/md-mods.js?v=42dadfa5"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
+</script><script src="models-data/kk-start-1.js?v=0b2b2890" onload="kkL.f('kk-start-1.js')" onerror="kkL.fail('kk-start-1.js')"></script><script src="models-data/kk-start-2.js?v=0b2b2890" onload="kkL.f('kk-start-2.js')" onerror="kkL.fail('kk-start-2.js')"></script><script src="models-data/kk-start-3.js?v=0b2b2890" onload="kkL.f('kk-start-3.js')" onerror="kkL.fail('kk-start-3.js')"></script><script src="models-data/md-ccsurf.js?v=0b2b2890"></script><script src="models-data/md-mods.js?v=0b2b2890"></script><a href="credits.html" target="_blank" rel="noopener" title="حقوق وتراخيص" style="position:fixed;right:6px;bottom:112px;z-index:4;font-size:10px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(20,22,28,.55);color:#8b93a7;text-decoration:none;border:1px solid rgba(255,255,255,.08)">حقوق وتراخيص</a>
 <script>
 (function(){
  if(window.__labRail)return; window.__labRail=1;

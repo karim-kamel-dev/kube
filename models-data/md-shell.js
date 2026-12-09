@@ -245,7 +245,7 @@ function setMode(m,keep){if(curMode===m&&keep)return;if(curMode)stM[curMode.k]=s
 const allB=$('button',null,modesEl,IC.all);allB.className='all';allB.title='كل الأدوات';allB.onclick=()=>{popClose();if(cur===ALLT&&state>0){setState(0);return}curMode&&(curMode=curMode);cur=ALLT;[...modesEl.children].forEach(b=>b.classList.remove('on'));allB.classList.add('on');renderTab(ALLT);setState(2)};
 MODES.forEach(m=>{const b=$('button',null,modesEl,m.i+'<span>'+m.n+'</span>');b.dataset.k=m.k;b.onclick=()=>{popClose();allB.classList.remove('on');setMode(m,false)}});
 let sugT=0;
-function suggest(k){const m=MODES.find(x=>x.k===k);if(!m||(curMode&&curMode.k===k))return;sug.innerHTML='<span>اقتراح: وضع '+m.n+'</span>';const go=$('button',null,sug,'روح');go.onclick=()=>{setMode(m,false)};const no=$('button',null,sug,'✕');no.onclick=()=>sug.classList.remove('show');sug.classList.add('show');clearTimeout(sugT);sugT=setTimeout(()=>sug.classList.remove('show'),7000)}
+function suggest(k){return;const m=MODES.find(x=>x.k===k);if(!m||(curMode&&curMode.k===k))return;sug.innerHTML='<span>اقتراح: وضع '+m.n+'</span>';const go=$('button',null,sug,'روح');go.onclick=()=>{setMode(m,false)};const no=$('button',null,sug,'✕');no.onclick=()=>sug.classList.remove('show');sug.classList.add('show');clearTimeout(sugT);sugT=setTimeout(()=>sug.classList.remove('show'),7000)}
 // room inputs are moved into #ku-room by md-ui a bit later: retry until they are in the room tab
 (function room(){const r=document.getElementById('ku-room');if(r&&r.children.length){[...r.children].forEach(c=>roomBox.appendChild(c))}setTimeout(room,800)})();
 // sheet drag (3 snap heights)

@@ -6,8 +6,8 @@ const el=(t,css,txt,p)=>{const e=document.createElement(t);if(css)e.style.cssTex
 const toast=m=>{const t=el('div','position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#161b24ee;color:#dde;border:1px solid #2a3550;border-radius:8px;padding:7px 12px;font-size:13px;z-index:30;max-width:85vw;text-align:center',m,document.body);setTimeout(()=>t.remove(),3500)};
 const S0={};window.smallApi=S0;
 // ================= 1) FPS + تخفيف تلقائي =================
-const fp={show:+(localStorage.kk_fps_show||0),auto:+(localStorage.kk_fps_auto||0),fps:0,low:0,hold:0,steps:[]};S0.fps=fp;
-const box=el('div','position:fixed;left:8px;bottom:84px;background:#000a;color:#8f8;font:12px monospace;padding:3px 7px;border-radius:6px;z-index:9;pointer-events:none;display:none','FPS --',document.body);
+const fp={show:/[?&]debug=fps(&|$)/.test(location.search)?1:0,auto:+(localStorage.kk_fps_auto||0),fps:0,low:0,hold:0,steps:[]};S0.fps=fp;
+const box=el('div','position:fixed;left:62px;top:8px;background:#000a;color:#8f8;font:12px monospace;padding:3px 7px;border-radius:6px;z-index:9;pointer-events:none;display:none','FPS --',document.body);
 const STEPS=[
  ['ظلال ناعمة',()=>Q.soft,()=>{Q.soft=false}],
  ['ظلال التلامس AO',()=>Q.ao,()=>{Q.ao=false}],
@@ -28,7 +28,7 @@ const qp=$('qlo')&&$('qlo').parentNode.parentNode;
 if(qp){const b1=el('button','',null,qp);const b2=el('button','',null,qp);
  const upd=()=>{b1.textContent='📊 عداد FPS: '+(fp.show?'ظاهر':'مخفي');b2.textContent='🤖 تخفيف الجودة تلقائي لو الأداء وقع: '+(fp.auto?'شغال':'مقفول');b1.classList.toggle('on',!!fp.show);b2.classList.toggle('on',!!fp.auto)};
  b1.onclick=()=>{fp.show^=1;localStorage.kk_fps_show=fp.show;upd()};
- b2.onclick=()=>{fp.auto^=1;fp.steps=[];localStorage.kk_fps_auto=fp.auto;if(fp.auto){fp.show=1;localStorage.kk_fps_show=1}upd()};upd()}
+ b2.onclick=()=>{fp.auto^=1;fp.steps=[];localStorage.kk_fps_auto=fp.auto;upd()};upd()}
 // ================= 2) نزّل على الأرض =================
 function bottomY(o){o.updateWorldMatrix(true,true);let mn=Infinity;const v=new THREE.Vector3();
  o.traverse(m=>{if(!m.isMesh||!m.visible||m.userData.hitfx||!m.geometry)return;if(m.isSkinnedMesh){m.skeleton&&m.skeleton.update()}

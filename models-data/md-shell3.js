@@ -66,7 +66,7 @@
   '#kv-dialog .ku-card *{max-width:100%!important;box-sizing:border-box!important}',
   '#kv-dialog .ku-card>span{width:100%!important;text-align:right!important;flex:0 0 auto!important}',
   '#kv-dialog .ku-card button{flex:0 0 auto!important;width:auto!important;min-width:96px!important;min-height:48px!important;height:48px!important;border:0!important;border-radius:12px!important;font:600 13px/19px '+FONT+'!important;margin:0!important;padding:0 16px!important}',
-  '#kv-scrim{position:fixed!important;left:0!important;top:0!important;width:366px!important;height:784px!important;background:rgba(0,0,0,.48)!important;z-index:199!important;display:none}',
+  '#kv-scrim{position:fixed!important;left:0!important;top:0!important;width:100%!important;height:100%!important;background:rgba(0,0,0,.48)!important;z-index:199!important;display:none}',
   '#ed-selm{display:none!important}',
   '#kv-dialog *{font-size:13px!important;line-height:19px!important}',
   /* the app re-shows these with an inline display after the hide list runs; a stylesheet !important wins */
@@ -155,7 +155,7 @@
   '#kv-window-props .tb button.hd[data-on="1"]{color:#C9F58C}',
   /* gen 37: the dimension line is the collapsed object card: 240x44 at top 732 (bottom 8), the same bottom
      edge the 358 card grows from, so expanding it is no jump */
-  '#kv-dim{position:fixed;left:12px;top:732px;width:240px;height:44px;box-sizing:border-box;display:none;align-items:center;gap:8px;padding:0 12px;background:rgba(20,22,26,.94);backdrop-filter:none;border:1px solid #1d2735;border-radius:12px;direction:rtl;pointer-events:auto;cursor:pointer;z-index:215;color:#dbe6f2}',
+  '#kv-dim{position:fixed;left:12px;top:auto;bottom:8px;width:240px;height:44px;box-sizing:border-box;display:none;align-items:center;gap:8px;padding:0 12px;background:rgba(20,22,26,.94);backdrop-filter:none;border:1px solid #1d2735;border-radius:12px;direction:rtl;pointer-events:auto;cursor:pointer;z-index:215;color:#dbe6f2}',
   '#kv-dim[data-on="1"]{display:flex}',
   '#kv-dim{flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:0!important;padding:0 12px!important}',
   '#kv-dim .l1{display:flex;align-items:center;gap:8px}',
@@ -350,7 +350,7 @@
   if(SELF_EL&&SELF_EL.isConnected)return SELF_EL;
   var e=d.createElement('div'); e.id='kv-selframe';
   var g={'position':'fixed','left':'0px','top':'0px','width':'0px','height':'0px','box-sizing':'border-box',
-   'outline':'2px solid #A8E063','background':'none','border':'0','border-radius':'0',
+   'outline':'2px solid #A8E063','outline-offset':'-2px','background':'rgba(168,224,99,.2)','border':'0','border-radius':'0',
    'pointer-events':'none','display':'none','z-index':8998};
   Object.keys(g).forEach(function(k){ e.style.setProperty(k,g[k],'important') });
   d.body.appendChild(e); SELF_EL=e; return e;
@@ -383,10 +383,13 @@
     var sx=r.left+(v.x+1)/2*r.width, sy=r.top+(1-v.y)/2*r.height;
     if(sx<mnx)mnx=sx; if(sx>mxx)mxx=sx; if(sy<mny)mny=sy; if(sy>mxy)mxy=sy;
    })})});
-   el.style.setProperty('left',Math.round(mnx)+'px','important');
-   el.style.setProperty('top',Math.round(mny)+'px','important');
-   el.style.setProperty('width',Math.max(0,Math.round(mxx-mnx))+'px','important');
-   el.style.setProperty('height',Math.max(0,Math.round(mxy-mny))+'px','important');
+   /* the frame never leaves the canvas: an object bigger than the screen is clamped to its edges */
+   var cl=Math.max(r.left,mnx), ct=Math.max(r.top,mny), cr=Math.min(r.left+r.width,mxx), cb=Math.min(r.top+r.height,mxy);
+   if(cr<=cl||cb<=ct){ el.style.setProperty('display','none','important'); return }
+   el.style.setProperty('left',Math.round(cl)+'px','important');
+   el.style.setProperty('top',Math.round(ct)+'px','important');
+   el.style.setProperty('width',Math.max(0,Math.round(cr-cl))+'px','important');
+   el.style.setProperty('height',Math.max(0,Math.round(cb-ct))+'px','important');
    el.style.setProperty('display','block','important');
   }catch(e){}
  }
@@ -926,10 +929,14 @@
   w.el.style.display='flex';
   /* the window opens above the row that asked for it, but its top never leaves the screen: a 470-tall list
      gets bottom = 784 - 8 - 470 */
-  var hh=Math.round(w.el.getBoundingClientRect().height)||0;
-  var bot=rowEl?Math.max(8,Math.round(784-rowEl.top+8)):392;
-  bot=Math.max(8,Math.min(bot, 784-8-hh));
-  w.el.style.bottom=bot+'px';
+  /* gen 57 §viewport: bottom 8, left 62 in edit mode (clear of the left column) and 12 in object mode,
+     width min(240, W-126); the edit panel folds to its restore button so only one bottom window is open */
+  var IH=innerHeight||784, IW=innerWidth||366;
+  try{ if(pnl&&pnl.style.display==='flex'){ pnlHidden=true; paintPanel() } }catch(e){}
+  w.el.style.left=(edOn()?62:12)+'px';
+  w.el.style.width=Math.min(240,IW-126)+'px';
+  w.el.style.maxHeight=Math.min(470,IH-16)+'px';
+  w.el.style.bottom='8px';
   WIN_OPEN=k;
   crawlOpen(); paintDim();
   return true;
@@ -1094,7 +1101,10 @@
   if(typeof prev.fit==='function') api.appFit=prev.fit;
   return api;
  })();
- try{ window.__kvInset=function(){ var r=cleanRect(); return Math.max(0, Math.round((innerHeight||784)-(r.y+r.h))) } }catch(e){}
+ /* gen 57 §viewport #3: the canvas is always the full window (clientHeight === innerHeight). It used to give up
+    the panel's height, which left a black band under the scene (332 of 695 on the phone); the camera
+    crawl is what keeps the selection clear of a window, so the inset is always 0 */
+ try{ window.__kvInset=function(){ return 0 } }catch(e){}
  function selScreen(){
   try{
    var b=new THREE.Box3().setFromObject(SEL), cam=window.__kubeRender.camera, v=new THREE.Vector3();
@@ -1516,6 +1526,7 @@
    rb.style.position='fixed';
    return }
   if(pnlRestore) pnlRestore.style.display='none';
+  try{ if(WIN_OPEN) closeWin() }catch(err){}
   el.style.display='flex';
   /* while the panel is open it is the only surface in its area: the app's touch menu and tooltip are
      closed, and the panel itself sits above them (9600 > #ed-selm 9500 > #ed-bar 9001) */
@@ -2009,7 +2020,11 @@
  try{ mo.observe(d.documentElement,{childList:true,subtree:true}) }catch(e){}
 
  /* the card's numbers and the dimension line follow the scene while a gizmo drag is running */
- setInterval(function(){ if(propsOpen()) paintProps(); if(SEL) paintDim() }, 150);
+ setInterval(function(){ if(propsOpen()) paintProps(); if(SEL) paintDim();
+  /* a rail window follows the mode: left 62 beside the edit column, 12 in object mode, width min(240, W-126) */
+  try{ if(WIN_OPEN&&WINS[WIN_OPEN]){ var we=WINS[WIN_OPEN].el, wl=(edOn()?62:12)+'px', ww=Math.min(240,(innerWidth||366)-126)+'px';
+   if(we.style.left!==wl) we.style.left=wl; if(we.style.width!==ww) we.style.width=ww } }catch(e){}
+ }, 150);
  /* ---- generation 21/23: the card opens on a 500ms long press on the selection only ---- */
  (function longPress(){
   var c=d.getElementById('c'); if(!c)return;
