@@ -98,9 +98,12 @@
   '#kv-window-props[data-in="1"] .in{display:flex}',
   '#kv-window-props[data-in="1"] .bd{display:none!important}',
   '#kv-window-props .in .vrow{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:8px;width:224px;box-sizing:border-box}',
-  '#kv-window-props .in .vrow .l{font:500 13px/19px '+FONT+';color:#c7d2e0}',
-  '#kv-window-props .in .vrow .u{font:400 11px/16px '+FONT+';color:#9BA7B7}',
-  '#kv-window-props .in .vrow .b{margin-inline-start:auto;font:600 17px/24px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}',
+  '#kv-window-props .in .vrow .l{flex:0 0 56px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right}',
+  '#kv-window-props .in .vrow .u{flex:0 0 20px;font:400 11px/16px '+FONT+';color:#9BA7B7;text-align:center}',
+  '#kv-window-props .in .vrow .numb{margin-inline-start:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}',
+  '#kv-window-props .in .vrow .numb .ax{font:600 10px/12px '+FONT+';color:#9BA7B7}',
+  '#kv-window-props .in .vrow .b{font:500 13px/16px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}',
+  '#kv-window-props .in .vrow .sgn{width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(0,0,0,.26);color:#dbe6f2;font:600 15px/20px '+FONT+';padding:0}',
   '#kv-window-props .kpad{height:196px;flex:0 0 196px;display:flex;flex-direction:column;gap:4px;padding:4px 0;box-sizing:border-box;align-items:flex-start}',
   '#kv-window-props .krow{display:flex;gap:4px;width:224px;height:44px;flex:0 0 44px;flex-direction:row-reverse}',
   '#kv-window-props .krow button{width:72px;height:44px;flex:0 0 72px;box-sizing:border-box;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(0,0,0,.26);color:#dbe6f2;font:500 15px/20px '+FONT+';padding:0}',
@@ -791,7 +794,7 @@
   ['pos','rot','scl'].forEach(function(g){
    fields[g].forEach(function(c,idx){
     var v=dis?0:curVal(g,idx);
-    var txt = dis?'0.000':(g==='rot'?v.toFixed(1):v.toFixed(3));
+    var txt = dis?'0.000':v.toFixed(3);
     if(/^-0(\.0+)?$/.test(txt)) txt = txt.slice(1);
     c.v.textContent = txt;
    });
@@ -1076,14 +1079,23 @@
 
  /* ---- generation 22: the numeric keypad in the card. 4x4 = 16 keys 52x44 in 220x188, the card 240x352
     (48 header + 56 value row + 196 keypad + 52 footer). Digits read left to right, the numbers are LTR. ---- */
- var INPUT={on:false,g:'pos',idx:0,buf:'0',base:0,rowEl:null};
+ var INPUT={on:false,g:'pos',idx:0,buf:'',fresh:true,base:0,rowEl:null};
  function keypadEl(){
   var wrap=d.createElement('div'); wrap.className='in';
+  /* the axis letter sits above the number, as in the cells themselves, so the row says which axis is
+     being typed into. The unit comes after the number, never between the name and it, and ± lives in
+     the row rather than becoming a thirteenth key that would break the 3x4 pad. */
   var vr=d.createElement('div'); vr.className='vrow';
   var l=d.createElement('span'); l.className='l'; l.id='kv-kp-l';
   var u=d.createElement('span'); u.className='u'; u.id='kv-kp-u';
+  var nb=d.createElement('div'); nb.className='numb';
+  var axl=d.createElement('span'); axl.className='ax'; axl.id='kv-kp-ax'; axl.textContent='X';
   var b=d.createElement('span'); b.className='b'; b.id='kv-kp-b'; b.textContent='0';
-  vr.appendChild(l); vr.appendChild(u); vr.appendChild(b); wrap.appendChild(vr);
+  nb.appendChild(axl); nb.appendChild(b);
+  var sgn=d.createElement('button'); sgn.className='sgn'; sgn.id='kv-kp-sgn'; sgn.textContent='±';
+  sgn.title='اقلب الإشارة';
+  sgn.addEventListener('click',function(){ keyPress('±') });
+  vr.appendChild(l); vr.appendChild(nb); vr.appendChild(sgn); vr.appendChild(u); wrap.appendChild(vr);
   var kp=d.createElement('div'); kp.className='kpad';
   /* generation 32: twelve keys 72x44, four rows of three, 1 2 3 / 4 5 6 / 7 8 9 / . 0 ⌫, no Enter.
      «تطبيق» is not a key any more: it sits in the 52px footer under the pad. */
@@ -1110,21 +1122,30 @@
   if(!pw||!SEL)return;
   INPUT.on=true; INPUT.g=g; INPUT.idx=idx; INPUT.rowEl=cell?cell.parentNode:null;
   INPUT.base=curVal(g,idx);
-  INPUT.buf = (g==='rot')? INPUT.base.toFixed(1) : INPUT.base.toFixed(3);
+  /* the buffer opens empty and the cell keeps showing the old value, faded, until the first digit
+     replaces it. An empty buffer applied changes nothing: the card just goes back to its rows. */
+  INPUT.buf=''; INPUT.fresh=true;
+  /* the tap that opened the pad is still a gesture: its click lands on whichever key appears under the
+     finger, so the first key press within the same gesture is ignored */
+  INPUT.openedAt=performance.now();
   if(!pw.querySelector('.in')) pw.appendChild(keypadEl());
   pw.dataset.in='1';
   paintKeypad();
  }
  function keyPress(k){
+  /* only the keys that can appear under the opening tap are held back: ± and «تطبيق» are elsewhere
+     on the card and must answer at once */
+  if('0123456789.⌫'.indexOf(k)>=0 && performance.now()-(INPUT.openedAt||0)<350) return;
   var g=INPUT.g;
   if(k==='تطبيق'){ closeKeypad(true); return }
-  if(k==='مسح'){ INPUT.buf='0' }
-  else if(k==='⌫'){ INPUT.buf = INPUT.buf.length>1? INPUT.buf.slice(0,-1) : '0' }
-  else if(k==='±'){ INPUT.buf = INPUT.buf.charAt(0)==='-'? INPUT.buf.slice(1) : '-'+INPUT.buf }
-  else if(k==='−'){ INPUT.buf=String(+(((parseFloat(INPUT.buf)||0)-STEP[g]).toFixed(4))) }
-  else if(k==='+'){ INPUT.buf=String(+(((parseFloat(INPUT.buf)||0)+STEP[g]).toFixed(4))) }
-  else if(k==='.'){ if(INPUT.buf.indexOf('.')<0) INPUT.buf+='.' }
+  if(k==='مسح'){ INPUT.buf=''; INPUT.fresh=true }
+  else if(k==='⌫'){ INPUT.fresh=false; INPUT.buf = INPUT.buf.length>1? INPUT.buf.slice(0,-1) : '' }
+  else if(k==='±'){ INPUT.fresh=false; if(INPUT.buf!=='') INPUT.buf = INPUT.buf.charAt(0)==='-'? INPUT.buf.slice(1) : '-'+INPUT.buf }
+  else if(k==='−'){ INPUT.fresh=false; INPUT.buf=String(+(((parseFloat(INPUT.buf)||0)-STEP[g]).toFixed(4))) }
+  else if(k==='+'){ INPUT.fresh=false; INPUT.buf=String(+(((parseFloat(INPUT.buf)||0)+STEP[g]).toFixed(4))) }
+  else if(k==='.'){ if(INPUT.fresh){ INPUT.buf='.'; INPUT.fresh=false; paintKeypad(); return } if(INPUT.buf.indexOf('.')<0) INPUT.buf+='.' }
   else {
+   if(INPUT.fresh){ INPUT.buf=k; INPUT.fresh=false; paintKeypad(); return }
    var dot=INPUT.buf.indexOf('.');
    if(dot>=0 && INPUT.buf.length-dot-1>=3){ paintKeypad(); return }
    INPUT.buf = (INPUT.buf==='0')? k : INPUT.buf+k;
@@ -1134,17 +1155,24 @@
  function paintKeypad(){
   var b=d.getElementById('kv-kp-b'), ap=d.getElementById('kv-props-apply');
   var l=d.getElementById('kv-kp-l'), u=d.getElementById('kv-kp-u');
+  var ax=d.getElementById('kv-kp-ax'); if(ax) ax.textContent=['X','Y','Z'][INPUT.idx]||'X';
   if(l) l.textContent = INPUT.g==='pos'?'الموضع':(INPUT.g==='rot'?'الدوران':'الحجم');
   if(u) u.textContent = INPUT.g==='pos'?'م':(INPUT.g==='rot'?'°':'×');
-  if(b) b.textContent = INPUT.buf;
-  /* «.» on its own is not a value: تطبيق stays disabled until a digit follows it */
-  var ok = /^-?\d+(\.\d{1,3})?$/.test(INPUT.buf);
+  if(b){
+   if(INPUT.buf===''){ b.textContent=(INPUT.g==='rot')?INPUT.base.toFixed(3):INPUT.base.toFixed(3); b.style.opacity='.45' }
+   else { b.textContent=INPUT.buf; b.style.opacity='1' }
+  }
+  /* an empty buffer still applies: it closes the card and sends nothing. A buffer holding only «.» is
+     not a value and keeps تطبيق disabled. */
+  var ok = INPUT.buf==='' || /^-?\d+(\.\d{1,3})?$/.test(INPUT.buf);
   if(ap) ap.disabled = !ok;
  }
  function closeKeypad(apply){
   if(!INPUT.on)return;
   if(apply){
    var v=parseFloat(INPUT.buf);
+   /* nothing typed means nothing to send: the value stays as it was and no flash claims a change */
+   if(INPUT.buf==='') v=NaN;
    if(isFinite(v)){
     applyVal(INPUT.g,INPUT.idx,v);
     var r=INPUT.rowEl;
