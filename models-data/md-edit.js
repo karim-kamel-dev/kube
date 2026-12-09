@@ -1070,6 +1070,14 @@ function edSlideFromPixels(tool,dx,dy){
    try{pSet(key,val)}catch(e){}
    try{if(edNumKey===key){edNumPaint();const inp=document.querySelector('#ed-num-i');if(inp)inp.value=String(+val.toFixed(3))}}catch(e){}
    try{window.KK_LAST_SLIDE={tool:k,key,value:+val.toFixed(4),unit:unit||'m'}}catch(e){}
+   // the pill under his finger: a typed value writes it, so a dragged one has to as well. edTipMsg
+   // clears the previous fade timer, so calling it on every move keeps the number up for the whole
+   // drag instead of vanishing 1.7 s in.
+   try{
+    const lab={inset:'إنسِت',extrude:'سحب',loopcut:'حلقة'}[key]||key;
+    const shown=(unit==='fraction')?val.toFixed(3):((Math.abs(val)>=0.01?val.toFixed(3):val.toFixed(4))+' م');
+    edTipMsg(lab+' '+shown);
+   }catch(e){}
    return true;
   };
   // the ring width follows the finger from the value the tool was armed with, and one screen width of
