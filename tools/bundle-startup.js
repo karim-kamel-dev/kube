@@ -75,27 +75,41 @@ const bundles = PARTS.map((names, idx) => {
   return { idx, out: header + parts.join(""), bytes, names };
 });
 
+// one generated version for both pages and for every module URL: a short hash of the three bundles plus
+// the two pages, with the version strings blanked first so the hash never depends on its own output.
+// Nobody types this number: a build that changes any module changes it, and a page that carries an old
+// one is reported stale instead of served against a warm cache for ever.
+const crypto = require("crypto");
+const PAGES = [path.join(ROOT, "ready-room-lab.html"), path.join(ROOT, "ready-room-v2.html")];
+const norm = (t) => t
+  .replace(/window\.KKV\s*=\s*'[^']*'/g, "window.KKV='V'")
+  .replace(/(models-data\/[A-Za-z0-9_.-]+)\?v=[^"'&]*/g, "$1?v=V");
+const stamp = (hash, t) => norm(t)
+  .replace(/window\.KKV='V'/g, "window.KKV='" + hash + "'")
+  .replace(/(models-data\/[A-Za-z0-9_.-]+)\?v=V/g, "$1?v=" + hash);
+const versionHash = () => {
+  const h = crypto.createHash("sha1");
+  bundles.forEach((b) => h.update(b.out));
+  PAGES.forEach((f) => { try { h.update(norm(fs.readFileSync(f, "utf8"))); } catch (e) {} });
+  return h.digest("hex").slice(0, 8);
+};
+const HASHV = versionHash();
+
 if (process.argv.includes("--check")) {
   let bad = false;
   bundles.forEach((b) => {
     const have = fs.existsSync(OUTS[b.idx]) ? fs.readFileSync(OUTS[b.idx], "utf8") : "";
     if (have !== b.out) { console.error("stale: " + OUTS[b.idx] + " - run node tools/bundle-startup.js"); bad = true; }
   });
+  PAGES.forEach((f) => {
+    let have = ""; try { have = fs.readFileSync(f, "utf8"); } catch (e) { return; }
+    if (have !== stamp(HASHV, have)) { console.error("stale: " + path.basename(f) + " does not carry the generated version " + HASHV + " - run node tools/bundle-startup.js"); bad = true; }
+  });
   if (bad) process.exit(1);
-  console.log("bundles are up to date (" + bundles.map((b) => b.out.length).join(" + ") + " bytes)");
+  console.log("bundles are up to date (" + bundles.map((b) => b.out.length).join(" + ") + " bytes) v=" + HASHV);
   process.exit(0);
 }
 
-// the HTML must request the same version the bundles are tagged with
-const html = fs.readFileSync(HTML, "utf8");
-const kkv = (html.match(/window\.KKV\s*=\s*'([^']+)'/) || [])[1];
-if (!kkv) throw new Error("could not read window.KKV from ready-room-v2.html");
-for (const b of bundles) {
-  const re = new RegExp("models-data/kk-start-" + (b.idx + 1) + "\\.js\\?v=([^\"'&]+)");
-  const tag = (html.match(re) || [])[1];
-  if (!tag) throw new Error("ready-room-v2.html does not load kk-start-" + (b.idx + 1) + ".js");
-  if (tag !== kkv) throw new Error("version mismatch: window.KKV='" + kkv + "' but kk-start-" + (b.idx + 1) + " is requested with ?v=" + tag);
-}
 // A regeneration may only ever ADD to a bundle. If it would delete a line the committed bundle
 // carries, that bundle is ahead of its sources - someone edited the shipped file and not the module -
 // and writing would drop that code out of the page with nothing failing. Refuse and name the lines
@@ -126,4 +140,5 @@ if (!process.argv.includes("--force")) {
   }
 }
 bundles.forEach((b) => fs.writeFileSync(OUTS[b.idx], b.out));
-console.log("wrote " + bundles.length + " bundles: " + bundles.map((b) => "kk-start-" + (b.idx + 1) + ".js " + b.out.length + "B/" + b.names.length + " files").join(", ") + " v=" + kkv);
+PAGES.forEach((f) => { let t = ""; try { t = fs.readFileSync(f, "utf8"); } catch (e) { return; } const n = stamp(HASHV, t); if (n !== t) fs.writeFileSync(f, n); });
+console.log("wrote " + bundles.length + " bundles: " + bundles.map((b) => "kk-start-" + (b.idx + 1) + ".js " + b.out.length + "B/" + b.names.length + " files").join(", ") + " v=" + HASHV);
