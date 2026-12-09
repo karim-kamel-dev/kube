@@ -326,14 +326,45 @@ var hndEl=null,hndStalkEl=null,hndBaseEl=null,hnd=null,hndTool='extrude',hndPend
 // one handle, one gesture: a tool declares how screen pixels become its own parameter, so adding a
 // tool is adding a line here and never a branch inside the drag. extrude is wired; inset, scale and
 // bevel get their begin/slide the day those tools grow one, and their map is already written.
+let hndScaleSnap=null;
 var HND_TOOLS={
  extrude:{label:'سحب',p:'extrude',begin:()=>extrudeSel(),slide:()=>extrudeSlide(),
   map:(dx,c)=>dx/Math.max(40,c.px||180)*c.diag},
  inset:{label:'إنسِت',p:'inset',begin:null,slide:null,
   map:(dx,c)=>Math.abs(dx)/Math.max(40,c.px||180)*c.diag},
- scale:{label:'حجم',p:null,begin:null,slide:null,map:(dx)=>1+dx/220},
+ scale:{label:'حجم',p:'hndscale',begin:()=>hndScaleBegin(),slide:()=>hndScaleSlide(),
+  map:(dx)=>Math.max(.1,1+dx/220)},
  bevel:{label:'شطف',p:null,begin:null,slide:null,map:(dx,c)=>Math.max(0,dx/Math.max(40,c.px||180)*c.diag)}
 };
+// scale: the same drag distance as the extrude, read as a factor about the selection's own centre.
+// The start positions are kept so every move scales the original, never the last frame.
+function hndScaleBegin(){
+ if(!on||!core)return false;
+ // whatever is actually selected, not what the mode says: with the automatic type on, a tapped face
+ // lives in selF while mode is still 'v', and selVerts() would answer with nothing
+ const vs=hndSelVerts();if(!vs.length)return false;
+ const c=new THREE.Vector3();vs.forEach(i=>c.add(core.V[i].p));c.multiplyScalar(1/vs.length);
+ hndScaleSnap={c:c,vs:vs.map(i=>({i:i,p:core.V[i].p.clone()}))};
+ return true;
+}
+function hndSelVerts(){
+ const s=new Set();
+ selV.forEach(i=>s.add(i));
+ selE.forEach(ei=>{const e=core.E[ei];if(e){s.add(e.a);s.add(e.b)}});
+ selF.forEach(fi=>{const F0=core.F[fi];if(!F0)return;F0.t.forEach(ti=>{const t=core.T[ti];if(!t)return;t.v.forEach(v=>s.add(v))})});
+ return [...s];
+}
+function hndScaleSlide(){
+ // the menu arms the handle, so the drag skips begin(): the first slide takes the start positions itself
+ if(!hndScaleSnap&&!hndScaleBegin())return false;
+ if(!hndScaleSnap||!core)return false;
+ const raw=pGet('hndscale');const k=(raw==null?1:+raw);
+ hndScaleSnap.vs.forEach(o=>{const v=core.V[o.i];if(!v)return;
+  v.p.copy(hndScaleSnap.c).addScaledVector(o.p.clone().sub(hndScaleSnap.c),k)});
+ syncGeom(hndScaleSnap.vs.map(o=>o.i),false);
+ refreshOverlay();hud();
+ return true;
+}
 function hndFaceCentre(fi){
  const F0=core&&core.F[fi];if(!F0)return null;
  const c=new THREE.Vector3();let k=0;
@@ -447,7 +478,7 @@ function hndMove(e){
  if(T.slide)T.slide();
  const f0=selF.values().next().value;
  const dir=f0!==undefined&&core.F[f0]?core.F[f0].n:null;
- const why=faceDragGuard(hnd.tri0,dir,m);
+ const why=(T.p==='extrude'||T.p==='inset')?faceDragGuard(hnd.tri0,dir,m):null;
  if(why){restoreSnap();pSet('extrude',null);pSync();edTipMsg(why);hnd.blocked=why;hnd.last=null;
   console.log('HNDGUARD '+why)}
  else{hnd.blocked=null;hnd.last=m;hndTipClear();if(T.p){edNumShow(T.p);edNumPaint()}}
@@ -455,6 +486,8 @@ function hndMove(e){
 }
 function hndUp(e){
  if(!hnd||e.pointerId!==hnd.id)return;
+ // a scale only wrote positions during the drag: normals and bounds land once, here
+ if(hndTool==='scale'&&hndScaleSnap){try{syncGeom(hndScaleSnap.vs.map(o=>o.i),true)}catch(err){}hndScaleSnap=null}
  hnd=null;hndPend=null;hist.hold=false;histCommit();hndPaint();
  selMenuBack();
 }
@@ -534,7 +567,8 @@ function tapAt(x,y){
 const SEL_ETOL=12;
 const SEL_MENU={
  f:[['سحب',()=>{hndTool='extrude';hndPend='extrude';hist.hold=true;return extrudeSel()}],['سحب ⊥',()=>extrudeNormalSel()],['سحب فردي',()=>extrudeIndivSel()],
-    ['إنسِت',()=>{hndTool='inset';return insetSel()}],['إنسِت منطقة',()=>insetRegion()],['إنسِت فردي',()=>insetEach()],
+    ['إنسِت',()=>{hndTool='inset';return insetSel()}],
+    ['حجم',()=>{hndTool='scale';hndPend='scale';hist.hold=true;pSet('hndscale',1);pSync();edNumShow('hndscale');edNumPaint();return true}],['إنسِت منطقة',()=>insetRegion()],['إنسِت فردي',()=>insetEach()],
     ['دوبان',()=>dissolveFaces()],['حذف وش',()=>deleteSel('f')],['تقسيم',()=>subdivideSel()]],
  e:[['شطف',()=>bevelSel()],['حلقة',()=>loopCutSel()],['سلايد الحلقة',()=>loopSlide()],
     ['طيّة',()=>creaseSel()],['حذف ضلع',()=>deleteSel('e')],['تقسيم',()=>subdivideSel()]],
@@ -711,7 +745,7 @@ const PKEY='kk-ed-params';
 let PV={};try{PV=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){PV={}}
 const pGet=k=>(PV[k]===undefined||PV[k]===null||PV[k]==='')?null:+PV[k];
 const pSet=(k,v)=>{if(v===null||v===undefined||v===''||!isFinite(+v))delete PV[k];else PV[k]=+v;try{localStorage.setItem(PKEY,JSON.stringify(PV))}catch(e){}};
-const PDEF={symaxis:{t:'محور',st:1,min:0,max:2},symdir:{t:'جهة',st:2,min:-1,max:1},extrude:{t:'سحب',st:.01,min:-5,max:5},inset:{t:'إنسِت',st:.01,min:.001,max:5},insdepth:{t:'عمق',st:.01,min:-5,max:5},loopcut:{t:'حلقة',st:.05,min:.05,max:.95},loopcuts:{t:'قطعات',st:1,min:1,max:8},merge:{t:'دمج',st:.001,min:.0001,max:.5},spinang:{t:'زاوية اللف',st:15,min:-360,max:360},spinsteps:{t:'خطوات اللف',st:1,min:1,max:32},shadeang:{t:'زاوية',st:5,min:1,max:180},crease:{t:'طيّة',st:.1,min:0,max:1},surfang:{t:'سطح',st:5,min:1,max:180}};
+const PDEF={hndscale:{t:'حجم',st:.01,min:.1,max:5},symaxis:{t:'محور',st:1,min:0,max:2},symdir:{t:'جهة',st:2,min:-1,max:1},extrude:{t:'سحب',st:.01,min:-5,max:5},inset:{t:'إنسِت',st:.01,min:.001,max:5},insdepth:{t:'عمق',st:.01,min:-5,max:5},loopcut:{t:'حلقة',st:.05,min:.05,max:.95},loopcuts:{t:'قطعات',st:1,min:1,max:8},merge:{t:'دمج',st:.001,min:.0001,max:.5},spinang:{t:'زاوية اللف',st:15,min:-360,max:360},spinsteps:{t:'خطوات اللف',st:1,min:1,max:32},shadeang:{t:'زاوية',st:5,min:1,max:180},crease:{t:'طيّة',st:.1,min:0,max:1},surfang:{t:'سطح',st:5,min:1,max:180}};
 // ---- the bar's one shared number (audit section 6, item 1) ----
 // Blender gives every operator its own number in the Adjust Last Operation panel and lets you drag it.
 // On a phone a wall of ten boxes is the wrong shape, so the bar has ONE field: its label, step and
