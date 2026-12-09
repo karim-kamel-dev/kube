@@ -734,7 +734,13 @@ function selMenu(x,y,kind){
  }
  if(smEl.parentElement!==document.body)document.body.appendChild(smEl);
  const box=smRoot.querySelector('.m');
- box.innerHTML='';box.style.maxHeight='';box.style.overflowY='';
+ /* rebuilding the column on every call replaced the very button the finger was on: the touchstart
+    landed on it, the node was gone by touchend, and the click fell through to the canvas. The content
+    is only rebuilt when it would actually differ; otherwise the same nodes are just repositioned. */
+ const smSig=kind+'|'+items.length+'|'+selV.size+'|'+selE.size+'|'+selF.size;
+ if(!(smEl.dataset.sig===smSig&&box.childElementCount)){
+  smEl.dataset.sig=smSig;
+  box.innerHTML='';box.style.maxHeight='';box.style.overflowY='';
  // a long column on a phone covers the model it belongs to, so a long list lays out in two columns
  box.className='m'+(items.length>6?' two':'');
  const head=document.createElement('div');head.className='h';
@@ -759,6 +765,7 @@ function selMenu(x,y,kind){
    try{hideSelMenu()}catch(e){} };
   box.appendChild(b);
  });
+ }
  smEl.style.display='block';
  smEl.style.left='0px';smEl.style.top='0px';
  // the sheet is a fixed panel at z-index 70 and would cover anything under it, so the column stays
@@ -817,7 +824,19 @@ function tapAuto(x,y){
  selMenu(x,y,'f');
 }
 window.addEventListener('pointerdown',function(e){
- if(smEl&&smEl.style.display!=='none'&&!smEl.contains(e.target))hideSelMenu();
+ // the column lives in a shadow root, so a press on one of its buttons arrives here with e.target
+ // pointing at a node the host does not contain: the sheet was closed before the finger came up and the
+ // click landed on the canvas behind it. The composed path is the only honest answer to "was this
+ // press inside the sheet".
+ if(smEl&&smEl.style.display!=='none'){
+  const path=(e.composedPath&&e.composedPath())||[];
+  if(path.indexOf(smEl)>=0){
+   // the press is on one of the sheet's own buttons: stamp it so the canvas does not treat the release
+   // as a tap on the model. Without the stamp the canvas re-picked at that point, moved the sheet out
+   // from under the finger, and the click never reached the button at all.
+   window.__menuTapAt=performance.now();
+  }else if(!smEl.contains(e.target))hideSelMenu();
+ }
 },true);
 
 // ---- knife path: taps place points on the surface, the next press cuts along them ----
