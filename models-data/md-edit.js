@@ -795,10 +795,10 @@ const SEL_ETOL=12;
 // m24: a corner is a target of its own. The auto-pick used to skip vertices entirely, so a tap on a
 // dot selected the edge behind it and a vertex could only be selected by pressing the dot button
 // first. This is the radius a tap has to land inside, measured from the vertex's own screen point.
-const SEL_VTOL=18;
-// a tap on a dot also lands on the edges that meet there, and one of them measures a hair closer than
-// the dot itself. Without this margin the vertex branch loses that tie to the edge.
-const SEL_VMARGIN=2;
+const SEL_VTOL=12;
+// Karim: «التحديد لمسة والتطبيق يعرف انت لمست ايه» - a tap inside the dot's own radius is the dot.
+// It is not compared against the edge behind it: near a corner the edge runs through the vertex, so
+// the edge always measures closer and the vertex would never win.
 const SEL_MENU={
  f:[['سحب',()=>{hndTool='extrude';hndPend='extrude';hist.hold=true;return extrudeSel()}],['سحب ⊥',()=>extrudeNormalSel()],['سحب فردي',()=>extrudeIndivSel()],
     ['إنسِت',()=>{hndTool='inset';return insetSel()}],
@@ -907,7 +907,7 @@ function tapAuto(x,y){
  // so tapping a dot selects that dot with no mode button pressed. Away from the corners nothing
  // changes: a tap mid-edge still takes the edge and a tap inside a face still takes the surface.
  const vi=pickVertex(x,y,SEL_VTOL);
- if(vi>=0&&(ei<0||vertexD(x,y,vi)<=edgeD(x,y,ei)+SEL_VMARGIN)){
+ if(vi>=0){
   selE.clear();selF.clear();
   if(selV.has(vi))selV.delete(vi);else selV.add(vi);
   paintSel();hud();hideSelMenu();
