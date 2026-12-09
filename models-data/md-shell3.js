@@ -64,7 +64,8 @@
   '#kv-rail .t{position:relative;flex:0 0 auto;height:48px;justify-content:flex-start;padding:0 12px;gap:12px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;padding:0;color:#c7d2e0;font-size:24px;line-height:1}',
   '#kv-rail .t .ic{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:transparent;transition:transform .14s cubic-bezier(.2,0,0,1)}',
   '#kv-rail .t.down .ic{transform:scale(1.18)}',
-  '#kv-rail .t[data-on="1"] .ic{background:rgba(168,224,99,.15)!important;color:#C9F58C!important;box-shadow:inset 0 0 0 1px rgba(168,224,99,.42)!important}',
+  '#kv-rail .t[data-on="1"]{background:rgba(168,224,99,.15)!important;box-shadow:inset 0 0 0 1px rgba(168,224,99,.42)!important;border-radius:16px!important}',
+  '#kv-rail .t[data-on="1"] .ic{background:transparent!important;color:#C9F58C!important;box-shadow:none!important}',
   '#kv-rail .t .nm{position:absolute!important;right:52px;top:50%;transform:translateY(-50%);white-space:nowrap;background:rgba(13,18,25,.96);border:1px solid #1d2735;border-radius:10px;padding:4px 10px;font:500 13px/19px '+FONT+';color:#dbe6f2;opacity:0;transition:opacity .09s linear;pointer-events:none}',
   '#kv-rail .t.down .nm{opacity:1}',
   '#kv-rail:not(.armed) .t .nm{display:none!important}',
@@ -207,8 +208,8 @@
   pw.appendChild(bd);
   ['pos','rot','scl'].forEach(function(g){
    fields[g].forEach(function(inp,idx){
-    inp.addEventListener('pointerdown',function(){ dragging=1; applyRailWidth(); if(pw) pw.style.setProperty('display','none','important') });
-    ['pointerup','pointercancel','blur'].forEach(function(ev){ inp.addEventListener(ev,function(){ dragging=0; applyRailWidth(); if(pw) pw.style.removeProperty('display') }) });
+    inp.addEventListener('pointerdown',function(){ dragging=1; applyRailWidth(); if(window.__perf3)window.__perf3.dragStart(); if(pw) pw.style.setProperty('display','none','important') });
+    ['pointerup','pointercancel','blur'].forEach(function(ev){ inp.addEventListener(ev,function(){ dragging=0; applyRailWidth(); if(window.__perf3)window.__perf3.dragEnd(); if(pw) pw.style.removeProperty('display') }) });
     inp.addEventListener('input',function(){
      if(!SEL)return;
      var v=parseFloat(inp.value); if(!isFinite(v))return;
