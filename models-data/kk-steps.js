@@ -274,6 +274,7 @@
   var back=mk('button','ks-back',step);back.type='button';back.innerHTML=svg(IC.back)+'<span>أدوات النمذجة</span>';
   var cats=mk('div','ks-cats',step);
   var matRow=null; // the swatch line, created on the first material step: it sits on its own line inside the step row
+  var matMode=null,matSuppress=false; // the mode the material step was opened in, and whether the app left it open by mistake
   /* الجودة helpers: the cinema panel has no id, so it is found by its own title text once and then
      remembered. Nothing here reimplements quality; it presses the app's own button. */
   function cinePanel(){
@@ -511,7 +512,18 @@
       their handlers come with them, and each one remembers the panel it came from. */
    var mtp=document.getElementById('mtp');
    var lp=document.getElementById('lp');
-   var matOpen=!!(openEl&&openEl.id==='mtp');
+   /* The app does not always clear its own current-panel marker when the mode changes: switching to نمذجة
+      with خامات open left rs-cur on #mtp, so this row kept the swatches up and the step row grown over a step
+      that was gone, which is the state he filmed. The mode the step was opened in is remembered, and a mode
+      change counts as the step closing until the app clears the marker or the step is opened again. */
+   var activeMode=null;
+   try{var onT=document.querySelector('#rs-modes button.on');activeMode=onT?(onT.getAttribute('data-k')||null):null}catch(e){}
+   var rawMat=!!(openEl&&openEl.id==='mtp');
+   if(!rawMat){matSuppress=false;matMode=null}
+   else if(matMode===null)matMode=activeMode;
+   else if(activeMode!==matMode)matSuppress=true;
+   else matSuppress=false; // back in the mode the step belongs to: the marker is trustworthy again
+   var matOpen=rawMat&&!matSuppress;
    matOpenNow=matOpen;
    if(!matOpen)matMore=false;
    if(!(openEl&&openEl.id==='lp'))lightMore=false;
@@ -712,8 +724,9 @@
     matRow.style.display='flex';
     step.classList.add('mat2');card.classList.add('mat2');
    }else{
+    /* unconditional on every pass: whatever the app forgot, the closed state is rebuilt from scratch here */
     sw.style.display='none';
-    if(matRow.style.display!=='none'){matRow.style.display='none';if(sw.parentElement!==bar)bar.appendChild(sw)}
+    if(matRow){matRow.style.display='none';if(sw.parentElement!==bar)bar.appendChild(sw)}
     step.classList.remove('mat2');card.classList.remove('mat2');
    }
    cats.style.display=listRow?'flex':'none';
