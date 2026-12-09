@@ -566,9 +566,26 @@
      });
      sw.__sig=ssig;
     }
+    /* md-mat paints the 45 thumbnails after the panel opens, two per tick, and this row does not show the
+       app's swatch canvases: it draws copies of them with drawImage. The pixels therefore land after the
+       chips are built and the copies would stay blank. window.__swPainted counts md-mat's paints, so when
+       it moves the copies are redrawn in place from their own source canvases. Rebuilding the row here
+       instead would recreate 45 canvases and re-attach 45 listeners on every tick, which costs more than
+       the slow paint it is meant to cover. On a build without md-mat's change the counter stays 0 and
+       nothing here runs. */
+    var swPainted=window.__swPainted|0;
+    if(sw.__painted!==swPainted){
+     sw.__painted=swPainted;
+     for(var si=0;si<sw.children.length&&si<swBtns.length;si++){
+      var dcv=sw.children[si].firstChild,dsrc=swBtns[si].querySelector('canvas');
+      if(dcv&&dcv.tagName==='CANVAS'&&dsrc){
+       try{var dcx=dcv.getContext('2d');dcx.clearRect(0,0,dcv.width,dcv.height);dcx.drawImage(dsrc,0,0,dcv.width,dcv.height)}catch(e){}
+      }
+     }
+    }
    }else{
     if(mmir.__sig){mmir.__sig='';mmir.innerHTML=''}
-    if(sw.__sig){sw.__sig='';sw.innerHTML=''}
+    if(sw.__sig){sw.__sig='';sw.innerHTML='';sw.__painted=-1}
    }
    mmir.style.display=(matOpen&&mtp)?'flex':'none';
    /* الإضاءة keeps its own panel intact and gets mirrors in the step row instead: moving #lp's
