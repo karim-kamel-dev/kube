@@ -603,6 +603,46 @@
  }
  /* the app reserves canvas space for its own bar; the shell publishes the inset of its clean rectangle
     instead, so the fit and the renderer size follow the shell's surfaces, not #ed-bar */
+ /* the fit the document asks for: 70% of the smaller side of the clean rectangle, capped so the model
+    never leaves it vertically. kvView was only ever referenced by this shell, never defined, so every
+    kvView.fit() call was a no-op - this is its first real implementation. */
+ window.kvView=(function(){
+  function modelBox(){
+   try{ var s=(window.edApi&&edApi.isOn&&edApi.isOn())?edApi.screen():null;
+    if(s&&s.length){var a=1e9,b=1e9,c=-1e9,d=-1e9;
+     s.forEach(function(p){a=Math.min(a,p[0]);c=Math.max(c,p[0]);b=Math.min(b,p[1]);d=Math.max(d,p[1])});
+     return {x:a,y:b,w:c-a,h:d-b}} }catch(e){}
+   return selScreen();
+  }
+  function wpp(){
+   var cam=window.camera, ctl=window.controls; if(!cam||!ctl||!ctl.target)return null;
+   var dd=cam.position.distanceTo(ctl.target)||1;
+   return 2*Math.tan((cam.fov*Math.PI/180)/2)*dd/(innerHeight||784);
+  }
+  function pan(dx,dy){
+   var cam=window.camera, ctl=window.controls, k=wpp(); if(!cam||!ctl||!k)return;
+   var right=new THREE.Vector3().setFromMatrixColumn(cam.matrix,0);
+   var up=new THREE.Vector3().setFromMatrixColumn(cam.matrix,1);
+   var off=right.multiplyScalar(-dx*k).add(up.multiplyScalar(dy*k));
+   cam.position.add(off); if(ctl.target)ctl.target.add(off);
+  }
+  function fit(targetPx){
+   var cam=window.camera, ctl=window.controls; if(!cam||!ctl||!ctl.target)return null;
+   var r=cleanRect(), m=modelBox(); if(!m||!m.w)return null;
+   var availH=Math.max(120,Math.round(r.h-24));
+   var target=Math.min(targetPx||0.7*Math.min(r.w,availH), Math.round(availH*0.85));
+   var cur=Math.max(m.w,m.h)||1, f=target/cur;
+   var off=cam.position.clone().sub(ctl.target).multiplyScalar(1/f);
+   cam.position.copy(ctl.target.clone().add(off));
+   try{ cam.updateProjectionMatrix() }catch(e){}
+   var m2=modelBox();
+   if(m2&&m2.w){ pan((r.x+r.w/2)-(m2.x+m2.w/2),(r.y+r.h/2)-(m2.y+m2.h/2)) }
+   try{ if(window.__kubeRender&&__kubeRender.requestDraw)__kubeRender.requestDraw() }catch(e){}
+   var m3=modelBox();
+   return {rect:r,target:Math.round(target),before:m,after:m3};
+  }
+  return {fit:fit,userMoved:function(){return false},clearUserMoved:function(){}};
+ })();
  try{ window.__kvInset=function(){ var r=cleanRect(); return Math.max(0, Math.round((innerHeight||784)-(r.y+r.h))) } }catch(e){}
  function selScreen(){
   try{
