@@ -449,10 +449,12 @@ try{window.kkModes=MODES;window.kkRunT=runT}catch(e){}
   '#kv-window-props .in{display:none;flex-direction:column;flex:0 0 auto;width:100%;box-sizing:border-box;padding:0 8px;direction:rtl}',
   '#kv-window-props[data-in="1"] .in{display:flex}',
   '#kv-window-props[data-in="1"] .bd{display:none!important}',
-  '#kv-window-props .in .vrow{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:8px;width:224px;box-sizing:border-box}',
+  /* gen 39 #4: name 56 + 4 + unit 20 + 4 + cell 92 + 4 + sign 44 = 224, so nothing floats and the number
+    sits against its unit: name 188..244, unit 164..184, cell 68..160, sign 20..64 */
+  '#kv-window-props .in .vrow{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:4px;width:224px;box-sizing:border-box;justify-content:flex-start}',
   '#kv-window-props .in .vrow .l{flex:0 0 56px;font:500 13px/19px '+FONT+';color:#c7d2e0;text-align:right}',
   '#kv-window-props .in .vrow .u{flex:0 0 20px;font:400 11px/16px '+FONT+';color:#9BA7B7;text-align:center}',
-  '#kv-window-props .in .vrow .numb{margin-inline-start:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}',
+  '#kv-window-props .in .vrow .numb{flex:0 0 92px;width:92px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}',
   '#kv-window-props .in .vrow .numb .ax{font:600 10px/12px '+FONT+';color:#9BA7B7}',
   '#kv-window-props .in .vrow .b{font:500 13px/16px '+FONT+';color:#dbe6f2;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}',
   '#kv-window-props .in .vrow .sgn{width:44px;height:44px;flex:0 0 44px;box-sizing:border-box;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(0,0,0,.26);color:#dbe6f2;font:600 15px/20px '+FONT+';padding:0}',
