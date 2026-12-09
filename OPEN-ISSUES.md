@@ -234,3 +234,19 @@ exactly where they were, and the cut cylinder keeps 74V/120E/50F/144T across the
 Known and left alone on purpose: `geoDump` rounds every position to three decimals, so an edited
 shape comes back up to half a millimetre off. What depended on that precision - matching a saved
 point to a vertex - now rides on vertex indices instead, and the owner is on a metered plan.
+
+## 9. The inset ring came back as one n-gon (fixed 2026-12-09)
+
+Inset on a cube face wrote its border as eight triangles and only marked the inner edge as a seam, so
+the coplanar merge folded the four border quads into one 8-gon: 12V/16E/7F/20T with one n-gon, where a
+face inset is one inner quad and four quads around it.
+
+The border quads hang on two more edges each - the spokes from an outer corner to its inner corner -
+and nothing marked those, so the merge had nothing to stop at. The inset now adds them with the inner
+edge. Measured on a cube face: 12V/20E/10F/20T, all ten faces four-sided, 0 open, 0 flipped, 0
+non-manifold.
+
+Two adjacent coplanar faces in one region inset are better but not clean: 18V/35E/19F/32T with eight
+faces still three-sided and one 6-gon. Before the change that case read 16V/20E/9F/30T with four
+non-manifold edges, so it is no longer broken, but it is not the two inner quads and six border quads
+it should be.

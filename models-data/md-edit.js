@@ -3038,7 +3038,13 @@ function insetRegion(fct){
    if(ao<0||bo<0||ai>=0||bi>=0)continue;
    rec.tris.push({a:ao,b:bo,c:bi,mat});
    rec.tris.push({a:ao,b:bi,c:ai,mat});
+   // the inner edge and the two spokes are what the four border quads hang on. The inner edge alone
+   // keeps the inner face apart, but the quads either side of a spoke are coplanar and the merge folds
+   // them into one n-gon: a cube face inset read 7 faces (one inner quad and one 8-gon ring) instead of
+   // 10 (the inner quad and four quads), measured 2026-12-09.
    seams.add(skey(inner.get(a),inner.get(b)));
+   seams.add(skey(core.V[a].p,inner.get(a)));
+   seams.add(skey(core.V[b].p,inner.get(b)));
   }
   F0.t.forEach(ti=>rec.skip.add(core.T[ti].g));
  });
