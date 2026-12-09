@@ -3,8 +3,10 @@
 "use strict";
 if(window.vidApi)return;
 const $=id=>document.getElementById(id);
-const SRC_HD=['models-data/vid-demo.webm','models-data/vid-demo.mp4'];
-const SRC_SD=['models-data/vid-demo-360.webm'];
+// مفيش كليب ديمو في البناء: الملفات دي مش في الريبو، وطلبها كان بيطلع 404 ورسالة غلط للمستخدم.
+// الشاشة بتبدأ فاضية، والبانل بيطلب من المستخدم يختار فيديو من جهازه.
+const SRC_HD=[];
+const SRC_SD=[];
 let objs=[],panel=null,ready=false,frames=0,swaps=0,manualPause=false,userURL=null,note='';
 const pool={};                 // {hd:{v,tex}, sd:{v,tex}}
 const recs=[];                 // سجلات الحفظ
@@ -43,6 +45,7 @@ function getSlot(q){
   if(pool[q])return pool[q];
   const v=document.createElement('video');
   const list=(q==='user'&&userURL)?[userURL]:(q==='sd'?SRC_SD:SRC_HD);
+  if(!list.length){setNote('مفيش فيديو محمّل — دوس «فيديو من جهازك» واختار ملف.');return null}
   list.forEach(u=>{const s=document.createElement('source');s.src=u;v.appendChild(s)});
   v.loop=true;v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.crossOrigin='anonymous';
   v.style.cssText='position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px';
@@ -89,6 +92,7 @@ function wantQ(mesh){                     // دقة حسب حجم السطح ع�
 }
 function setQ(mesh,q){
   const s=getSlot(q);
+  if(!s)return;
   if(mesh.material.map!==s.tex){mesh.material.map=s.tex;mesh.material.needsUpdate=true;swaps++}
   mesh.userData.q=q;
   const p=s.v.play();if(p&&p.catch)p.catch(()=>{});
@@ -120,7 +124,7 @@ function fitScreen(mesh,kind,aspect){
 function addScreen(kind,q){
   kind=(kind==='curved')?'curved':'flat';
   const s=getSlot(q||'hd');
-  const m=new THREE.MeshBasicMaterial({map:s.tex,side:THREE.DoubleSide,toneMapped:false});
+  const m=new THREE.MeshBasicMaterial({map:s?s.tex:null,side:THREE.DoubleSide,toneMapped:false});
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m);
   fitScreen(mesh,kind,vidAspect());
   mesh.name=(kind==='curved')?'شاشة منحنية':'شاشة مسطحة';
@@ -153,7 +157,7 @@ function setShape(kind){
 function addCube(q){
   const s=getSlot(q||'hd');
   const g=new THREE.BoxGeometry(0.9,0.9,0.9);
-  const m=new THREE.MeshBasicMaterial({map:s.tex,toneMapped:false});
+  const m=new THREE.MeshBasicMaterial({map:s?s.tex:null,toneMapped:false});
   const mesh=new THREE.Mesh(g,m);
   mesh.name='فيديو مكعب';
   mesh.userData.q=q||'hd';
@@ -170,10 +174,10 @@ function addCube(q){
 }
 function play(){
   manualPause=false;
-  Object.keys(pool).forEach(q=>{const p=pool[q].v.play();if(p&&p.catch)p.catch(()=>{})});
+  Object.keys(pool).forEach(q=>{const s=pool[q];if(!s||!s.v)return;const p=s.v.play();if(p&&p.catch)p.catch(()=>{})});
   return true;
 }
-function pause(){manualPause=true;Object.keys(pool).forEach(q=>pool[q].v.pause());return true}
+function pause(){manualPause=true;Object.keys(pool).forEach(q=>{const s=pool[q];if(s&&s.v)s.v.pause()});return true}
 
 // إيقاف الفيديو لما كل سطح بيستخدمه يخرج من الكادر
 const fr=new THREE.Frustum(),mtx=new THREE.Matrix4(),sph=new THREE.Sphere();
@@ -273,6 +277,7 @@ function buildPanel(){
     +'</div><div id="vnote" style="margin-top:6px;color:#7b8ba3;font-size:11px">الفيديو صامت (شرط التشغيل التلقائي). مقاس الشاشة على مقاس الفيديو نفسه.</div>';
   document.documentElement.appendChild(panel);
   if(note)setNote(note);
+  else if(!userURL)setNote('اختار فيديو من جهازك الأول — مفيش كليب جاهز في التطبيق.');
   $('vsh-flat').onclick=()=>setShape('flat');
   $('vsh-curved').onclick=()=>setShape('curved');
   $('vsh-cube').onclick=()=>setShape('cube');
