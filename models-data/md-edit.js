@@ -312,13 +312,19 @@ function buildCore(ms){
    rebuild.set(fi,{rep,m:src?src.m:null,g:src?src.g:0});
   });
   if(rebuild.size){
-   const keepT=[],keepF=[];
-   T.forEach((t,ti)=>{const fi=fOf[ti];if(rebuild.has(fi))return;keepT.push(t);keepF.push(fi)});
+   const keepT=[],keepF=[],tmap=new Array(T.length).fill(-1),fresh=new Map();
+   T.forEach((t,ti)=>{const fi=fOf[ti];if(rebuild.has(fi))return;
+    tmap[ti]=keepT.length;keepT.push(t);keepF.push(fi)});
    rebuild.forEach((r,fi)=>{
     const idx=[];
     r.rep.forEach(q=>{idx.push(keepT.length);keepF.push(fi);
      keepT.push({v:q.v,n:q.n,g:r.g,m:r.m})});
-    F[fi].t=idx;
+    fresh.set(fi,idx);
+   });
+   // every face's triangle list is renumbered, not just the rebuilt ones: the kept triangles moved
+   // down when the replaced ones were dropped
+   F.forEach((f,fi)=>{
+    f.t=fresh.has(fi)?fresh.get(fi):f.t.map(ti=>tmap[ti]).filter(i=>i>=0);
    });
    T.length=0;keepT.forEach(t=>T.push(t));
    fOf.length=0;keepF.forEach(v=>fOf.push(v));
