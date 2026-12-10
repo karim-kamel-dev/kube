@@ -29,7 +29,8 @@
  var ERR_CAP=25;      // errors the report carries
  var TRAIL_CAP=14;    // taps the report carries
  var NOTE_CAP=20;     // notes he wrote, kept one under the other
- var LOG_KEY='kk_diag_log_v1', NOTE_KEY='kk_diag_notes_v1';
+ var LOG_KEY='kk_diag_log_v1', NOTE_KEY='kk_diag_notes_v1', BUILD_KEY='kk_diag_build_v1';
+ var bootT=Date.now();   // everything before this belongs to an earlier load, not to this session
  var errs=[], trail=[], notes=[];
  var btn=null, badge=null, panel=null, ta=null, noteIn=null, vals=[], msgEl=null, shareBtn=null;
  var notesBox=null, notesHd=null;
@@ -40,8 +41,18 @@
 
  /* ---------- the log ---------- */
  function store(){try{localStorage.setItem(LOG_KEY,JSON.stringify(errs))}catch(e){}}
+ function buildId(){try{return (window.KKV||'?')+'|'+(stamps()||'')}catch(e){return '?'}}
  function restore(){
   try{
+   // an error kept from another build says nothing about this one, and a badge that carries it
+   // reads as "errors now" when it is a running total. Drop the log when the build changed.
+   var cur=buildId();
+   if(localStorage.getItem(BUILD_KEY)!==cur){
+    localStorage.removeItem(LOG_KEY);
+    try{localStorage.setItem(BUILD_KEY,cur)}catch(e){}
+    errs=[];
+    return;
+   }
    var a=JSON.parse(localStorage.getItem(LOG_KEY)||'[]');
    if(a&&a.length)errs=a.slice(-ERR_CAP);
   }catch(e){}
@@ -89,7 +100,7 @@
  function badgePaint(){
   if(!badge)return;
   var n=0;
-  for(var i=0;i<errs.length;i++)if(errs[i].k!=='كونسول')n++;
+  for(var i=0;i<errs.length;i++)if(errs[i].k!=='كونسول'&&errs[i].t>=bootT)n++;
   badge.textContent=n>99?'99+':String(n);
   badge.style.display=n?'block':'none';
  }
@@ -453,6 +464,11 @@
   var now=new Date(), L=[];
   var real=[], con=[], nch=[];
   errs.forEach(function(e){(e.k==='كونسول'?con:(e.k==='مفيش تغيير'?nch:real)).push(e)});
+  // this load's errors first: the log can carry lines from an earlier load of the same build, and
+  // those are not what he is reporting
+  var older=real.filter(function(e){return e.t<bootT});
+  real=real.filter(function(e){return e.t>=bootT});
+  nch=nch.filter(function(e){return e.t>=bootT});
   L.push('تقرير kube');
   L.push(ymd(now)+' · '+hhmmss(now.getTime())+' · '+(window.KKV||'')+' · ready-room-v2.html');
   var st=stamps();
@@ -484,7 +500,7 @@
    L.push('قبل ما تبعت التقرير، عشان جيت هَب بيخلي المتصفح يستعمل نسخة قديمة ١٠ دقايق.');
    L.push('');
   }
-  L.push('— أخطاء ('+real.length+'):');
+  L.push('— أخطاء الجلسة ('+real.length+'):');
   if(!real.length)L.push('مفيش');
   var shownMasked=0;
   real.forEach(function(e,i){
@@ -498,6 +514,11 @@
    }
    if(e.d)(e.d||'').split('\n').forEach(function(x){if(x)L.push('   '+x.slice(0,180))});
   });
+  if(older.length){
+   L.push('');
+   L.push('— من تحميلات قبل كده ('+older.length+') · مش عن النسخة اللي شغالة دلوقتي:');
+   older.slice(-6).forEach(function(e){L.push(hhmmss(e.t)+' · '+e.k+' · '+String(e.m).slice(0,90))});
+  }
   L.push('');
   L.push('— لمسات مفيش بعدها تغيير ('+nch.length+'):');
   if(!nch.length)L.push('مفيش');
@@ -572,7 +593,7 @@
   if(ta)ta.value=report();
   // the chip counts real errors only: a tap that changed nothing is not an error, and a chip
   // reading «أخطاء 1» over a report that says «مفيش» would teach him to distrust the count
-  var real=0;errs.forEach(function(e){if(e.k!=='كونسول'&&e.k!=='مفيش تغيير')real++});
+  var real=0;errs.forEach(function(e){if(e.k!=='كونسول'&&e.k!=='مفيش تغيير'&&e.t>=bootT)real++});
   if(vals[0])vals[0].textContent=window.KKV||'—';
   if(vals[1])vals[1].textContent='أخطاء '+real;
   if(vals[2])vals[2].textContent='لمسات '+trail.length;
