@@ -3,7 +3,12 @@
 "use strict";
 if(window.__kkSave)return;window.__kkSave=1;
 const SHARE_ON=false;   // لينك المشاركة (المرحلة ب) — يتفتح بعد موافقة كريم
-const DB='kkroom',ST='snaps',KEEP=10,MAXB=15*1024*1024;
+/* KEEP is this session's working history (40 ticks at the 2.5 s cadence is about a minute and a half of
+   work); OLDKEEP is how many records of an earlier session survive once the restore prompt is answered. */
+const DB='kkroom',ST='snaps',KEEP=40,OLDKEEP=10,MINCUR=5,MAXB=15*1024*1024;
+/* records carry the session that wrote them, so a reload can tell its own ticks from the ones that came
+   before it. answered flips the moment the restore prompt is answered either way (رجّع or جديد). */
+const SID=Date.now();let answered=false;
 const $=id=>document.getElementById(id);
 /* تثبيت مكان شريط الحفظ فوق أي ستايل تاني */
 (function(){const st=document.createElement('style');st.id='kksvcss';
@@ -98,11 +103,11 @@ function list(){
    o.style.cssText='position:fixed;left:8px;right:8px;top:170px;max-height:46vh;overflow:auto;z-index:2147481500;background:#0b1116;border:1px solid #2a3648;border-radius:12px;padding:8px;direction:rtl;color:#cfe0f5;font-size:12px';
    document.body.appendChild(o)}
   if(o.style.display!=='none'&&o.innerHTML){o.style.display='none';return}
-  o.style.display='block';o.innerHTML='<b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة (آخر '+KEEP+')</b>';
+  o.style.display='block';o.innerHTML='<b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة (آخر '+KEEP+' من الجلسة دي + '+OLDKEEP+' من اللي قبلها)</b>';
   all().then(a=>{
     if(!a.length){o.innerHTML+='<div style="color:#8fa3bd">مفيش نسخ لسه — أول تعديل بيتحفظ لوحده.</div>';return}
     a.forEach(r=>{const d=document.createElement('div');d.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #1d2733';
-      const s=document.createElement('span');s.textContent=hhmm(r.t)+' · '+kb(r.size||0);s.style.cssText='flex:1';
+      const s=document.createElement('span');s.textContent=hhmm(r.t)+' · '+kb(r.size||0)+(r.s&&r.s!==SID?' · جلسة قبلها':'');s.style.cssText='flex:1';
       const b=document.createElement('button');b.textContent='رجّع';b.style.cssText='border:1px solid #2f8a4e;background:#1f5c33;color:#dfffe9;border-radius:7px;padding:3px 8px;font-size:11px';
       b.onclick=()=>restore(r);
       d.appendChild(s);d.appendChild(b);o.appendChild(d)});
@@ -115,6 +120,7 @@ function restore(r){
     if(!window.loadRoom)return toast('التحميل مش جاهز');
     loadRoom(JSON.parse(JSON.stringify(r.data)));
     last=JSON.stringify(r.data);
+    answerPrompt();
     toast('✅ رجعت نسخة '+hhmm(r.t)+((r.data&&r.data.LOST&&r.data.LOST.length)?' — ناقصها '+lostText(r.data.LOST):''),r.data&&r.data.LOST&&r.data.LOST.length?9000:3000);
   }catch(e){toast('مش عرفت أرجّع النسخة: '+e.message,5000)}
 }
@@ -161,6 +167,19 @@ async function fromHash(){
 }
 
 /* ---------- الحفظ التلقائي ---------- */
+async function prune(a){
+  const cur=a.filter(r=>r.s===SID),old=a.filter(r=>r.s!==SID);
+  const keepC=cur.slice(0,KEEP);
+  /* the earlier session's records are the only copy of the work from before a freeze. While the prompt is
+     unanswered they are all kept; answering it is what lets them go. */
+  const keepO=answered?old.slice(0,OLDKEEP):old.slice();
+  let bytes=keepC.concat(keepO).reduce((n,r)=>n+(r.size||0),0);
+  while(bytes>MAXB&&keepC.length>MINCUR){const r=keepC.pop();bytes-=r.size||0}
+  while(bytes>MAXB&&keepO.length>1){const r=keepO.pop();bytes-=r.size||0}
+  const keep=new Set(keepC.concat(keepO).map(r=>r.id));
+  for(const r of a)if(!keep.has(r.id))await del(r.id);
+  return keepC.length+keepO.length;
+}
 async function save(){
   if(saving)return;
   const d=snap();if(!d)return;
@@ -168,14 +187,14 @@ async function save(){
   if(js===last){paintLost();return}
   saving=true;
   const t0=performance.now();
-  const done=await put({t:Date.now(),size:js.length,data:d});
+  const done=await put({t:Date.now(),size:js.length,data:d,s:SID});
   const ms=Math.round(performance.now()-t0);
   if(done){last=js;lastT=Date.now();
     const a=await all();
-    for(const r of a.slice(KEEP))await del(r.id);
-    if(note)note.textContent='💾 محفوظ '+hhmm(lastT)+' · '+a.slice(0,KEEP).length+' نسخ';
+    const n=await prune(a);
+    if(note)note.textContent='💾 محفوظ '+hhmm(lastT)+' · '+n+' نسخ';
     paintLost();
-    if(cnt)cnt.textContent='🕘 النسخ ('+Math.min(a.length,KEEP)+')';
+    if(cnt)cnt.textContent='🕘 النسخ ('+n+')';
   }
   saving=false;
   if(ms>400&&gap<12000){gap=Math.min(12000,gap*2);restart()}
@@ -187,6 +206,8 @@ function paintLost(){
     if(!w){w=document.createElement('span');w.id='kksvlost';w.style.cssText='display:block;color:#ffb86b;font-size:11px;margin:0 4px';note.after(w)}
     w.textContent='⚠️ '+lostText(l)}catch(e){}
 }
+/* the prompt is answered: an earlier session's records may now be trimmed like any other */
+function answerPrompt(){answered=true;all().then(a=>prune(a)).catch(()=>{})}
 function restart(){if(iv)clearInterval(iv);iv=setInterval(save,gap)}
 async function boot(){
   const okdb=await open();
@@ -194,10 +215,11 @@ async function boot(){
   if(!okdb){if(note)note.textContent='⚠️ الحفظ التلقائي مقفول في المتصفح ده';return}
   const fromLink=await fromHash();
   const a=fromLink?[]:await all();
-  if(cnt)cnt.textContent='🕘 النسخ ('+Math.min(a.length,KEEP)+')';
+  answered=!a.length;
+  if(cnt)cnt.textContent='🕘 النسخ ('+a.length+')';
   if(a.length){
     const r=a[0];
-    setTimeout(()=>toast('💾 فيه شغل محفوظ تلقائياً من '+hhmm(r.t)+' — ترجعه؟',0,[['رجّع',()=>restore(r)],['جديد',()=>{seedLast();if(note)note.textContent='✨ مشهد جديد فاضي'}]]),2200);
+    setTimeout(()=>toast('💾 فيه شغل محفوظ تلقائياً من '+hhmm(r.t)+' — ترجعه؟',0,[['رجّع',()=>restore(r)],['جديد',()=>{answerPrompt();seedLast();if(note)note.textContent='✨ مشهد جديد فاضي'}]]),2200);
   }
   // The baseline is what is on screen now, never a stored copy: the screen shows the default scene until
   // the user takes a stored one. Seeded from the store (or left as '') the first tick read the screen as a
