@@ -835,6 +835,17 @@ function paintMarks(){
  if(!root)return;
  if(mL){try{root.remove(mL);mL.geometry.dispose()}catch(e){}mL=null}
  if(!core||(!sharps.size&&!seams.size))return;
+ /* A mark is stored as the pair of points it runs between, and a cut splits the edge under it: the
+    old pair then names no edge of the body any more. Those dead pairs stayed in the sets for good -
+    measured on a cube, twelve seams carried through three rounds of subdivide and one full mark of
+    every edge left the seam set holding 952 pairs for a body of 768 edges. The draw already walked
+    every edge, so the sets are pruned to the edges that exist here, where the cost is already paid. */
+ {
+  const live=new Set();
+  core.E.forEach(e=>{const A=core.V[e.a],B=core.V[e.b];if(A&&B)live.add(skey(A.p,B.p))});
+  if(live.size){seams.forEach(k=>{if(!live.has(k))seams.delete(k)});
+   sharps.forEach(k=>{if(!live.has(k))sharps.delete(k)})}
+ }
  const pos=[],col=[];
  const cSharp=new THREE.Color(0xFFD479),cSeam=new THREE.Color(0x3DDC84);
  const push=(a,b,c)=>{pos.push(a.x,a.y,a.z,b.x,b.y,b.z);for(let i=0;i<2;i++)col.push(c.r,c.g,c.b)};
@@ -982,8 +993,42 @@ function selApplyCircle(cx,cy,rad,add,k){
 }
 // Blender's Ctrl+L: everything connected to what is selected, through the edges, and nothing else.
 // The mesh is walked as one graph, so a welded body comes back whole and a separate part stays out.
+// Select linked, on the half-edge layer: the faces reachable from the selection across shared edges,
+// with a seam stopping the walk, because a seam is a real border in the face layer and the selection
+// has to agree with the mark. The old version unioned every edge's two ends, so two faces that only
+// meet at a corner came out linked, and a seam had no effect at all: on a closed body it answered the
+// whole body whatever was marked. It stays as the fallback for a mesh the layer does not cover.
 function selLinked(){
  if(!core)return 0;
+ const km=selKindNow();
+ const o=core.osh;
+ if(o&&o.F.length){
+  const seeds=new Set();
+  selF.forEach(fi=>{const i=o.faceOf[fi];if(i>=0)seeds.add(i)});
+  selE.forEach(ei=>{const e=core.E[ei];if(!e)return;const oei=oshEdgeOfCorePair(e.a,e.b);
+   if(oei<0)return;const E0=o.E[oei];if(E0.f0>=0)seeds.add(E0.f0);if(E0.f1>=0)seeds.add(E0.f1)});
+  selV.forEach(vi=>{(core.vf[vi]||[]).forEach(ti=>{const fi=core.fOf[ti];const i=o.faceOf[fi];if(i>=0)seeds.add(i)})});
+  if(!seeds.size){try{if(window.toast)toast('اختار حاجة الأول، وبعدها «متصل»')}catch(e){}return 0}
+  const seamOf=oei=>{const E0=o.E[oei];if(!E0)return false;
+   const va=core.V[o.V[E0.a].v],vb=core.V[o.V[E0.b].v];
+   return !!(va&&vb&&seams.has(skey(va.p,vb.p)))};
+  const seen=new Set(seeds),q=[...seeds];
+  while(q.length){const f=o.F[q.pop()];if(!f)continue;
+   for(let i=0;i<f.e.length;i++){const oei=f.e[i];if(seamOf(oei))continue;
+    const E0=o.E[oei];[E0.f0,E0.f1].forEach(nf=>{if(nf>=0&&!seen.has(nf)){seen.add(nf);q.push(nf)}})}}
+  const faceList=[];seen.forEach(i=>{const cf=o.F[i]&&o.F[i].tri;if(cf>=0&&cf!==undefined)faceList.push(cf)});
+  let n=0;
+  if(km==='f'){faceList.forEach(fi=>{if(!selF.has(fi)){selF.add(fi);n++}})}
+  else if(km==='v'){const vs=new Set();
+   faceList.forEach(fi=>{(core.loopOf(fi)||[]).forEach(v=>vs.add(v))});
+   vs.forEach(v=>{if(!selV.has(v)){selV.add(v);n++}})}
+  else{const es=new Set();
+   seen.forEach(i=>{const f=o.F[i];if(!f)return;f.e.forEach(oei=>{const ce=oshCoreEdge(oei);if(ce>=0)es.add(ce)})});
+   es.forEach(ei=>{if(!selE.has(ei)){selE.add(ei);n++}})}
+  selMark(km);paintSel();hud();
+  try{if(window.toast)toast('متصل · '+n+' '+selKindName(km))}catch(e){}
+  return n;
+ }
  const par=new Map();core.V.forEach((v,i)=>par.set(i,i));
  const find=v=>{let r=v;while(par.get(r)!==r)r=par.get(r);while(par.get(v)!==r){const n=par.get(v);par.set(v,r);v=n}return r};
  const uni=(a,b)=>{const x=find(a),y=find(b);if(x!==y)par.set(x,y)};
@@ -1049,7 +1094,27 @@ function selArmPaint(){
 // What "the selected edges" means for a mark: the edges themselves when edges are selected, and every
 // edge of the selected faces when faces are. Marking edges one by one is not something a finger can
 // do, and the edges of what is selected is the only reading that never answers "nothing to mark".
+// ---- the half-edge layer as the answer for edge identity ----
+// The rest of the editor holds an edge as an index into core.E, and the half-edge layer holds it as a
+// pair of face corners. These two read one from the other, so a tool can ask "which edge is this?" in
+// constant time instead of walking every edge of the body (the old edgeIndexOf below did exactly that,
+// once per boundary edge, which is O(boundary x edges) on a real model).
+function oshCoreEdge(oei){
+ const o=core&&core.osh;if(!o)return -1;
+ const e=o.E[oei];if(!e)return -1;
+ const A=o.V[e.a].v,B=o.V[e.b].v;
+ const ei=core.emap.get(A<B?A+'_'+B:B+'_'+A);
+ return ei===undefined?-1:ei;
+}
+function oshEdgeOfCorePair(a,b){
+ const o=core&&core.osh;if(!o)return -1;
+ const k=a<b?a+'_'+b:b+'_'+a;
+ const ei=o.ekey.get(k);
+ return ei===undefined?-1:ei;
+}
 function edgeIndexOf(a,b){
+ const o=core&&core.osh;
+ if(o){const k=a<b?a+'_'+b:b+'_'+a;const ei=core.emap.get(k);return ei===undefined?-1:ei}
  for(let i=0;i<core.E.length;i++){const e=core.E[i];if((e.a===a&&e.b===b)||(e.a===b&&e.b===a))return i}
  return -1;
 }
@@ -1057,6 +1122,20 @@ function selEdgeList(){
  const out=[];
  if(selE.size){selE.forEach(i=>out.push(i));return out}
  if(!selF.size)return out;
+ const o=core.osh,seen=new Set();
+ if(o&&o.F.length){
+  let covered=true;
+  selF.forEach(fi=>{if(o.faceOf[fi]<0)covered=false});
+  if(covered){
+   // every edge of the selected faces, the inside ones too: on a whole-body selection the border is
+   // empty, and a press that answers "nothing to mark" on a full selection reads as a broken tool
+   selF.forEach(fi=>{
+    const f=o.F[o.faceOf[fi]];
+    f.e.forEach(oei=>{const ce=oshCoreEdge(oei);if(ce>=0&&!seen.has(ce)){seen.add(ce);out.push(ce)}});
+   });
+   return out;
+  }
+ }
  const cnt=new Map(),dirE=new Map();
  selF.forEach(fi=>{const F0=core.F[fi];if(!F0)return;
   F0.t.forEach(ti=>{const t=core.T[ti];if(!t)return;
