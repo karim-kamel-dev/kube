@@ -16,7 +16,7 @@
 "use strict";
 module.exports = [
   {
-    ignores: ["node_modules/**", "models-data/kk-start-1.js", "models-data/kk-start-2.js", "models-data/kk-start-3.js", "**/*.min.js", "models-data/md-fflate.js"],
+    ignores: ["node_modules/**", "models-data/kk-start-1.js", "models-data/kk-start-2.js", "models-data/kk-start-3.js", "**/*.min.js", "models-data/md-fflate.js", "vendor/**"],
   },
   {
     files: ["**/*.js"],

@@ -52,6 +52,24 @@ try{
 // بيانات قابلة للتعديل (رؤوس موحّدة + أضلاع + أوش + جيران) قبل أي أداة.
 (function(){
 if(window.edApi||typeof THREE==='undefined'||typeof cam==='undefined'||typeof S==='undefined')return;
+/* three-mesh-bvh, vendored next to the app (models-data/three-mesh-bvh.js, the package's own UMD build).
+   A tap has to find the triangle under the finger, and the plain raycaster walks every triangle of
+   every mesh to do it: on a heavy body that is most of the cost of the tap. The library's own
+   acceleratedRaycast replaces the mesh raycast and falls back to three's when a geometry has no tree,
+   so nothing changes for a mesh the tree was never built for. */
+const BVH=(window.MeshBVHLib&&window.MeshBVHLib.MeshBVH)?window.MeshBVHLib:null;
+// three's own raycast, kept so a test can put it back and measure the two paths on the same body
+const RAWRAYCAST=(THREE.Mesh&&THREE.Mesh.prototype)?THREE.Mesh.prototype.raycast:null;
+try{if(BVH&&THREE.Mesh&&THREE.Mesh.prototype.raycast!==BVH.acceleratedRaycast)
+ THREE.Mesh.prototype.raycast=BVH.acceleratedRaycast;}catch(e){}
+// the tree is cached on the geometry, so a pick costs nothing after the first one; every write to a
+// geometry clears it, because a tree over stale positions answers with the wrong triangle
+function bvhOf(g){
+ if(!BVH||!g||!g.attributes||!g.attributes.position)return null;
+ if(g.boundsTree)return g.boundsTree;
+ try{g.boundsTree=new BVH.MeshBVH(g);return g.boundsTree}catch(e){return null}
+}
+function bvhClear(ms){(ms||[]).forEach(m=>{try{if(m&&m.geometry)m.geometry.boundsTree=null}catch(e){}})}
 let on=false,mode='v',obj=null,mesh=null,meshes=[],core=null,lockAxis=null;
 const selV=new Set(),selE=new Set(),selF=new Set();
 // hard edges: coplanar triangles do not merge into one face across these (position-keyed)
@@ -901,27 +919,43 @@ function clearSel(){selV.clear();selE.clear();selF.clear();paintSel();hud()}
 function scr(p){const r=document.getElementById('c').getBoundingClientRect();
  const v=p.clone().project(cam);
  return {x:(v.x*.5+.5)*r.width+r.left,y:(-v.y*.5+.5)*r.height+r.top,z:v.z};}
+// the canvas rectangle is read once per pick, not once per point: scr() asks the page for it on every
+// call, which is a layout read inside the loop
+function projIn(r,p){const v=p.clone().project(cam);
+ return {x:(v.x*.5+.5)*r.width+r.left,y:(-v.y*.5+.5)*r.height+r.top}}
 function pickVertex(x,y,tol){
  let best=-1,bd=(tol===undefined?26:tol);
+ const r=document.getElementById('c').getBoundingClientRect();
  // a triangle-fan centre is a vertex the core carries but no face uses as a corner, so with the layer
  // built it is not something a tap can land on: the nearest real corner wins instead
  const ok=core.osh?i=>core.osh.vmap.has(i):null;
- core.V.forEach((v,i)=>{if(ok&&!ok(i))return;const s=scr(v.p);const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=i}});
+ core.V.forEach((v,i)=>{if(ok&&!ok(i))return;const s=projIn(r,v.p);const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=i}});
  return best;
 }
 function pickEdge(x,y,tol){
  let best=-1,bd=(tol===undefined?26:tol);
- core.E.forEach((e,i)=>{const a=scr(core.V[e.a].p),b=scr(core.V[e.b].p);
+ const r=document.getElementById('c').getBoundingClientRect();
+ core.E.forEach((e,i)=>{const a=projIn(r,core.V[e.a].p),b=projIn(r,core.V[e.b].p);
   const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((x-a.x)*dx+(y-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));
   const d=Math.hypot(x-(a.x+dx*t),y-(a.y+dy*t));if(d<bd){bd=d;best=i}});
  return best;
 }
+// mesh and triangle index to the core's triangle, built once per core: the old path scanned every
+// triangle of the body for each hit, which on a heavy model is a second full walk after the raycast
+let triMap=null;
+function triIndex(m,g){
+ if(!triMap||triMap.core!==core){const by=new Map();
+  core.T.forEach((t,ti)=>{let a=by.get(t.m);if(!a){a=[];by.set(t.m,a)}a[t.g]=ti});
+  triMap={core,by}}
+ const a=triMap.by.get(m);if(!a)return -1;const ti=a[g];return ti===undefined?-1:ti;
+}
 function pickFace(x,y){
  const r=document.getElementById('c').getBoundingClientRect();
  ray.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1),cam);
+ if(BVH)core.meshes.forEach(m=>bvhOf(m.geometry));
  const hits=ray.intersectObjects(core.meshes,false);
  for(const h of hits){if(h.faceIndex==null)continue;
-  const ti=core.T.findIndex(t=>t.m===h.object&&t.g===h.faceIndex);
+  const ti=triIndex(h.object,h.faceIndex);
   if(ti>=0)return core.fOf[ti]}
  return -1;
 }
@@ -1197,6 +1231,7 @@ function flipSel(){
   })});
  if(!n)return 0;
  core.meshes.forEach(m=>{try{m.geometry.computeVertexNormals()}catch(e){}});
+ bvhClear(core.meshes);
  const kV=[...selV],kE=[...selE],kF=[...selF];
  core=buildCore(core.meshes);
  selV.clear();kV.forEach(i=>{if(core.V[i])selV.add(i)});
@@ -2488,6 +2523,7 @@ function syncGeom(vs,final){
   const p=core.V[vi].p.clone().applyMatrix4(invs.get(r.m));
   r.m.geometry.attributes.position.setXYZ(r.gi,p.x,p.y,p.z);touched.add(r.m)}));
  // mid-drag: only positions; normals and bounds once, when the finger lifts
+ bvhClear([...touched]);
  touched.forEach(m=>{const g=m.geometry;g.attributes.position.needsUpdate=true;
   if(!final)return;
   try{g.computeVertexNormals();if(g.attributes.normal)g.attributes.normal.needsUpdate=true;g.computeBoundingSphere();g.computeBoundingBox()}catch(e){}});
@@ -2814,6 +2850,8 @@ function uvCarrySetup(g){
 }
 function commitMesh(m,verts,tris,skip,harden){
  const g=m.geometry,pos=g.attributes.position,uvA=g.attributes.uv,norA=g.attributes.normal;
+ // the geometry is about to be rewritten, so any tree over the old positions is stale
+ try{g.boundsTree=null}catch(e){}
  const idx=g.index?g.index.array:[...Array(pos.count).keys()];
  const gs=(g.groups&&g.groups.length)?g.groups:[{start:0,count:idx.length,materialIndex:0}];
  const R=i=>i>=0?i:(-i-1);
@@ -8120,6 +8158,11 @@ window.edApi={pickAt,topo:topoAudit,
  // the selection gestures, for the strip's own selection bar: two arm a drag, two act at once
  selArm:(k)=>{selArm(k);return selTool},selArmed:()=>selTool,
  // step 2: normals, flip, sharp, seam
+ // the two raycast paths, so a test can time them on the same body: false puts three's own back
+ rayBvh:(v)=>{if(!BVH||!RAWRAYCAST)return null;const use=v!==false;
+  THREE.Mesh.prototype.raycast=use?BVH.acceleratedRaycast:RAWRAYCAST;
+  if(!use&&core)core.meshes.forEach(m=>{try{m.geometry.boundsTree=null}catch(e){}});
+  return {bvh:THREE.Mesh.prototype.raycast===BVH.acceleratedRaycast}},
  normals:normalsToggle,normalsOn:normalsShown,flip:flipSel,sharp:markSharp,seam:markSeam,grid:gridFillSel,
  marks:()=>({sharp:sharps.size,seam:seams.size}),
  selLinked,selInverse,selKind:()=>selKindNow(),
