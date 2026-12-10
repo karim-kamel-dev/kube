@@ -29,6 +29,9 @@ const ORDER = [
   // (window.Mods) and md-ccsurf is the Catmull-Clark evaluator (window.CC) that feeds it. Both are
   // plain functions with no DOM and no THREE, so inlining them costs one parse and nothing else.
   "md-mods", "md-ccsurf", "md-modpanel",
+  // LOD: a heavy body drawn far away is drawn coarser. The chain is built on idle; the simplifier
+  // (vendor/meshopt_simplifier.js) is fetched only when a body is heavy enough to be worth one.
+  "md-lod",
 ];
 const MEMBERS = new Set(ORDER.map((n) => n + ".js"));
 
