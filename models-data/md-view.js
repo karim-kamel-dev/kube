@@ -7,10 +7,23 @@ let mode='solid';
 const saved=new Map();
 
 function getR(){try{if(typeof renderer!=='undefined'&&renderer)return renderer}catch(e){}try{if(typeof R!=='undefined'&&R)return R}catch(e){}return null}
+function sceneOf(){
+  // S is local to the start-up module, so this module cannot see it. The camera the renderer draws
+  // with is reachable, and its parent chain leads to the scene, which is the one handle this file
+  // needs to change a mesh's material.
+  try{if(typeof S!=='undefined'&&S)return S}catch(e){}
+  try{
+    const cam=(window.__kubeRender||{}).camera;
+    let o=cam;
+    while(o&&!o.isScene)o=o.parent;
+    return o||null;
+  }catch(e){return null}
+}
 function collect(){
   const out=[];
+  const sc=sceneOf();
   try{
-    if(typeof S!=='undefined'&&S)S.traverse(o=>{if(o.isMesh&&o.material&&!Array.isArray(o.material))out.push(o)});
+    if(sc&&sc.traverse)sc.traverse(o=>{if(o.isMesh&&o.material&&!Array.isArray(o.material))out.push(o)});
   }catch(e){}
   return out;
 }
