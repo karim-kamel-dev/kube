@@ -348,6 +348,7 @@ function mount(){
   strip.appendChild(el('div','fade'));
   var arrow=el('div','arrow');arrow.innerHTML=sv('chevron-left',12);strip.appendChild(arrow);
   var hint=el('div','hintbar');strip.appendChild(hint);
+  var hintArmed=false;
   var ctx=el('div');ctx.id='s3-ctx';R.appendChild(ctx);
   var pin=el('button','pin hit');pin.innerHTML=sv('search',20)+'<span>بحث</span>';pin.title='بحث';
   pin.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();click('بحث')});
@@ -386,14 +387,6 @@ function mount(){
     return null;
   }
   function selMode(){return !!selBox()}
-  function selArmed(){
-    var bs=[].slice.call(document.querySelectorAll('button'));
-    for(var i=0;i<bs.length;i++){
-      var b=bs[i];
-      if(b.textContent.trim()==='تحديد'&&(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true'))return true;
-    }
-    return false;
-  }
   function stripFor(){
     if(selMode())return [['تحديد','mouse-pointer-2'],['مستطيل','square'],['دائرة','circle'],['متصل','link'],['اعكس','flip-horizontal'],['الاتجاهات','move-3d'],['اقلب','move-up-right']];
     if(isOn('إنشاء'))return [['مكعب','box'],['كرة','sphere'],['أسطوانة','cylinder'],['مخروط','cone'],['منشور','prism'],['مستوي','plane'],['دايرة','circle']];
@@ -405,7 +398,7 @@ function mount(){
   function paintStrip(){
     wrap.innerHTML='';
     var sel=selBox();
-    var showHint=!sel&&(armedTool==='تحديد'||selArmed());
+    var showHint=!sel&&hintArmed;
     hint.classList.toggle('show',showHint);
     R.classList.toggle('hint',showHint);
     if(showHint)hint.innerHTML=sv('mouse-pointer-2',16)+'<span>اسحب على المشهد، أو دوس على وش</span>';
@@ -413,13 +406,13 @@ function mount(){
     stripFor().forEach(function(t){
       var b=el('button','tl hit');b.innerHTML=sv(t[1],20)+'<span>'+t[0]+'</span>';b.title=t[0];
       if(t[0]===armedTool)b.classList.add('on');
-      b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();armedTool=t[0];click(t[0]);paintStrip()});
+      b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();armedTool=t[0];hintArmed=(t[0]==='تحديد');click(t[0]);paintStrip()});
       wrap.appendChild(b);
     });
     updateArrow();
   }
   window.s3paint={tabs:paintTabs,strip:paintStrip,disp:paintDisp,rail:paintRail};
-  window.s3arm=function(t){armedTool=t;paintStrip()};
+  window.s3arm=function(t){armedTool=t;hintArmed=(t==='تحديد');paintStrip()};
   function modeLabel(){
     var m=['نقطة','ضلع','وش','مجسم'];
     for(var i=0;i<m.length;i++)if(isOn(m[i]))return m[i];
