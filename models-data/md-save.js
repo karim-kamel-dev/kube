@@ -70,6 +70,37 @@ function watchImports(){
         paintLost()}}catch(e){}
   },1200);
 }
+/* a room file that is not a room: the app applies W/L/H and rebuilds before it reads anything else, so a
+   partial file leaves a wrecked scene with no message. Nothing reaches the scene until it passes here. */
+function validScene(d){
+  const n=v=>typeof v==='number'&&isFinite(v);
+  if(!d||typeof d!=='object'||Array.isArray(d))return 'الملف مش مشهد';
+  if(!(n(d.W)&&n(d.L)&&n(d.H)&&d.W>0&&d.L>0&&d.H>0))return 'أبعاد الغرفة ناقصة أو غلط';
+  if(!Array.isArray(d.items))return 'قائمة العناصر ناقصة';
+  if(d.faces!==undefined&&!Array.isArray(d.faces))return 'قائمة الأوجه غلط';
+  for(const it of d.items)if(!it||typeof it!=='object')return 'عنصر جوه الملف مش سليم';
+  return null;
+}
+function wrapLoadRoom(){
+  const o=window.loadRoom;if(typeof o!=='function'||o.__kkSafe)return;
+  const w=function(d){
+    const bad=validScene(d);
+    if(bad){toast('⚠️ الملف مش سليم ('+bad+') — المشهد الحالي زي ما هو',8000);return false}
+    try{return o.apply(this,arguments)}
+    catch(e){
+      try{if(!lostModels().length){const back=snap();if(back)o.call(this,back)}}catch(e2){}
+      toast('⚠️ حصل خطأ وإحنا بنفتح الملف — رجّعت المشهد اللي كان',8000);
+      throw e
+    }
+  };
+  w.__kkSafe=1;window.loadRoom=w;
+}
+/* the app reads lf.files[0] inside a 900 ms timer (md-video.js:333), so the value is cleared after it */
+function wrapFileInput(){
+  const lf=document.getElementById('lf');if(!lf||lf.__kkReset)return;
+  lf.__kkReset=1;
+  lf.addEventListener('change',()=>{setTimeout(()=>{try{lf.value=''}catch(e){}},1500)});
+}
 function wrapSceneData(){
   const o=window.sceneData;if(typeof o!=='function'||o.__kkLoss)return;
   const w=function(){const r=o.apply(this,arguments);
@@ -231,7 +262,7 @@ function answerPrompt(){answered=true;all().then(a=>prune(a)).catch(()=>{})}
 function restart(){if(iv)clearInterval(iv);iv=setInterval(save,gap)}
 async function boot(){
   const okdb=await open();
-  ui();wrapSceneData();watchImports();
+  ui();wrapSceneData();watchImports();wrapLoadRoom();wrapFileInput();
   if(!okdb){if(note)note.textContent='⚠️ الحفظ التلقائي مقفول في المتصفح ده';return}
   const fromLink=await fromHash();
   const a=fromLink?[]:await all();
