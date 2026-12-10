@@ -836,7 +836,7 @@ function paintMarks(){
  if(mL){try{root.remove(mL);mL.geometry.dispose()}catch(e){}mL=null}
  if(!core||(!sharps.size&&!seams.size))return;
  const pos=[],col=[];
- const cSharp=new THREE.Color(0xFFD479),cSeam=new THREE.Color(0xFF8A8A);
+ const cSharp=new THREE.Color(0xFFD479),cSeam=new THREE.Color(0x3DDC84);
  const push=(a,b,c)=>{pos.push(a.x,a.y,a.z,b.x,b.y,b.z);for(let i=0;i<2;i++)col.push(c.r,c.g,c.b)};
  core.E.forEach(e=>{const A=core.V[e.a],B=core.V[e.b];if(!A||!B)return;
   const k=skey(A.p,B.p);
@@ -858,7 +858,7 @@ function paintSel(){
   for(let i=0;i<core.V.length;i++){const c=selV.has(i)?cs:cb;a.setXYZ(i,c.r,c.g,c.b)}a.needsUpdate=true}
  if(lE&&lE.geometry.attributes.color){const a=lE.geometry.attributes.color;let k=0;
   // three marks can land on one edge, so the order is the priority: selected, then seam, then sharp
-  const cSeam=new THREE.Color(0xFF8A8A),cSharp=new THREE.Color(0xFFD479);
+  const cSeam=new THREE.Color(0x3DDC84),cSharp=new THREE.Color(0xFFD479);
   core.E.forEach((e,i)=>{const A=core.V[e.a],B=core.V[e.b];
    const key=(A&&B)?skey(A.p,B.p):'';
    let c=cb;
@@ -6999,6 +6999,106 @@ function fillSel(){
  return true;
 }
 
+// ---- شبكة (grid fill): close a ring with a grid of quads instead of one n-gon ----
+// fillSel puts a single polygon over the ring. This splits the ring into two rails between opposite
+// corners and lays one quad between each pair of rail steps, which is what makes a hole read as a grid
+// and gives the tools faces they can act on. It uses the rim only - no interior point is invented - so
+// the grid is exactly as fine as the rim is dense. A ring with an odd number of edges cannot be split
+// into two equal rails, so it is refused and said out loud.
+function gridFillSel(){
+ if(!core)return false;
+ const sel=[...selE].filter(i=>core.E[i]);
+ if(!sel.length){if(window.alert)alert('اختار حلقة الحدود الأول (وضع الضلع) وبعدها شبكة');return false}
+ const at=new Map();
+ sel.forEach(ei=>{const e=core.E[ei];[e.a,e.b].forEach(v=>{const a=at.get(v)||[];a.push(ei);at.set(v,a)})});
+ if(at.size!==sel.length){if(window.alert)alert('الحلقة مش مقفولة: '+sel.length+' ضلع و '+at.size+' راس');return false}
+ for(const [v,es] of at){if(es.length!==2){if(window.alert)alert('كل راس في الحلقة لازم يلمس ضلعين منها بالظبط');return false}}
+ const used=new Set(),rings=[];
+ for(const [v0,es0] of at){
+  if(es0.every(ei=>used.has(ei)))continue;
+  const ring=[v0];let v=v0,prev=-1;
+  for(let g=0;g<=sel.length;g++){
+   const es=at.get(v)||[];
+   let ei=es.find(x=>x!==prev&&!used.has(x));
+   if(ei===undefined)ei=es.find(x=>!used.has(x));
+   if(ei===undefined)break;
+   used.add(ei);const e=core.E[ei];const nv=e.a===v?e.b:e.a;
+   if(nv===ring[0])break;
+   ring.push(nv);v=nv;prev=ei;
+  }
+  if(ring.length>=4)rings.push(ring);
+ }
+ if(!rings.length){if(window.alert)alert('مفيش حلقة من 4 أضلاع أو أكتر تتقفل');return false}
+ const ekey=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+ const emap=new Map();core.E.forEach((e,i)=>emap.set(ekey(e.a,e.b),i));
+ const dirEx=(a,b)=>{
+  const ei=emap.get(ekey(a,b));if(ei===undefined)return 0;
+  const e=core.E[ei];if(!e.t||!e.t.length)return 0;
+  const t=core.T[e.t[0]];
+  for(let k=0;k<3;k++){if(t.v[k]===a&&t.v[(k+1)%3]===b)return 1;if(t.v[k]===b&&t.v[(k+1)%3]===a)return -1}
+  return 0;
+ };
+ const rec={verts:[],tris:[],polys:[],vmap:new Map(),skip:new Set()};
+ let mesh=null,mat=0,made=0,odd=0;const quadKeys=[];
+ rings.forEach(ring=>{
+  const n=ring.length;
+  if(n%2){odd++;return}
+  const k=n/2;
+  const key=ring.slice().sort((a,b)=>a-b).join(',');
+  for(let fi=0;fi<core.F.length;fi++){const lp=core.loopOf(fi);
+   if(lp&&lp.length===n&&lp.slice().sort((a,b)=>a-b).join(',')===key)return}
+  let sum=0;for(let i=0;i<n;i++)sum+=dirEx(ring[i],ring[(i+1)%n]);
+  const ord=sum>0?ring.slice().reverse():ring.slice();
+  const ei0=emap.get(ekey(ord[0],ord[1]));
+  if(ei0===undefined)return;
+  const t0=core.T[core.E[ei0].t[0]];
+  const m=t0.m;if(mesh&&m!==mesh){if(window.alert)alert('الحلقة على أكتر من ميش');return}
+  mesh=m;mat=matOf(m,t0.g);
+  const li=new Map();let bad=false;
+  ord.forEach(vi=>{const g=localIdx(m,vi);if(g<0)bad=true;li.set(vi,g)});
+  if(bad)return;
+  /* two rails between the same two corners: the ring walked forward from ord[0] to ord[k], and the
+     same ring walked backward from ord[k] to ord[0]. One quad per pair of rail steps. A four-edge ring
+     has no room for that pair - both rails are the same three corners - so it is one quad. */
+  const quads=[];
+  if(n===4)quads.push(ord.slice());
+  else{
+   const railA=[],railB=[];
+   for(let i=0;i<=k;i++)railA.push(ord[i]);
+   railB.push(ord[0]);
+   for(let i=n-1;i>=k;i--)railB.push(ord[i]);
+   for(let i=0;i<k;i++){
+    const cell=[railA[i],railA[i+1],railB[i+1],railB[i]];
+    const poly=cell.filter((v,j)=>cell.indexOf(v)===j);
+    if(poly.length>=3)quads.push(poly);
+   }
+  }
+  quads.forEach(quad=>{
+   const nrm=new THREE.Vector3();
+   for(let j=0;j<quad.length;j++){const A=core.V[quad[j]].p,B=core.V[quad[(j+1)%quad.length]].p;
+    nrm.x+=(A.y-B.y)*(A.z+B.z);nrm.y+=(A.z-B.z)*(A.x+B.x);nrm.z+=(A.x-B.x)*(A.y+B.y)}
+   if(nrm.lengthSq()<1e-14)return;
+   nrm.normalize();
+   rec.polys.push({v:quad.map(vi=>li.get(vi)),mat,top:0,nrm:[nrm.x,nrm.y,nrm.z]});
+   quadKeys.push(quad.slice().sort((a,b)=>a-b).join(','));
+   made++;
+  });
+ });
+ if(!made){if(window.alert)alert(odd?'الحلقة عدد أضلاعها فردي: الشبكة محتاجة عدد زوجي':'مفيش حلقة تتقفل');return false}
+ writeBack(rec,mesh,[]);
+ core=buildCore(core.meshes);paintBase();
+ const want=new Set(quadKeys);
+ selV.clear();selE.clear();selF.clear();
+ for(let fi=0;fi<core.F.length;fi++){
+  const lp=core.loopOf(fi);
+  if(lp&&lp.length>=3&&want.has(lp.slice().sort((a,b)=>a-b).join(',')))selF.add(fi);
+ }
+ setMode('f');paintSel();hud();
+ if(obj)obj.userData.edited=true;
+ window.__grid={rings:rings.length,quads:made,odd};
+ return true;
+}
+
 // ---- جسر (bridge edge loops): connect two selected edge chains with a row of quads ----
 // Blender: `bmesh_opdefines.cc:842` bmo_bridge_loops_def, `bmo_bridge.cc` bridge_loop_pair. It walks the
 // two chains, flips the second when the two disagree in direction, lets the faces already around the
@@ -7874,7 +7974,7 @@ window.edApi={pickAt,topo:topoAudit,
  // the selection gestures, for the strip's own selection bar: two arm a drag, two act at once
  selArm:(k)=>{selArm(k);return selTool},selArmed:()=>selTool,
  // step 2: normals, flip, sharp, seam
- normals:normalsToggle,normalsOn:normalsShown,flip:flipSel,sharp:markSharp,seam:markSeam,
+ normals:normalsToggle,normalsOn:normalsShown,flip:flipSel,sharp:markSharp,seam:markSeam,grid:gridFillSel,
  marks:()=>({sharp:sharps.size,seam:seams.size}),
  selLinked,selInverse,selKind:()=>selKindNow(),
  selBox:(r,add,k)=>selApplyBox(r,add===true,k||selKindNow()),

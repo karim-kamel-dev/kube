@@ -189,7 +189,8 @@
   normals:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h18" stroke-dasharray="3 2.4"/><path d="M8 13V6.4M8 6.4 5.9 8.6M8 6.4l2.1 2.2"/><path d="M16 13v6.6M16 19.6l-2.1-2.2M16 19.6l2.1 2.2"/></svg>',
   flip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h10.5l-2.6-2.6"/><path d="M20 15H9.5l2.6 2.6"/></svg>',
   sharp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 12 5l8 14"/><path d="M12 5v14" stroke-dasharray="2.4 2"/></svg>',
-  seam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 12h18" stroke-dasharray="3 3"/></svg>'
+  seam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 12h18" stroke-dasharray="3 3"/></svg>',
+  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="2"/><path d="M12 3.6v16.8M3.6 12h16.8"/></svg>'
  };
  var selRow=document.createElement('div');selRow.className='kk-sr';selRow.id='kk-selrow1';
  var markRow=document.createElement('div');markRow.className='kk-sr';markRow.id='kk-selrow2';
@@ -202,7 +203,7 @@
  selRow.appendChild(selCnt);
  /* the second row is what the surface reads as: the normals display and the three marks. They act on
     the selection, and normals stays lit while the lines are drawn. */
- [['normals','الاتجاهات'],['flip','اقلب'],['sharp','حاد'],['seam','خياط']].forEach(function(pair){
+ [['normals','الاتجاهات'],['flip','اقلب'],['sharp','حاد'],['seam','خياط'],['grid','شبكة']].forEach(function(pair){
   var b=document.createElement('button');b.className='kk-s';b.dataset.mark=pair[0];b.title=pair[1];
   b.setAttribute('aria-label',pair[1]);b.innerHTML=SELI[pair[0]];
   onTap(b,function(){selMarkTap(pair[0])});
@@ -227,6 +228,7 @@
    if(k==='normals')a.normals();
    else if(k==='flip')a.flip();
    else if(k==='sharp')a.sharp();
+   else if(k==='grid')a.grid();
    else a.seam();
   }catch(e){try{console.warn('[kk-toolstrip] mark',k,e)}catch(_){}}
   paintSelBar();
