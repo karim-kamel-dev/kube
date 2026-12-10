@@ -146,6 +146,53 @@
    return true;
   }catch(e){return false}
  };
+ // طيّة is a weight the surface reads, so on a plain cube nothing moves. His word, for this one tool
+ // and this one reason only: «خليه السطح يشتغل».
+ var CREASE_LV=2,creaseWatch=null,creaseLast=null;
+ function surfaceOn(w){
+  try{var o=w.edApi.cur();if(o&&w.subdApi)w.subdApi.apply(o,CREASE_LV)}catch(e){}
+ }
+ function surfaceOff(w){
+  try{var o=w&&w.edApi&&w.edApi.cur();if(o&&w.subdApi)w.subdApi.revert(o)}catch(e){}
+ }
+ function creaseVal(w){
+  // the app's own field is the one writer, and the box's field copies into it
+  try{var n=w.document.getElementById('ed-num-i');if(n&&n.value!=='')return +n.value}catch(e){}
+  try{var b=w.document.querySelector('#kk-box input');if(b&&b.value!=='')return +b.value}catch(e){}
+  return 1;
+ }
+ function creaseRun(w){
+  var v=creaseVal(w);if(!isFinite(v))v=1;
+  creaseLast=v;
+  try{w.edApi.crease(v)}catch(e){}
+  surfaceOn(w);
+  // the box's own field follows the weight the surface is actually using
+  try{var b=w.document.querySelector('#kk-box input');if(b)b.value=String(+v.toFixed(2))}catch(e){}
+ }
+ function creaseStop(){
+  if(creaseWatch){clearInterval(creaseWatch);creaseWatch=null}
+  creaseLast=null;
+ }
+ PREP.crease=function(w,fi){
+  if(fi<0)return false;
+  try{
+   // the four edges of the face in front of him, so the weight lands on a frame he can see
+   var loop=w.edApi.faceLoop(fi),E=w.edApi.edges(),want=[];
+   if(loop&&loop.length){
+    for(var i=0;i<loop.length;i++){
+     var a=loop[i],b=loop[(i+1)%loop.length],k=-1;
+     for(var j=0;j<E.length;j++){
+      if((E[j].a===a&&E[j].b===b)||(E[j].a===b&&E[j].b===a)){k=j;break}
+     }
+     if(k>=0)want.push(k);
+    }
+   }
+   if(!want.length)return false;
+   w.edApi.selEset(want);
+   surfaceOn(w);
+   return true;
+  }catch(e){return false}
+ };
  // the element nearest the middle of the screen, so the tool has something to act on at once
  function defaultSel(m){
   var w=W,cx=w.innerWidth/2,cy=w.innerHeight/2;
@@ -193,10 +240,20 @@
   ensureModel();
   setTimeout(function(){
    try{w.edApi.auto(false)}catch(e){}
+   if(id!=='crease'){creaseStop();surfaceOff(w)}
    var fi=centreFace(w);
    var prepped=PREP[id]?PREP[id](w,fi):false;
    if(!prepped)defaultSel(MODE[id]||'f');
    try{w.kkToolstrip.pick(id)}catch(e){}
+   if(id==='crease'){
+    creaseRun(w);
+    // the weight is dragged in the tool's own box, and the surface has to follow it, or the drag is silent
+    creaseWatch=setInterval(function(){
+     if(!ready||!W)return;
+     var v=creaseVal(W);
+     if(isFinite(v)&&v!==creaseLast)creaseRun(W);
+    },250);
+   }
    PG.classList.add('off');
    BACK.classList.add('on');
    SAY.textContent=LABEL[id]||'';
@@ -204,12 +261,14 @@
   },140);
  }
  BACK.addEventListener('click',function(){
+  creaseStop();surfaceOff(W);
   try{W.edApi.clearSel()}catch(e){}
   PG.classList.remove('off');
   BACK.classList.remove('on');
   SAY.classList.remove('on');
  });
  RST.addEventListener('click',function(){
+  creaseStop();surfaceOff(W);
   PG.classList.add('off');BACK.classList.remove('on');SAY.classList.remove('on');
   ready=false;F.src='ready-room-v2.html?pg=1&r='+Date.now();
   setTimeout(boot,600);
