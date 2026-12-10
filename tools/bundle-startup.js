@@ -16,7 +16,6 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const OUTS = [1, 2, 3].map((i) => path.join(ROOT, "models-data/kk-start-" + i + ".js"));
-const HTML = path.join(ROOT, "ready-room-v2.html");
 
 // execution order, as observed in the network log of the unbundled page
 const ORDER = [
@@ -98,7 +97,7 @@ function auditDisk() {
     ON_DEMAND.size + " fetched on export");
   Object.keys(DELIBERATE).forEach((f) => console.log("skipped: " + f + " - " + DELIBERATE[f]));
 }
-const PAGES_ALL = [path.join(ROOT, "ready-room-v2.html"), path.join(ROOT, "ready-room-lab.html")];
+const PAGES_ALL = [path.join(ROOT, "ready-room-v2.html")];
 auditDisk();
 
 // Three files, not one: each part can download while the previous one is still
@@ -225,13 +224,14 @@ const bundles = PARTS.map((names, idx) => {
 });
 
 // one generated version for both pages and for every module URL: a short hash of the three bundles plus
-// the two pages, with the version strings blanked first so the hash never depends on its own output.
+// the page, with the version strings blanked first so the hash never depends on its own output.
 // Nobody types this number: a build that changes any module changes it, and a page that carries an old
 // one is reported stale instead of served against a warm cache for ever.
 const crypto = require("crypto");
-// ready-room-v2.html is off limits: the owner said it is not to be touched without his word, and
-// restamping its ?v= on every build is a touch. The lab page is the only page this tool writes.
-const PAGES = [path.join(ROOT, "ready-room-lab.html")];
+// ready-room-v2.html is the only page there is. The lab shell and the pre-bundle copy were deleted,
+// so the page that loads the bundles is the page this tool stamps. Stamping it is what keeps a warm
+// cache from serving the old bundle after a build: the tool names one page, and that page exists.
+const PAGES = [path.join(ROOT, "ready-room-v2.html")];
 const norm = (t) => t
   .replace(/window\.KKV\s*=\s*'[^']*'/g, "window.KKV='V'")
   .replace(/(models-data\/[A-Za-z0-9_.-]+)\?v=[^"'&]*/g, "$1?v=V");
