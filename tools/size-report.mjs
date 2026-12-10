@@ -27,12 +27,20 @@ const lazy = (() => {
   const m = src.match(/const LAZY = new Set\(\[([\s\S]*?)\]\);/);
   return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => "models-data/" + x[1]) : [];
 })();
+// a module with a generated minified mirror is fetched from the mirror, so that is what the phone pays
+// for; measuring the readable source would overstate the page by the size of the minification
+const mirrored = (f) => {
+  const m = f.match(/^models-data\/([A-Za-z0-9_.-]+)\.js$/);
+  if (!m) return f;
+  const alt = "models-data/min/" + m[1] + ".js";
+  try { statSync(path.join(ROOT, alt)); return alt; } catch { return f; }
+};
 const files = [...new Set([
   "ready-room-v2.html",
   "models-data/kk-start-1.js", "models-data/kk-start-2.js", "models-data/kk-start-3.js",
   "vendor/three-mesh-bvh.js",
   ...lazy,
-])].filter((f) => { try { statSync(path.join(ROOT, f)); return true; } catch { return false; } });
+].map(mirrored))].filter((f) => { try { statSync(path.join(ROOT, f)); return true; } catch { return false; } });
 const later = ["vendor/manifold.wasm", "vendor/manifold.js", "vendor/earcut.js", "models-data/md-glbex.js", "models-data/md-fflate.js"]
   .filter((f) => { try { statSync(path.join(ROOT, f)); return true; } catch { return false; } });
 
