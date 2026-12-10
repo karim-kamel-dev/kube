@@ -17,9 +17,14 @@ window.glbExport=async function(opts={}){
  if(!list.length){note('مفيش حاجة تتصدّر');return null}
  const tmp=new THREE.Group();const par=list.map(o=>o.parent);
  // نسخ عالمية بدون ما نلمس المشهد: نصدّر الأغراض نفسها (الأب furn)
+ // the shape is checked by manifold-3d before it goes out: a body that is not a closed solid cannot be
+ // cut, printed or lit properly downstream, and the check is the library that would cut it refusing to
+ // build one. It does not stop the export - the file is what he asked for - it says so in the note.
+ let solid=null;
+ try{solid=(window.edApi&&window.edApi.solid)?await window.edApi.solid():null}catch(e){solid=null}
  const ex=new E();
  const anims=[];list.forEach(o=>{const c=o.userData.ch;if(c&&c.clips){const cl=c.clips[c.clip];if(cl)anims.push(cl)}});
- return new Promise((res,rej)=>ex.parse(list,r=>{const bl=new Blob([r],{type:'model/gltf-binary'});res({blob:bl,n:list.length,skipped,anims:anims.length})},e=>{rej(e)},{binary:true,onlyVisible:true,animations:anims,maxTextureSize:1024}))};
+ return new Promise((res,rej)=>ex.parse(list,r=>{const bl=new Blob([r],{type:'model/gltf-binary'});res({blob:bl,n:list.length,skipped,anims:anims.length,solid})},e=>{rej(e)},{binary:true,onlyVisible:true,animations:anims,maxTextureSize:1024}))};
 
 // ---------- مشترك بين الصيغ التانية ----------
 const LOADED={};
@@ -204,6 +209,6 @@ const dl=$('del');
 });
 const b=document.createElement('button');b.textContent='📦 GLB';dl.parentNode.insertBefore(b,dl);
 b.onclick=async()=>{try{note('بيجهّز GLB…');const r=await glbExport();if(!r)return;const a=document.createElement('a');a.href=URL.createObjectURL(r.blob);a.download='ghorfa-'+Date.now()+'.glb';document.body.appendChild(a);a.click();a.remove();
- note('اتصدّر '+r.n+' عنصر ('+Math.round(r.blob.size/1024)+'KB)'+(r.skipped?' · '+r.skipped+' ما اتصدّرش (مصابيح/فيديو)':''))}catch(e){note('فشل التصدير: '+(e&&e.message||e))}};
+ note('اتصدّر '+r.n+' عنصر ('+Math.round(r.blob.size/1024)+'KB)'+(r.skipped?' · '+r.skipped+' ما اتصدّرش (مصابيح/فيديو)':'')+(r.solid&&!r.solid.ok?' · تحذير: الشكل مش مقفول ('+r.solid.status+')':''))}catch(e){note('فشل التصدير: '+(e&&e.message||e))}};
 })();
 ;(function(){const s=document.createElement("script");s.src="models-data/md-st.js";document.body.appendChild(s)})();

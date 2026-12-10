@@ -79,6 +79,74 @@ function bvhLater(){
  try{if(window.requestIdleCallback)window.requestIdleCallback(go,{timeout:400});else setTimeout(go,16)}catch(e){setTimeout(go,16)}
 }
 function bvhClear(ms){(ms||[]).forEach(m=>{try{if(m&&m.geometry)m.geometry.boundsTree=null}catch(e){}})}
+/* manifold-3d, vendored next to the app (vendor/manifold.js and the 600 KB wasm beside it). It is a
+   wasm module, so it is fetched the first time something asks for it and never on page load: a phone
+   that neither exports nor uses a boolean does not pay for it. Two things want it: the check that a
+   shape is a closed solid before it is exported, and the add/subtract between two bodies, where the
+   triangles have to be cut against each other and the result has to still be a solid afterwards. */
+let mfAsk=null;
+function mfReady(){
+ if(mfAsk)return mfAsk;
+ mfAsk=(async()=>{
+  const url=new URL('vendor/manifold.js',document.baseURI).href;
+  const mod=await import(url);
+  const w=await mod.default();
+  w.setup();
+  return w;
+ })().catch(e=>{mfAsk=null;throw e});
+ return mfAsk;
+}
+/* a body to manifold's own mesh: world-space triangles, welded by position. The app writes a corner per
+   triangle so a seam can hold two mappings, which is right for uv and wrong for a solid - every corner
+   would be its own point - so the weld is what makes the body the surface it actually is. */
+function mfMeshData(w,ms){
+ const src=ms||(core?core.meshes:null);
+ if(!src||!src.length)return null;
+ const key=(x,y,z)=>Math.round(x*1e4)+','+Math.round(y*1e4)+','+Math.round(z*1e4);
+ const byKey=new Map(),pos=[],tri=[];
+ const P=new THREE.Vector3();
+ src.forEach(m=>{
+  if(!m||!m.geometry||!m.geometry.attributes||!m.geometry.attributes.position)return;
+  m.updateWorldMatrix(true,false);
+  const g=m.geometry,p=g.attributes.position,ix=g.index?g.index.array:null;
+  const at=i=>{P.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);
+   const k=key(P.x,P.y,P.z);let id=byKey.get(k);
+   if(id===undefined){id=pos.length/3;pos.push(P.x,P.y,P.z);byKey.set(k,id)}
+   return id};
+  if(ix){for(let i=0;i<ix.length;i+=3)tri.push(at(ix[i]),at(ix[i+1]),at(ix[i+2]))}
+  else{for(let i=0;i<p.count;i+=3)tri.push(at(i),at(i+1),at(i+2))}
+ });
+ if(!tri.length)return null;
+ const mesh=new w.Mesh({numProp:3,vertProperties:new Float32Array(pos),triVerts:new Uint32Array(tri)});
+ return {mesh,pos,tri};
+}
+/* is the body a closed solid? manifold answers by refusing to build a solid out of it at all, which is
+   the check the export wants: not a count of open edges to read and trust, but the library that would
+   have to cut the shape saying it cannot. */
+async function mfSolid(ms){
+ try{
+  const w=await mfReady();const d=mfMeshData(w,ms);if(!d)return null;
+  const m=new w.Manifold(d.mesh);
+  return {ok:true,status:m.status(),genus:m.genus(),volume:+m.volume().toFixed(4),
+   tris:m.numTri(),verts:m.numVert(),inTris:d.tri.length/3};
+ }catch(e){
+  return {ok:false,status:(e&&e.code)||'Error',why:String((e&&e.message)||e)};
+ }
+}
+/* add and subtract, on the same weld: the two bodies are cut against each other and the answer comes
+   back as plain triangles the caller can write into a core. */
+async function mfBool(op,msA,msB){
+ const w=await mfReady();
+ const A=mfMeshData(w,msA),B=mfMeshData(w,msB);
+ if(!A||!B)return null;
+ const a=new w.Manifold(A.mesh),b=new w.Manifold(B.mesh);
+ const r=op==='sub'?w.Manifold.difference(a,b):op==='inter'?w.Manifold.intersection(a,b):w.Manifold.union(a,b);
+ const out=r.getMesh();
+ return {status:r.status(),genus:r.genus(),volume:+r.volume().toFixed(4),
+  tris:r.numTri(),verts:r.numVert(),
+  positions:Array.from(out.vertProperties),indices:Array.from(out.triVerts)};
+}
+
 // every write to a geometry bumps this, and the pick index below is rebuilt when it moves
 let geomStamp=0;
 let on=false,mode='v',obj=null,mesh=null,meshes=[],core=null,lockAxis=null;
@@ -8359,6 +8427,8 @@ window.edApi={pickAt,topo:topoAudit,
  // step 2: normals, flip, sharp, seam
  // false makes the point and edge picks scan the whole body again, so a test can time the two paths
  pickIdx:(v)=>{pickIdxOff=v===false;return {indexed:!pickIdxOff};},
+ // manifold-3d: the solid check the export runs, and the boolean the selection will use
+ solid:(ms)=>mfSolid(ms),bool:(op,a,b)=>mfBool(op,a,b),mf:()=>mfReady(),
  // where a tap's milliseconds go: the four stages of pickAt, timed on the same point
  pickParts:(x,y)=>{const t=()=>performance.now();let t0=t();const v=pickVertex(x,y);const t1=t();
   const e=pickEdge(x,y);const t2=t();const f=pickFace(x,y);const t3=t();
