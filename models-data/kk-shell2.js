@@ -168,7 +168,6 @@
   'eraser':'<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" /> <path d="M22 21H7" /> <path d="m5 11 9 9" />',
   'flip-horizontal':'<path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3" /> <path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3" /> <path d="M12 20v2" /> <path d="M12 14v2" /> <path d="M12 8v2" /> <path d="M12 2v2" />',
   'git-commit-horizontal':'<circle cx="12" cy="12" r="3" /> <line x1="3" x2="9" y1="12" y2="12" /> <line x1="15" x2="21" y1="12" y2="12" />',
-  'grid-2x2':'<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /> <path d="M12 3v18" />',
   'grid-3x3':'<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 9h18" /> <path d="M3 15h18" /> <path d="M9 3v18" /> <path d="M15 3v18" />',
   'layers':'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /> <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /> <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />',
   'link':'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />',
@@ -390,9 +389,11 @@
     var b2=chipButton(lb,DISPICON[lb],function(ev){
      ev.preventDefault();ev.stopPropagation();
      var vw=vwApi();
-     if(lb==='واير فريم'){try{if(vw)vw.apply(vw.mode==='wire'?'solid':'wire')}catch(e){}}
+     if(lb==='واير فريم'){try{if(vw)vw.apply(vw.mode==='wire'?'solid':'wire')}catch(e){}
+      try{var kr=window.__kubeRender;if(kr&&kr.requestDraw)kr.requestDraw()}catch(e){}}
      else{
       try{if(vw&&vw.mode==='wire')vw.apply('solid')}catch(e){}
+      try{var kr2=window.__kubeRender;if(kr2&&kr2.requestDraw)kr2.requestDraw()}catch(e){}
       var k=DISPMODES.indexOf(lb);
       try{dispReal[k]&&dispReal[k].click()}catch(e){}
      }
