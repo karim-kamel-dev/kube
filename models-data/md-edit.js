@@ -4421,8 +4421,12 @@ function histCap(){
  if(!core||!core.meshes||!core.meshes.length)return null;
  const g=core.meshes.map(m=>({m:m,g:m.geometry.clone()}));
  let h=0;
+ // m28: every float, not every fifth. The old stride could step over the three floats of the very
+ // vertex a drag moved - measured on a 13-vertex body, vertex 7 sits at floats 21..23 and the samples
+ // were 20 and 25 - so histSame called the moved state "the same as the last entry" and the move
+ // recorded nothing. One undo then skipped the move and landed on the cut before it.
  g.forEach(o=>{const a=o.g.attributes.position.array;h=(h*31+a.length)|0;
-  for(let k=0;k<a.length;k+=5)h=(h*31+Math.round(a[k]*1e4))|0});
+  for(let k=0;k<a.length;k++)h=(h*31+Math.round(a[k]*1e4))|0});
  return {g:g,seams:[...seams],sel:[...selF],h:h,nums:histNums()};
 }
 function histSame(a,b){return !!(a&&b&&a.h===b.h&&a.g.length===b.g.length)}
@@ -5880,7 +5884,10 @@ function subdivideSel(){
  // both - that is quad_1edge_split, read line for line. Nothing outside the face changes, so no other
  // face has to take a new vertex.
  const oneEdgeFaces=new Map();
- if(window.SUBD_GRID!==0){
+ // m28: these chord patterns are Blender's answer to cutting an EDGE (quad_1edge and friends). With a
+ // FACE selected they turned every neighbour of the cut face into a fan of triangles, which is the
+ // diagonals he reported. A face selection leaves the neighbours whole (see the keepFaces note below).
+ if(window.SUBD_GRID!==0&&selE.size&&!selF.size){
   core.F.forEach((f,fi)=>{
    const loop=core.loopOf(fi);if(!loop||loop.length!==4)return;
    const ci=[];for(let i=0;i<4;i++){if(cutKeys.has(ekU(loop[i],loop[(i+1)%4])))ci.push(i)}
@@ -5897,7 +5904,7 @@ function subdivideSel(){
  // generic `!pat && totesel == 2` branch, which connects the two split edges across the face with
  // numcuts links. Without this the face kept its shape and only gained points on its border.
  const oppFaces=new Map();
- if(window.SUBD_GRID!==0){
+ if(window.SUBD_GRID!==0&&selE.size&&!selF.size){
   core.F.forEach((f,fi)=>{
    const loop=core.loopOf(fi);if(!loop||loop.length<4)return;
    const ci=[];const n=loop.length;
@@ -5915,7 +5922,17 @@ function subdivideSel(){
  if(window.SUBD_GRID!==0){
   core.F.forEach((f,fi)=>{
    const loop=core.loopOf(fi);if(!loop||loop.length<3)return;
-   for(let i=0;i<loop.length;i++){const a2=loop[i],b2=loop[(i+1)%loop.length];if(!cutKeys.has(ekU(a2,b2)))return}
+   let cutN=0;
+   for(let i=0;i<loop.length;i++){const a2=loop[i],b2=loop[(i+1)%loop.length];if(cutKeys.has(ekU(a2,b2)))cutN++}
+   if(cutN<loop.length){
+    // m28: a face the cut only passes through - the neighbour of a cut face, or a face that shares a
+    // cut edge - is one face that gains the new points on its border. It is not split. That is what
+    // Blender does for a face selection, and it is the difference between a body of squares and a body
+    // covered in diagonals: the fan this used to write put a chord across every neighbour, and the
+    // wireframe drew every chord.
+    if(cutN>0&&selF.size&&!selE.size)keepFaces.add(fi);
+    return;
+   }
    // Blender's grid fill only has a pattern for a quad (quad_4edge) and a triangle (tri_3edge,
    // bmo_subdivide.cc:963). A face with more sides than four has none, so it stays ONE face and simply
    // gains the cut points on its boundary - it is not fanned and it does not get a lattice. A cylinder
@@ -6300,7 +6317,8 @@ function subdivideSel(){
      const a2=loop[i],b2=loop[(i+1)%loop.length];
      ids.push(addW(m,core.V[a2].p,uvOf(m,a2)));
      const arr=ptsAlong(a2,b2);
-     if(arr)arr.forEach(q=>ids.push(addW(m,q,null)));
+     if(arr){const uA=uvOf(m,a2),uB=uvOf(m,b2);
+      arr.forEach((q,i)=>ids.push(addW(m,q,lerp2(uA,uB,(i+1)/(arr.length+1)))))}
     }
     return ids;
    };
@@ -7951,7 +7969,11 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
         (owner.get(kk)||[]).forEach(fj=>{if(!sf.has(fj))nb.add(fj)})}});
       neigh=nb.size;
      }catch(e){neigh=0}
-     const gain=(cuts%2)?cuts+1:cuts;
+     // m28: a face selection leaves the neighbours whole - one face each, with the new points on
+     // their border - so they gain nothing. The chord patterns below only run for an edge selection,
+     // and that is where numcuts+1/numcuts+2 comes from.
+     const faceDriven=((st.f|0)>0)&&!((st.e|0)>0);
+     const gain=faceDriven?0:((cuts%2)?cuts+1:cuts);
      // the count rule above was measured on a mesh made of quads. On a mesh that already carries a cut
      // the faces beside it are triangles, the split pattern differs, and the rule refused a correct cut:
      // measured on a 17-face cube with one cut (12 triangles, 5 quads), cutting one triangle came out
