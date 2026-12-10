@@ -514,14 +514,14 @@
 
  // ---- sheets ----
  function sheetClose(){sheet.style.display='none';sheet.innerHTML=''}
- function sheetOpen(title,build){
+ function sheetOpen(title,build,noClose){
   sheet.innerHTML='';
   var card=el('div','s2-card');
   var hd=el('div','s2-ch');
   var b=el('b',null,title);
   var x=el('button','s2-cx');x.type='button';x.innerHTML=I.close;x.setAttribute('aria-label','قفل');
   x.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();sheetClose()});
-  hd.appendChild(b);hd.appendChild(x);card.appendChild(hd);
+  hd.appendChild(b);if(!noClose)hd.appendChild(x);card.appendChild(hd);
   build(card);
   sheet.appendChild(card);
   sheet.style.display='flex';
@@ -592,8 +592,7 @@
  // every delete passes here first: red is the delete and nothing else, and nothing goes on one tap
  function askDelete(kind,name){
   var nm=name||'الوش';
-  sheetOpen(kind==='object'?('تحذف '+nm+'؟'):'تحذف الوش؟',function(card){
-   var body=el('div','s2-cb',kind==='object'
+  sheetOpen(kind==='object'?('تحذف '+nm+'؟'):'تحذف الوش؟',function(card){   var body=el('div','s2-cb',kind==='object'
     ?'هيتشال من المشهد، وكل اللي عليه هيشيل معاه. تقدر ترجعه بالتراجع بعد كده.'
     :'هيتشال من المجسم، والوش اللي جنبه هيفضل زي ما هو. تقدر ترجعه بالتراجع بعد كده.');
    var acts=el('div','s2-acts');
@@ -609,7 +608,7 @@
    no.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();sheetClose()});
    acts.appendChild(del);acts.appendChild(no);
    card.appendChild(body);card.appendChild(acts);
-  });
+  },true);
  }
 
  // ---- painting the shell against the app's own state ----
