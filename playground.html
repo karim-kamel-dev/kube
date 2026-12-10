@@ -9,7 +9,7 @@
  html,body{margin:0;height:100%;background:#050506;overflow:hidden;
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
- #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#050506}
+ #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#050506;z-index:0}
  #pg{position:fixed;inset:0;z-index:10;background:#050506;overflow-y:auto;
   padding:16px 12px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
  #pg.off{display:none}
@@ -22,12 +22,18 @@
  #tools button:disabled{opacity:.4}
  #reset{background:none;border:1px solid #26262b;color:#8b8b95;border-radius:10px;
   padding:7px 11px;font-size:11.5px;font-family:inherit;margin-top:16px}
- #back{position:fixed;top:calc(9px + env(safe-area-inset-top));inset-inline-start:9px;z-index:9;display:none;
-  background:rgba(20,20,22,.86);color:#ececf0;border:1px solid #2b2b31;border-radius:11px;
-  padding:9px 13px;font-size:12.5px;font-family:inherit;backdrop-filter:blur(6px)}
- #back.on{display:block}
- #say{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));inset-inline:0;z-index:9;
-  text-align:center;font-size:11.5px;color:#8b8b95;pointer-events:none;display:none}
+ /* the way back lives at the bottom, where the thumb is and where no browser bar sits. It is placed
+    from the visual viewport in script, so a collapsing toolbar or the keyboard cannot put it off screen. */
+ #back{position:fixed;right:10px;left:auto;bottom:calc(12px + env(safe-area-inset-bottom));
+  z-index:2147483000;display:none;min-height:44px;align-items:center;justify-content:center;
+  background:#1b1b20;color:#ececf0;border:1px solid #3d3d46;border-radius:12px;
+  padding:10px 16px;font-size:13.5px;font-family:inherit;box-shadow:0 4px 14px rgba(0,0,0,.55);
+  transform:translateZ(0);touch-action:manipulation}
+ #back.on{display:flex}
+ #back:active{background:#ececf0;color:#050506}
+ #say{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));z-index:2147483000;
+  text-align:center;font-size:12px;color:#9a9aa4;pointer-events:none;display:none;
+  padding-left:14px;padding-right:104px;transform:translateZ(0)}
  #say.on{display:block}
 </style>
 </head>
@@ -46,6 +52,22 @@
  var F=document.getElementById('app'),PG=document.getElementById('pg'),TL=document.getElementById('tools'),
      BACK=document.getElementById('back'),SAY=document.getElementById('say'),RST=document.getElementById('reset');
  var W=null,ready=false;
+ // The browser's own bar comes and goes and the keyboard shrinks the visual viewport, so a fixed
+ // element measured against the layout viewport can end up under them. Both bottom pieces are placed
+ // from the visual viewport instead, every time it moves.
+ function placeBar(){
+  var vv=window.visualViewport,ih=window.innerHeight;
+  var gap=vv?Math.max(0,ih-(vv.offsetTop+vv.height)):0;
+  BACK.style.bottom=(gap+12)+'px';
+  SAY.style.bottom=(gap+20)+'px';
+ }
+ placeBar();
+ if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',placeBar);
+  window.visualViewport.addEventListener('scroll',placeBar);
+ }
+ window.addEventListener('resize',placeBar);
+ window.addEventListener('orientationchange',placeBar);
  // the app's own chrome. Hidden so the screen is the shape and this tool's own controls, nothing else.
  var HIDE=['#rs-top','#rs-modes','#ks-bar','#ks-step','#rs-vm','#rs-fps','#ed-tip','#kk-strip','#kk-modes',
            '#rs-nav','#rs-pie','#rs-prog','#rs-sheet','#kk-load','#kk-dg-btn','#kk-dg'];
