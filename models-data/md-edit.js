@@ -775,13 +775,18 @@ function tapAt(x,y){
  if(mode==='v'){const i=pickVertex(x,y);if(i<0){clearSel();return}selV.has(i)?selV.delete(i):selV.add(i);paintSel();hud();return}
  if(mode==='e'){const i=pickEdge(x,y);if(i<0){clearSel();return}selE.has(i)?selE.delete(i):selE.add(i);paintSel();hud();return}
  const i=pickFace(x,y);if(i<0){clearSel();return}
- // one tap takes the whole surface under the finger; a second tap on the same surface steps down to
- // the single face, so a face inside a surface is never out of reach
+ // m27: a tap is one face. The old order took the whole flat surface first and left the single face
+ // for a second tap, so on a subdivided body the first tap on a face selected four of them: nine taps
+ // on the grid, zero of them one face. Now the tap is the face under the finger, and the surface is
+ // one tap further - tapping the face that is already selected widens it to its coplanar neighbours,
+ // and a tap inside a widened surface narrows back to the face under the finger.
  const sfc=surfaceFaces(i,surfDeg());
- const whole=sfc.length>1&&selF.size===sfc.length&&sfc.every(f=>selF.has(f));
- selF.clear();
- if(whole)selF.add(i);else sfc.forEach(f=>selF.add(f));
- lastSurf={face:i};edNumShow('surfang');
+ if(selF.size>1&&selF.has(i)){selF.clear();selF.add(i);lastSurf={face:i}}
+ else if(selF.size===1&&selF.has(i)){
+  if(sfc.length>1){selF.clear();sfc.forEach(f=>selF.add(f));lastSurf={face:i}}
+  else selF.clear();
+ }else{selF.clear();selF.add(i);lastSurf={face:i}}
+ edNumShow('surfang');
  paintSel();hud();
 }
 
@@ -896,7 +901,10 @@ function edgeWins(x,y,ei,fi){
  const de=edgeD(x,y,ei);
  if(fi<0)return de<=SEL_ETOL;
  const df=faceD(x,y,fi);
- const tol=Math.max(5,Math.min(SEL_ETOL,df*.5));
+ // m27: the floor was 5px, and on a small face that is most of the face: a tap 2px inside the rim
+ // took the rim edge instead of the surface under the finger. The band is still a share of the face,
+ // it just no longer claims more of a small face than the finger is on.
+ const tol=Math.max(2,Math.min(SEL_ETOL,df*.5));
  return de<=tol;
 }
 function tapAuto(x,y){
@@ -4525,7 +4533,10 @@ function faceDragGuard(tri0,dir,step){
 window.addEventListener('pointerdown',e=>{
  if(!on)return;
  if(e.target&&e.target.closest&&e.target.closest('#ed-bar,#ed-hnd,#rs,#rs-pie,#rs-nav,#rs-vm'))return;
- if(hist.hold&&!hnd&&!fd){hist.hold=false;hndPend=null;histCommit()}
+ // m27: a move is its own history entry. Whatever came before it - an op that committed, an op that
+ // did not, a held gesture that never closed - the state the drag finds is recorded here first, so one
+ // undo after a drag puts the geometry back where the drag found it and never skips over the op before.
+ if(!hnd&&!fd){hist.hold=false;hndPend=null;try{histCommit()}catch(e){}}
  d0={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
  // m23: a drag on a face is the plain grab and nothing else. The press arms no second gesture: the
  // old extrude-on-drag arm is gone, so no path can run an extrude beside the move (Karim: «ايوه زي
@@ -7479,7 +7490,11 @@ window.edApi={pickAt,topo:topoAudit,
 ['extrude','extrudeslide','inset','inseteach','insetregion','merge','weld','del','dissolve','insetslide','bevel','loopcut','loopslide','subdivide','fill'].forEach(k=>{
  const f=window.edApi[k];
  if(typeof f!=='function')return;
- window.edApi[k]=function(){const r=f.apply(this,arguments);if(r)reapplyShade();return r};
+ // m27: an op reached through edApi is an op the toolstrip calls, and it used to change the mesh
+ // without recording anything: subdivide from the strip left the top of the history where it found
+ // it, so the next undo threw the cut away and looked like the drag had done it. The op commits here
+ // now, which is the same thing the internal tile wrapper does one line below.
+ window.edApi[k]=function(){const r=f.apply(this,arguments);try{histCommit()}catch(e){}if(r)reapplyShade();return r};
 });
 // every op that changes geometry records the state it lands in. The wrapper lives here, at the end
 // of the closure, so no button can reach an op without passing through it.
