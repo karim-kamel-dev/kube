@@ -9,11 +9,16 @@
     "check:lint": "eslint .",
     "bundle": "node tools/bundle-startup.js",
     "bundle:check": "node tools/bundle-startup.js --check",
-    "gltf": "node tools/validate-glb.mjs"
+    "gltf": "node tools/validate-glb.mjs",
+    "dead": "npm run dead:depcruise && npm run dead:knip",
+    "dead:depcruise": "depcruise tools vendor",
+    "dead:knip": "knip"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "dependency-cruiser": "^18.9.1",
     "eslint": "^9.39.5",
+    "knip": "^6.55.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {
