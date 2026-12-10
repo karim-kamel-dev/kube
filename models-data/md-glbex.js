@@ -277,7 +277,7 @@ class GLTFExporter {
 
 	/**
 	 * Parse scenes and generate GLTF output
-	 * @param  {Scene or [THREE.Scenes]} input   Scene or Array of THREE.Scenes
+	 * @param  {THREE.Scene|THREE.Scene[]} input   Scene or Array of THREE.Scenes
 	 * @param  {Function} onDone  Callback on completed
 	 * @param  {Function} onError  Callback on errors
 	 * @param  {Object} options options
@@ -294,7 +294,7 @@ class GLTFExporter {
 		}
 
 		writer.setPlugins( plugins );
-		writer.write( input, onDone, options ).catch( onError );
+		writer.write( input, onDone, options ).catch( e=>onError( e ) );
 
 	}
 
@@ -621,7 +621,7 @@ class GLTFWriter {
 
 	/**
 	 * Parse scenes and generate GLTF output
-	 * @param  {Scene or [THREE.Scenes]} input   Scene or Array of THREE.Scenes
+	 * @param  {THREE.Scene|THREE.Scene[]} input   Scene or Array of THREE.Scenes
 	 * @param  {Function} onDone  Callback on completed
 	 * @param  {Object} options options
 	 */
@@ -678,7 +678,7 @@ class GLTFWriter {
 			reader.onloadend = function () {
 
 				// Binary chunk.
-				const binaryChunk = getPaddedArrayBuffer( reader.result );
+				const binaryChunk = getPaddedArrayBuffer( /** @type {ArrayBuffer} */( reader.result ) );
 				const binaryChunkPrefix = new DataView( new ArrayBuffer( GLB_CHUNK_PREFIX_BYTES ) );
 				binaryChunkPrefix.setUint32( 0, binaryChunk.byteLength, true );
 				binaryChunkPrefix.setUint32( 4, GLB_CHUNK_TYPE_BIN, true );
@@ -787,7 +787,7 @@ class GLTFWriter {
 
 	/**
 	 * Returns ids for buffer attributes.
-	 * @param  {Object} object
+	 * @param  {Object} attribute
 	 * @return {Integer}
 	 */
 	getUID( attribute, isRelativeCopy = false ) {
@@ -1202,7 +1202,7 @@ class GLTFWriter {
 			reader.readAsArrayBuffer( blob );
 			reader.onloadend = function () {
 
-				const buffer = getPaddedArrayBuffer( reader.result );
+				const buffer = getPaddedArrayBuffer( /** @type {ArrayBuffer} */( reader.result ) );
 
 				const bufferViewDef = {
 					buffer: writer.processBuffer( buffer ),
@@ -1390,7 +1390,7 @@ class GLTFWriter {
 
 			} else {
 
-				ctx.drawImage( image, 0, 0, canvas.width, canvas.height );
+				ctx.drawImage( /** @type {any} */( image ), 0, 0, canvas.width, canvas.height );
 
 			}
 
@@ -2289,7 +2289,7 @@ class GLTFWriter {
 
 	/**
 	 * Process Object3D node
-	 * @param  {THREE.Object3D} node Object3D to processNode
+	 * @param  {THREE.Object3D} object Object3D to processNode
 	 * @return {Integer} Index of the node in the nodes list
 	 */
 	processNode( object ) {
@@ -2397,7 +2397,7 @@ class GLTFWriter {
 
 	/**
 	 * Process Scene
-	 * @param  {Scene} node Scene to process
+	 * @param  {Scene} scene Scene to process
 	 */
 	processScene( scene ) {
 

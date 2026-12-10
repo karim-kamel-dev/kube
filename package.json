@@ -1,0 +1,18 @@
+{
+  "name": "kube",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Static 3D room editor served straight from GitHub Pages. Nothing here is needed to serve the site: no build step, no bundler, no dependency the page downloads.",
+  "scripts": {
+    "check": "npm run check:types && npm run check:lint",
+    "check:types": "node tools/check-types.js",
+    "check:lint": "eslint .",
+    "bundle": "node tools/bundle-startup.js",
+    "bundle:check": "node tools/bundle-startup.js --check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3"
+  }
+}

@@ -4,7 +4,7 @@ const CARS=[['sedan','سيدان',4.7],['sedan-sports','سيدان رياضي',4
 const NCH={'sedan':2,'sedan-sports':2,'hatchback-sports':2,'suv':2,'taxi':2,'police':2,'race':1,'truck':2};
 window.carCat=CARS;
 const cache={};
-function loadChunks(id){let p=Promise.resolve();for(let n=0;n<NCH[id];n++)p=p.then(()=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='models-data/cpd-'+id+'-'+n+'.js';sc.onload=ok;sc.onerror=()=>no(new Error('load '+id));document.head.appendChild(sc)}));return p.then(()=>{const b=atob(CPD[id]),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return u.buffer})}
+function loadChunks(id){let p=Promise.resolve();for(let n=0;n<NCH[id];n++)p=p.then(()=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='models-data/cpd-'+id+'-'+n+'.js';sc.onload=()=>ok();sc.onerror=()=>no(new Error('load '+id));document.head.appendChild(sc)}));return p.then(()=>{const b=atob(CPD[id]),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return u.buffer})}
 // الازاز: مثلثات الـUV بتاعتها في أول شريط من الباليت (أزرق فاتح) بتتحول لخامة شفافة عشان الكراكتر يبان جوه
 function glassify(sc){sc.traverse(m=>{if(!m.isMesh||!m.geometry||!m.geometry.index||!m.geometry.attributes.uv||Array.isArray(m.material))return;const g=m.geometry,ix=g.index.array,uv=g.attributes.uv,A=[],Bg=[];
   for(let t=0;t<ix.length;t+=3){const u=(uv.getX(ix[t])+uv.getX(ix[t+1])+uv.getX(ix[t+2]))/3,v=(uv.getY(ix[t])+uv.getY(ix[t+1])+uv.getY(ix[t+2]))/3;((u>=.0625&&u<.125&&v>.8)?Bg:A).push(ix[t],ix[t+1],ix[t+2])}
@@ -15,9 +15,9 @@ const WRE=/^wheel-(front|back)-(left|right)$/;
 window.addCar=async function(id,x=0,z=0,r=0,s=1,y=0){const c=CARS.find(k=>k[0]===id);if(!c)return null;const sc=await load(id);const o=sc.clone(true);
  const wheels=[];o.updateMatrixWorld(true);
  o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}if(WRE.test(m.name)){const wb=new THREE.Box3().setFromObject(m);wheels.push({n:m,front:m.name.indexOf('front')>=0,q0:m.quaternion.clone(),R:Math.max(.05,(wb.max.y-wb.min.y)/2),z:m.position.z})}});
- const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=c[2]/(sz.z||1);
+ const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=+c[2]/(sz.z||1);
  const fz=wheels.filter(w=>w.front).map(w=>w.z),bz=wheels.filter(w=>!w.front).map(w=>w.z);const WB=fz.length&&bz.length?(fz.reduce((a,b)=>a+b)/fz.length-bz.reduce((a,b)=>a+b)/bz.length):1.4;
- o.scale.multiplyScalar(k);o.updateMatrixWorld(true);{const q=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());if(q.z>0&&Math.abs(q.z-c[2])>.02){o.scale.multiplyScalar(c[2]/q.z);o.updateMatrixWorld(true)}}const kk=o.scale.x;
+ o.scale.multiplyScalar(k);o.updateMatrixWorld(true);{const q=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());if(q.z>0&&Math.abs(q.z-+c[2])>.02){o.scale.multiplyScalar(+c[2]/q.z);o.updateMatrixWorld(true)}}const kk=o.scale.x;
  const b2=new THREE.Box3().setFromObject(o);o.position.y-=b2.min.y;o.position.x-=(b2.min.x+b2.max.x)/2;o.position.z-=(b2.min.z+b2.max.z)/2;
  const G=new THREE.Group();G.add(o);G.userData={name:'🚗 '+c[1],sc:s,col:null,glb:true,car:id,wheels,wk:kk,wb:WB*kk};G.position.set(x,y,z);G.rotation.y=r;G.scale.setScalar(s);furn.add(G);items.push(G);addShadow(G);return G};
 // ---------- حساب لفّ العجل من حركة العربية ----------

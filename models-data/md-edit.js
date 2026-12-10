@@ -1,3 +1,6 @@
+// Reassigning a function declaration is legal in a classic script; the checker models it as const, so the
+// wrapper block below assigns through the window object, which is the same binding here.
+const GLOB=/** @type {any} */(window);
 // ===== the face layer reads the polygons the ops write =====
 // Every op here writes polygons (writeBack hands commitMesh a ring per polygon) and then rebuilds the
 // face layer. With the coplanar merge alone the polygons are thrown away and rebuilt out of triangles,
@@ -628,6 +631,8 @@ function hndPaint(){
  // and was in the way, so it never mounts again. A face pointing straight at the camera, the one case
  // the arrow existed for, is dragged with the finger's vertical travel instead (see the drag arm).
  hndUnmount();return;
+ /* eslint-disable no-unreachable -- the pull arrow is retired for good (see above): this handle can
+    never mount, and the owner chose to keep the code rather than delete it. */
  if(!hndEl){
   hndEl=document.createElement('div');hndEl.id='ed-hnd';
   hndEl.innerHTML='<svg viewBox="0 0 24 24" width="27" height="27"><path d="M12 2.6 L18 10.2 L13.7 10.2 L13.7 21.4 L10.3 21.4 L10.3 10.2 L6 10.2 Z" fill="currentColor"/></svg>';
@@ -694,6 +699,7 @@ function hndPaint(){
 }
 // the chain he described: pick a tool, pull the handle, release, and the tool list is back on the same
 // face without a re-tap. It runs after the commit, so the face it opens on is the one the tool left.
+/* eslint-enable no-unreachable */
 function selMenuBack(){
  if(!on||!core||selF.size!==1)return false;
  try{
@@ -1116,7 +1122,7 @@ function kpOff(){kpArm=false;kpPts=[];kpPaint()}
 function kpApply(){
  const pts=kpPts.slice();
  kpArm=false;kpPts=[];
- let ok=0;try{ok=knifePath(pts)}catch(e){ok=0}
+ let ok=false;try{ok=knifePath(pts)}catch(e){ok=false}
  kpPaint();
  if(!ok&&window.alert)alert('القص محتاج نقطتين على وش واحد أو وشين متجاورين');
  return ok;
@@ -3144,7 +3150,7 @@ function loopRing(ei){
     if(other>=0&&sc>bestS){bestS=sc;best=other}
    });
    if(best===null)break;
-   const be=core.E[best];oa=be.a;ob=be.b;
+   const be=core.E[/** @type {number} */(best)];oa=be.a;ob=be.b;
   }
   let next=-1;
   for(let i=0;i<core.E.length;i++){const x=core.E[i];if(seenE.has(i))continue;
@@ -5605,7 +5611,7 @@ function bevelSel(){
    if(window.__vmdC){
     const nb=core.E.filter(e=>bev.has(ek2(e.a,e.b))&&(e.a===vi||e.b===vi)).length;
     const deg=core.E.filter(e=>e.a===vi||e.b===vi).length;
-    window.__vmdC.push({deg:core.E.filter(e=>e.a===vi||e.b===vi).length,vedges:core.E.filter(e=>bev.has(ek2(e.a,e.b))&&(e.a===vi||e.b===vi)).map(e=>{const o=(e.a===vi?e.b:e.a);const q=core.V[o].p;return [+q.x.toFixed(5),+q.y.toFixed(5),+q.z.toFixed(5)]}),fpts:fpts.map(f=>({fi:f.fi,pts:f.pts.map(q=>[+q.x.toFixed(5),+q.y.toFixed(5),+q.z.toFixed(5)])})),ringPts:ring?ring.map(q=>[+q.x.toFixed(5),+q.y.toFixed(5),+q.z.toFixed(5)]):null,colPts:cols.map(c=>c.map(q=>[+q.x.toFixed(5),+q.y.toFixed(5),+q.z.toFixed(5)])),p:[+core.V[vi].p.x.toFixed(3),+core.V[vi].p.y.toFixed(3),+core.V[vi].p.z.toFixed(3)],deg,nbev:nb,cols:cols.length,ring:ring?ring.length:null,ids:ids.length,idsOk:ids.every(i=>i>=0),seg:SEG,gridgate:(window.BEVEL_GRIDFILL!==0&&(SEG===2||SEG===3)&&cols.length===3&&ids.length===3*SEG)});
+    window.__vmdC.push({vedges:core.E.filter(e=>bev.has(ek2(e.a,e.b))&&(e.a===vi||e.b===vi)).map(e=>{const o=(e.a===vi?e.b:e.a);const q=core.V[o].p;return [+q.x.toFixed(5),+q.y.toFixed(5),+q.z.toFixed(5)]}),fpts:fpts.map(f=>({fi:f.fi,pts:f.pts.map(q=>[+q.x.toFixed(5),+q.y.toFixed(5),+q.z.toFixed(5)])})),ringPts:ring?ring.map(q=>[+q.x.toFixed(5),+q.y.toFixed(5),+q.z.toFixed(5)]):null,colPts:cols.map(c=>c.map(q=>[+q.x.toFixed(5),+q.y.toFixed(5),+q.z.toFixed(5)])),p:[+core.V[vi].p.x.toFixed(3),+core.V[vi].p.y.toFixed(3),+core.V[vi].p.z.toFixed(3)],deg,nbev:nb,cols:cols.length,ring:ring?ring.length:null,ids:ids.length,idsOk:ids.every(i=>i>=0),seg:SEG,gridgate:(window.BEVEL_GRIDFILL!==0&&(SEG===2||SEG===3)&&cols.length===3&&ids.length===3*SEG)});
    }
    if(window.BEVEL_GRIDFILL!==0&&(SEG===2||SEG===3)&&cols.length===3&&ids.length===3*SEG){
     const cIdx=[];
@@ -6108,8 +6114,8 @@ function subdivideSel(){
      }
     }
    }catch(e){}
-   if(ringPts)tri(rec,ids[0],ids[1],ids[2],mat,null,t.top?1:0,ringPts,ringId);
-   else tri(rec,ids[0],ids[1],ids[2],mat,null,t.top?1:0,'face');
+   if(ringPts)tri(rec,ids[0],ids[1],ids[2],mat,null,t.top?1:0);
+   else tri(rec,ids[0],ids[1],ids[2],mat,null,t.top?1:0);
    did=true;window.__sd.copy++;return;
   }
   cutFaces++;
@@ -6135,9 +6141,11 @@ function subdivideSel(){
     id[i][j]=q;
    }}
    for(let i=0;i<L;i++)for(let j=0;j<L-i;j++){
-    if(id[i][j]<0||id[i+1][j]<0||id[i][j+1]<0)return;
-    tri(rec,id[i][j],id[i+1][j],id[i][j+1],mat,null,1,'subd');
-    if(i+j+2<=L&&id[i+1][j+1]>=0)tri(rec,id[i+1][j],id[i+1][j+1],id[i][j+1],mat,null,1,'subd');
+    const r0=id[i],r1=id[i+1];
+    if(!r0||!r1)return;
+    if(r0[j]<0||r1[j]<0||r0[j+1]<0)return;
+    tri(rec,r0[j],r1[j],r0[j+1],mat,null,1);
+    if(i+j+2<=L&&r1[j+1]>=0)tri(rec,r1[j],r1[j+1],r0[j+1],mat,null,1);
    }
    did=true;window.__sd.lattice++;return;
   }
@@ -6182,17 +6190,17 @@ function subdivideSel(){
     let ok=true;
     for(const jx of ix){if(jx===a2||jx===b2||jx===c2)continue;if(inT(p2[jx],a2,b2,c2)){ok=false;break}}
     if(!ok)continue;
-    tri(rec,rid[a2],rid[b2],rid[c2],mat,null,1,'subd');
+    tri(rec,rid[a2],rid[b2],rid[c2],mat,null,1);
     ix.splice(i,1);cut=true;break;
    }
    if(!cut)break;
   }
-  if(ix.length===3)tri(rec,rid[ix[0]],rid[ix[1]],rid[ix[2]],mat,null,1,'subd');
+  if(ix.length===3)tri(rec,rid[ix[0]],rid[ix[1]],rid[ix[2]],mat,null,1);
   else if(ix.length>3){
    const cp=new THREE.Vector3();
    ix.forEach(i=>cp.add(pts3[i]));cp.multiplyScalar(1/ix.length);
    const ci=addW(t.m,cp,null);
-   if(ci>=0)for(let i=0;i<ix.length;i++){const j=(i+1)%ix.length;tri(rec,ci,rid[ix[i]],rid[ix[j]],mat,null,1,'subd')}
+   if(ci>=0)for(let i=0;i<ix.length;i++){const j=(i+1)%ix.length;tri(rec,ci,rid[ix[i]],rid[ix[j]],mat,null,1)}
   }
   did=true;window.__sd.fan++;
  });
@@ -7450,7 +7458,7 @@ function ringHole(segments,diameter,loops){
  // left no topology or left points no face owns is undone, with a sentence, instead of shipped
  try{
   const o=core&&core.osh;
-  if(o&&(o.V===0||(o.orphan&&o.orphan.length))){
+  if(o&&((!o.V.length)||(o.orphan&&o.orphan.length))){
    try{window.edApi.undo()}catch(e){}
    say('الفتحة دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت');
    return false;
@@ -7488,7 +7496,7 @@ try{window.__holeTool=ringHole}catch(e){}
    return c&&c.F?c.F.length:0;
   }catch(e){return 0}
  };
- joinObjects=function(tol,list,target){
+ GLOB.joinObjects=function(tol,list,target){
   let parts=(Array.isArray(list)?list.slice():[]);
   if(!parts.length){try{parts=(typeof opsGroup==='function'?opsGroup():[]).slice()}catch(e){}}
   parts=parts.filter(o=>o&&o.isObject3D&&o.visible&&!o.userData.light);
@@ -7639,27 +7647,27 @@ window.edApi={pickAt,topo:topoAudit,
 // every op that changes geometry records the state it lands in. The wrapper lives here, at the end
 // of the closure, so no button can reach an op without passing through it.
 {const wrap=(f,l)=>function(){const r=f.apply(this,arguments);try{histCommit()}catch(e){}return r};
- try{extrudeSel=wrap(extrudeSel,'سحب')}catch(e){}
- try{extrudeNormalSel=wrap(extrudeNormalSel,'سحب')}catch(e){}
- try{extrudeIndivSel=wrap(extrudeIndivSel,'سحب')}catch(e){}
- try{insetSel=wrap(insetSel,'إطار')}catch(e){}
- try{insetEach=wrap(insetEach,'إطار')}catch(e){}
- try{insetRegion=wrap(insetRegion,'إطار')}catch(e){}
- try{insetSlide=wrap(insetSlide,'إطار')}catch(e){}
- try{bevelSel=wrap(bevelSel,'شطف')}catch(e){}
- try{loopCutSel=wrap(loopCutSel,'قطع')}catch(e){}
- try{loopSlide=wrap(loopSlide,'قطع')}catch(e){}
- try{subdivideSel=wrap(subdivideSel,'تقسيم')}catch(e){}
- try{mergeByDistance=wrap(mergeByDistance,'دمج')}catch(e){}
- try{weldTJunctions=wrap(weldTJunctions,'لحم')}catch(e){}
- try{deleteSel=wrap(deleteSel,'مسح')}catch(e){}
- try{dissolveFaces=wrap(dissolveFaces,'إزالة')}catch(e){}
- try{fillSel=wrap(fillSel,'ملء')}catch(e){}
- try{bridgeSel=wrap(bridgeSel,'وصل')}catch(e){}
- try{symmetrizeSel=wrap(symmetrizeSel,'تماثل')}catch(e){}
- try{shadeSel=wrap(shadeSel,'سلّح')}catch(e){}
- try{creaseSel=wrap(creaseSel,'طية')}catch(e){}
- try{joinObjects=wrap(joinObjects,'ضم')}catch(e){}
+ try{GLOB.extrudeSel=wrap(extrudeSel,'سحب')}catch(e){}
+ try{GLOB.extrudeNormalSel=wrap(extrudeNormalSel,'سحب')}catch(e){}
+ try{GLOB.extrudeIndivSel=wrap(extrudeIndivSel,'سحب')}catch(e){}
+ try{GLOB.insetSel=wrap(insetSel,'إطار')}catch(e){}
+ try{GLOB.insetEach=wrap(insetEach,'إطار')}catch(e){}
+ try{GLOB.insetRegion=wrap(insetRegion,'إطار')}catch(e){}
+ try{GLOB.insetSlide=wrap(insetSlide,'إطار')}catch(e){}
+ try{GLOB.bevelSel=wrap(bevelSel,'شطف')}catch(e){}
+ try{GLOB.loopCutSel=wrap(loopCutSel,'قطع')}catch(e){}
+ try{GLOB.loopSlide=wrap(loopSlide,'قطع')}catch(e){}
+ try{GLOB.subdivideSel=wrap(subdivideSel,'تقسيم')}catch(e){}
+ try{GLOB.mergeByDistance=wrap(mergeByDistance,'دمج')}catch(e){}
+ try{GLOB.weldTJunctions=wrap(weldTJunctions,'لحم')}catch(e){}
+ try{GLOB.deleteSel=wrap(deleteSel,'مسح')}catch(e){}
+ try{GLOB.dissolveFaces=wrap(dissolveFaces,'إزالة')}catch(e){}
+ try{GLOB.fillSel=wrap(fillSel,'ملء')}catch(e){}
+ try{GLOB.bridgeSel=wrap(bridgeSel,'وصل')}catch(e){}
+ try{GLOB.symmetrizeSel=wrap(symmetrizeSel,'تماثل')}catch(e){}
+ try{GLOB.shadeSel=wrap(shadeSel,'سلّح')}catch(e){}
+ try{GLOB.creaseSel=wrap(creaseSel,'طية')}catch(e){}
+ try{GLOB.joinObjects=wrap(joinObjects,'ضم')}catch(e){}
  // ---- refuse instead of destroying: an op that leaves the topology layer empty, or leaves vertices
  // that no face owns, has wrecked the mesh. Measured on a flat plane: inset on a region with a hole
  // in it turned 12 quads into 3 faces (16, 16 and 8 sides) with 48 orphan vertices, and bevelling the
@@ -7689,15 +7697,15 @@ window.edApi={pickAt,topo:topoAudit,
   }
   return r;
  };
- try{insetSel=keep(insetSel,'إنسِت')}catch(e){}
- try{insetEach=keep(insetEach,'إنسِت')}catch(e){}
- try{insetRegion=keep(insetRegion,'إنسِت')}catch(e){}
- try{bevelSel=keep(bevelSel,'شطف')}catch(e){}
+ try{GLOB.insetSel=keep(insetSel,'إنسِت')}catch(e){}
+ try{GLOB.insetEach=keep(insetEach,'إنسِت')}catch(e){}
+ try{GLOB.insetRegion=keep(insetRegion,'إنسِت')}catch(e){}
+ try{GLOB.bevelSel=keep(bevelSel,'شطف')}catch(e){}
  // a refusal the user cannot see is the same as a dead button: if bevel declined and said nothing,
  // say something
  try{
   const _bv=bevelSel;
-  bevelSel=function(){
+  GLOB.bevelSel=function(){
    window.__toasted=false;
    const t=window.toast;
    window.toast=function(){window.__toasted=true;try{return t.apply(this,arguments)}catch(e){}};
@@ -7742,7 +7750,7 @@ window.edApi={pickAt,topo:topoAudit,
  // the hold ends with a finger lift, and the editor would read that lift as a tap and open the body menu
  // on top of the panel it just opened. One tap is swallowed right after a hold fires, and a new touch clears it.
  const _tap=tapAt;
- tapAt=function(){if(swallow){swallow=false;return}return _tap.apply(this,arguments)};
+ GLOB.tapAt=function(){if(swallow){swallow=false;return}return _tap.apply(this,arguments)};
  function showAdd(){
   // already showing the add grid: leave it alone, a second click on the tool would collapse it
   try{const sh=document.getElementById('rs-sheet');

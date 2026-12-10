@@ -13,7 +13,7 @@ const abs=u=>new URL(u,location.href).href;
 function runText(t){const e=document.createElement('script');e.textContent=t;document.head.appendChild(e);e.remove()}
 async function fetchFresh(u,cache,old){
  const h={};const et=old&&old.headers.get('etag');if(et)h['If-None-Match']=et;
- const r=await fetch(abs(u),{headers:h,cache:'no-store'});
+ const r=await fetch(abs(u),{headers:/** @type {any} */(h),cache:'no-store'});
  if(r.status===304&&old)return old;
  if(!r.ok)throw new Error('http '+r.status);
  const total=+r.headers.get('content-length')||SIZES[u]||0;let got=0;const parts=[];const rd=r.clone().body.getReader();

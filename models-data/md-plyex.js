@@ -161,7 +161,7 @@ class PLYExporter {
 			'property float y\n' +
 			'property float z\n';
 
-		if ( includeNormals === true ) {
+		if ( /** @type {boolean} */( includeNormals ) === true ) {
 
 			// normal
 			header +=
@@ -171,7 +171,7 @@ class PLYExporter {
 
 		}
 
-		if ( includeUVs === true ) {
+		if ( /** @type {boolean} */( includeUVs ) === true ) {
 
 			// uvs
 			header +=
@@ -180,7 +180,7 @@ class PLYExporter {
 
 		}
 
-		if ( includeColors === true ) {
+		if ( /** @type {boolean} */( includeColors ) === true ) {
 
 			// colors
 			header +=
@@ -256,7 +256,7 @@ class PLYExporter {
 					vOffset += 4;
 
 					// Normal information
-					if ( includeNormals === true ) {
+					if ( /** @type {boolean} */( includeNormals ) === true ) {
 
 						if ( normals != null ) {
 
@@ -289,7 +289,7 @@ class PLYExporter {
 					}
 
 					// UV information
-					if ( includeUVs === true ) {
+					if ( /** @type {boolean} */( includeUVs ) === true ) {
 
 						if ( uvs != null ) {
 
@@ -312,7 +312,7 @@ class PLYExporter {
 					}
 
 					// Color information
-					if ( includeColors === true ) {
+					if ( /** @type {boolean} */( includeColors ) === true ) {
 
 						if ( colors != null ) {
 
@@ -432,7 +432,7 @@ class PLYExporter {
 						vertex.z;
 
 					// Normal information
-					if ( includeNormals === true ) {
+					if ( /** @type {boolean} */( includeNormals ) === true ) {
 
 						if ( normals != null ) {
 
@@ -454,7 +454,7 @@ class PLYExporter {
 					}
 
 					// UV information
-					if ( includeUVs === true ) {
+					if ( /** @type {boolean} */( includeUVs ) === true ) {
 
 						if ( uvs != null ) {
 
@@ -471,7 +471,7 @@ class PLYExporter {
 					}
 
 					// Color information
-					if ( includeColors === true ) {
+					if ( /** @type {boolean} */( includeColors ) === true ) {
 
 						if ( colors != null ) {
 

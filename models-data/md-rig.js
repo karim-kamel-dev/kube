@@ -5,7 +5,7 @@ if(typeof CHARS==='undefined'||typeof GLTFLoader==='undefined'||window.__rig)ret
 const V=THREE.Vector3,Q=THREE.Quaternion,M4=THREE.Matrix4;
 let UP=null;
 function ual(){return UP||(UP=new Promise((ok,no)=>{loadCharData(buf=>{new GLTFLoader().parse(buf,'',gl=>{
- const sc=gl.scene;let sk=null;sc.traverse(m=>{if(m.isSkinnedMesh&&!sk)sk=m.skeleton});sk.pose();sc.updateMatrixWorld(true);
+ const sc=gl.scene;let sk=null;sc.traverse(m=>{if(m.isSkinnedMesh&&!sk)sk=m.skeleton});if(!sk)return no(new Error('الكراكتر مالوش هيكل عضم'));sk.pose();sc.updateMatrixWorld(true);
  const bones={},order=[];const sinv=new M4().copy(sc.matrixWorld).invert();
  sk.bones.forEach(b=>{const m=new M4().multiplyMatrices(sinv,b.matrixWorld);const p=new V(),q=new Q(),s=new V();m.decompose(p,q,s);bones[b.name]={name:b.name,parent:b.parent&&b.parent.isBone?b.parent.name:null,p,q}});
  sk.bones.forEach(b=>order.push(b.name));

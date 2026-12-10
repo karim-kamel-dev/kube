@@ -96,7 +96,7 @@ function layLimbs(f,dt,tq){f.lk=Math.min(1,(f.lk||0)+dt*3);const k=f.lk;if(k<=0)
  const find=(n)=>{let r=null;f.o.traverse(x=>{if(!r&&x.isBone&&x.name===n)r=x});return r};
  const cfg=[['UpperLeg','LowerLeg',.14,.18],['LowerLeg','Foot',.18,.18],['UpperArm','LowerArm',.55,.55],['LowerArm','Hand',.62,.62]];
  ['L','R'].forEach(S=>{const bp=new V3();const ub=f.bones['UpperLeg'+S];if(!ub)return;ub.b.getWorldPosition(bp);const side=bp.sub(hp).dot(f.X)<0?-1:1;
-  cfg.forEach(([a,c,ab])=>{const B=find(a+S),C=find(c+S);if(!B||!C)return;const dir=down.clone().multiplyScalar(/Leg/.test(a)?1:.85).addScaledVector(f.X,side*ab);aimBone(B,C,dir,k)})})}
+  cfg.forEach(([a,c,ab])=>{const B=find(String(a+S)),C=find(String(c+S));if(!B||!C)return;const dir=down.clone().multiplyScalar(/Leg/.test(String(a))?1:.85).addScaledVector(f.X,side*+ab);aimBone(B,C,dir,k)})})}
 function bleedLand(f,final){if(!H.bleed)return;const p=f.o.position.clone().add(new V3(0,0,0));const c=f.C;bleedAt(null,new V3(c.x,0,c.z))}
 function stepFly(dt){H.fly.forEach(f=>{if(f.done&&f.ch)return;if(f.ch){stepRag(f,dt);return}if(f.done)return;const o=f.o;f.v.y-=9.8*dt;o.position.addScaledVector(f.v,dt);o.rotateOnWorldAxis(f.ax,f.sp*dt);o.rotateY(f.sp*dt*.4);
   if(o.position.y<=f.rest){o.position.y=f.rest;if(f.v.y<-2&&f.bounced<2){f.v.y=-f.v.y*.28;f.v.x*=.6;f.v.z*=.6;f.bounced++}else{f.v.y=0;f.v.x*=Math.max(0,1-dt*5);f.v.z*=Math.max(0,1-dt*5);if(Math.hypot(f.v.x,f.v.z)<.05)f.done=1}}})}
@@ -159,12 +159,6 @@ function stepBul(dt){for(let i=H.bul.length-1;i>=0;i--){const b=H.bul[i];b.t+=dt
   const tail=b.from.clone().addScaledVector(b.dir,Math.max(0,b.dist*k-1.2));b.trl.geometry.setFromPoints([tail,pos]);
   if(k>=1){root.remove(b.mesh);root.remove(b.trl);b.trl.geometry.dispose();H.bul.splice(i,1);hit({target:b.h,kind:'bullet',dir:b.dir,normal:b.nrm,power:b.power})}}}
 // ---------- صدمة عربية ----------
-function wallB(half){try{const m=half*.75;return{x:Math.max(.3,+document.getElementById('W').value/2-m),z:Math.max(.3,+document.getElementById('L').value/2-m)}}catch(e){return null}}
-function crash(car,target,cx,cy){if(!car||!car.userData.car)return false;remember(car);
- const tp=target.position?target.position.clone():target.point.clone();const d=tp.clone().sub(car.position);d.y=0;const dist=d.length();if(dist<.01)d.set(0,0,1);d.normalize();
- const bb=new THREE.Box3().setFromObject(car),half=Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z)/2;const rT=target.it?(()=>{const b=new THREE.Box3().setFromObject(target.it),z=b.getSize(new V3());return Math.min(.6,Math.max(z.x,z.z)/2)})():.2;
- const gap=Math.max(0,dist-half-rT);const speed=6+H.power*22;
- H.cr={car,d,gap,speed,t:0,phase:0,tgt:target,x0:car.position.clone(),ry:car.rotation.y,sc0:car.scale.clone()};car.rotation.y=Math.atan2(d.x,d.z);return true}
 H.crum=[];
 function crumple(car,xi,depth){const body=car.children.find(n=>n.name==='body'&&n.isMesh);if(!body)return 0;
  let rec=H.crum.find(r=>r.body===body);if(!rec){const g=body.geometry.clone();body.geometry=g;rec={body,g,orig:g.attributes.position.array.slice(),grill:car.children.find(n=>n.name==='grill'),gz:0};H.crum.push(rec)}

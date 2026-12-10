@@ -983,5 +983,5 @@ global.Mods={
  clone:cloneGeo,
  weld:weldMesh
 };
-if(typeof module!=='undefined'&&module.exports)module.exports=global.Mods;
+if(typeof module!=='undefined'&&module.exports)/** @type {any} */(module).exports=global.Mods;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));

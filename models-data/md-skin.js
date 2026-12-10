@@ -54,7 +54,7 @@ document.head.appendChild(st);
 function mark(){
  const top=document.getElementById('ku-top');if(!top)return false;const dock=document.getElementById('ku-dock');if(!dock)return false;
  const bt=[...top.querySelectorAll(':scope>button')];
- if(bt.length&&!top.dataset.sk){top.dataset.sk=1;
+ if(bt.length&&!top.dataset.sk){top.dataset.sk='1';
   const gear=bt.find(b=>/⚙/.test(b.textContent)),un=bt.find(b=>/↶/.test(b.textContent)),re=bt.find(b=>/↷/.test(b.textContent));
   if(gear){gear.classList.add('kk-set');gear.innerHTML=ICON.gear;gear.title='الإعدادات';gear.dataset.noTr=1}
   if(un){un.classList.add('kk-undo');un.innerHTML=ICON.undo;un.title='تراجع'}
@@ -62,9 +62,9 @@ function mark(){
   const rec=document.createElement('button');rec.className='kk-rec';rec.innerHTML=ICON.rec;rec.title='تسجيل الفيديو';
   rec.onclick=()=>{const b=document.getElementById('bcam');if(b)b.click()};top.appendChild(rec)}
  const pill=document.getElementById('ku-pill');
- if(pill&&!pill.dataset.sk){pill.dataset.sk=1;pill.textContent='kube';const v=document.createElement('small');v.dataset.noTr=1;const m=(document.getElementById('ver')||{}).textContent||'';v.textContent=(m.match(/v\d+/)||[''])[0];pill.appendChild(v)}
+ if(pill&&!pill.dataset.sk){pill.dataset.sk='1';pill.textContent='kube';const v=document.createElement('small');v.dataset.noTr='1';const m=(document.getElementById('ver')||{}).textContent||'';v.textContent=(m.match(/v\d+/)||[''])[0];pill.appendChild(v)}
  const ic=[ICON.add,ICON.edit,ICON.anim,ICON.more];
- [...dock.querySelectorAll(':scope>button')].forEach((b,i)=>{const e=b.querySelector('i');if(e&&ic[i]&&!e.dataset.sk){e.dataset.sk=1;e.innerHTML=ic[i]}});
+ [...dock.querySelectorAll(':scope>button')].forEach((b,i)=>{const e=b.querySelector('i');if(e&&ic[i]&&!e.dataset.sk){e.dataset.sk='1';e.innerHTML=ic[i]}});
  return true}
 mark();
 const mo=new MutationObserver(()=>{mo.disconnect();mark();attach()});

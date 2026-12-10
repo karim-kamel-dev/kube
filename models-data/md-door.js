@@ -146,7 +146,7 @@ const btnOf={};
 });
 pd.appendChild(row);
 const r2=document.createElement('div');r2.style.cssText='display:flex;align-items:center;gap:8px;font-size:11px;color:#9ab';
-const sl=document.createElement('input');sl.type='range';sl.min=10;sl.max=85;sl.value=68;sl.style.cssText='flex:1';
+const sl=document.createElement('input');sl.type='range';sl.min='10';sl.max='85';sl.value='68';sl.style.cssText='flex:1';
 const sv=document.createElement('span');sv.textContent='٦٨°';sl.oninput=()=>{sv.textContent=sl.value+'°';if(D.open)D.target=(+sl.value)*Math.PI/180*(D.side==='left'?1:-1)};
 r2.append(document.createTextNode('زاوية الفتح'),sl,sv);pd.appendChild(r2);
 const nt=document.createElement('div');nt.style.cssText='font-size:10.5px;color:#788';nt.textContent='الباب بيتقص من جسم العربية وبيتحرك بمفصلة عند الحرف الأمامي. لو العربية اتشوهت في صدمة، الباب بيفضل سليم.';

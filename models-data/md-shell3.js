@@ -681,7 +681,7 @@
  }
  /* generation 21: opening a window moves the camera up by half the window's height (max 235) in 180ms and
     keeps the zoom; closing brings it back, unless the user has moved the camera in the meantime. */
- var CRAWL={px:0,raf:0,openPx:0,on:false};
+ var CRAWL={px:0,raf:0,openPx:0,on:false,dy:0};
  function crawlAnimate(to,ms){
   var from=CRAWL.px,t0=performance.now();
   if(CRAWL.raf)cancelAnimationFrame(CRAWL.raf);
@@ -827,7 +827,7 @@
    /* gen 36: the shape asks for its value first, in a second step inside the same window - a 220 wide
       row of 44 + 132 + 44 (minus, value, plus) and a green create button, 224x44. */
    /* gen 39 #3: before a shape is chosen the window is 240x224 = 48 header + 4 rows of 44 */
-   var w=WINS.add;
+   w=WINS.add;
    if(w){
     w.el.style.setProperty('height','224px','important');
     w.el.style.setProperty('max-height','224px','important');
@@ -958,7 +958,6 @@
   crawlOpen(); paintDim();
   return true;
  };
- var CRAWL={dy:0};
  /* generation 34 #8: the crawl is measured on the card's live top edge (418 closed, 424 in input mode),
     the safety edge is that top minus 8, and the amount is max(0, sel.bottom - safety) capped at 235px.
     It goes through the app's own crawl(px), which pans the target at the current zoom, so the return on

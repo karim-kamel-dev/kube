@@ -249,7 +249,7 @@ function step(P,F,wf){
   var mx=(A[0]+B[0])*.5,my=(A[1]+B[1])*.5,mz=(A[2]+B[2])*.5;
   if(eC[i]!==2){ept[i]=[mx,my,mz];continue}
   var f0=fpt[eF0[i]],f1=fpt[eF1[i]];
-  var sx=(A[0]+B[0]+f0[0]+f1[0])*.25,sy=(A[1]+B[1]+f0[1]+f1[1])*.25,sz=(A[2]+B[2]+f0[2]+f1[2])*.25;
+  sx=(A[0]+B[0]+f0[0]+f1[0])*.25;sy=(A[1]+B[1]+f0[1]+f1[1])*.25,sz=(A[2]+B[2]+f0[2]+f1[2])*.25;
   var w=wf?wf(i,eA[i],eB[i]):0;
   if(!(w>0))ept[i]=[sx,sy,sz];
   else if(w>=1)ept[i]=[mx,my,mz];

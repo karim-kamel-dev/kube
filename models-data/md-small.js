@@ -17,7 +17,7 @@ const STEPS=[
  ['عدد المصابيح النشطة',()=>window.LM&&(LM.cap||0)!==2&&items.filter(o=>o.userData.light).length>2,()=>{const n=items.filter(o=>o.userData.light).length;LM.cap=Math.max(2,Math.min(LM.cap||n,n)-2)}],
  ['ظل الكشافات',()=>window.LM&&LM.sh,()=>{LM.sh=0}]
 ];
-function stepDown(){for(const [n,can,do_] of STEPS){let ok=false;try{ok=can()}catch(e){}if(ok){do_();Q.hq=false;try{applyQ()}catch(e){}fp.steps.push(n);toast('FPS واطي ('+Math.round(fp.fps)+'): قفلت '+n);return n}}return null}
+function stepDown(){for(const [n,can,do_] of STEPS){let ok=false;try{ok=/** @type {any} */(can)()}catch(e){}if(ok){/** @type {any} */(do_)();Q.hq=false;try{applyQ()}catch(e){}fp.steps.push(n);toast('FPS واطي ('+Math.round(fp.fps)+'): قفلت '+n);return n}}return null}
 let fr=0,t0=performance.now();
 (function loop(){fr++;const n=performance.now();if(n-t0>=1000){fp.fps=fr*1000/(n-t0);const slow=n-t0>2500;fr=0;t0=n;
  if(fp.show){box.style.display='block';box.textContent='FPS '+Math.round(fp.fps)+(fp.steps.length?' ↓'+fp.steps.length:'');box.style.color=fp.fps<20?'#f88':fp.fps<40?'#fd8':'#8f8'}else box.style.display='none';
@@ -47,7 +47,7 @@ const put=(k,v)=>idb().then(d=>new Promise((ok,no)=>{const t=d.transaction('s','
 const get=k=>idb().then(d=>new Promise((ok,no)=>{const r=d.transaction('s').objectStore('s').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
 function grab(){return new Promise(res=>{const bs=$('bs');if(!bs){res(null);return}const oc=URL.createObjectURL,ac=HTMLAnchorElement.prototype.click;let blob=null;
  URL.createObjectURL=b=>{blob=b;return 'blob:autosave'};HTMLAnchorElement.prototype.click=function(){};
- try{bs.onclick()}catch(e){blob=null}finally{URL.createObjectURL=oc;HTMLAnchorElement.prototype.click=ac}
+ try{bs.onclick(new PointerEvent('click'))}catch(e){blob=null}finally{URL.createObjectURL=oc;HTMLAnchorElement.prototype.click=ac}
  if(!blob){res(null);return}blob.text().then(res,()=>res(null))})}
 let rb=null;
 function label(ts){if(!rb)return;rb.textContent=ts?('♻️ استرجاع آخر حفظ تلقائي ('+new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})+')'):'♻️ مفيش حفظ تلقائي لسه';rb.style.opacity=ts?1:.5}

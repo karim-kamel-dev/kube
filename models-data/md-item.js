@@ -72,7 +72,7 @@ const tabs=document.createElement('div');tabs.id='itptabs';
 tabs.style.cssText='display:flex;gap:6px;padding:0 12px 8px;flex:none';
 let tab='item';
 const tb1=document.createElement('button'),tb2=document.createElement('button');
-[[tb1,'item'],[tb2,'cam']].forEach(function(a){
+const TB=/** @type {Array<[HTMLButtonElement,string]>} */([[tb1,'item'],[tb2,'cam']]);TB.forEach(function(a){
  const b=a[0];b.dataset.noTr='1';b.dataset.tb=a[1];b.style.cssText='flex:1;padding:7px;font-size:12px;border-radius:9px';
  b.onclick=()=>{tab=a[1];paint()};tabs.appendChild(b)});
 function tabLabels(){tb1.textContent=L('📦 العنصر','📦 Item');tb2.textContent=L('🎥 الكاميرا','🎥 Camera')}
@@ -151,7 +151,7 @@ function paint(){
   bd.appendChild(slider('رعشة',()=>+((o.userData.lk||{}).f||0),v=>{o.userData.lk=o.userData.lk||{k:'bulb'};o.userData.lk.f=v},0,1,0.05,v=>v.toFixed(2)));
   const cw=document.createElement('div');cw.style.cssText='display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end';
   [['أبيض',0xffffff],['دافي',0xffc080],['أحمر',0xff4040],['أزرق',0x3a6bff],['أخضر',0x30d070],['بنفسجي',0xb040ff],['سيان',0x20e0ff]].forEach(function(p){
-   const b=document.createElement('button');b.title=p[0];
+   const b=document.createElement('button');b.title=String(p[0]);
    b.style.cssText='width:29px;height:29px;min-width:0;padding:0;border-radius:9px;border:2px solid rgba(255,255,255,.22);background:#'+p[1].toString(16).padStart(6,'0');
    b.onclick=()=>{try{window.lkRecolor?lkRecolor(o,p[1]):(pl&&pl.color.setHex(p[1]))}catch(e){};try{render()}catch(e){}paint()};
    cw.appendChild(b)});

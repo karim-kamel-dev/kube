@@ -26,14 +26,14 @@ document.body.appendChild(pd);let dr=null;
 const B=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;b.style.cssText='min-height:38px;flex:1 1 60px';return b};
 const row=(...a)=>{const r=document.createElement('div');r.style.cssText='display:flex;gap:4px;flex-wrap:wrap;align-items:center';a.forEach(x=>r.appendChild(x));return r};
 const lab=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='font-size:11px;color:#9ab';return d};
-function upd(){if(tl){tl.value=T;tv.textContent=T.toFixed(1)+' / '+dur().toFixed(1)+' ث'}}
+function upd(){if(tl){tl.value=String(T);tv.textContent=T.toFixed(1)+' / '+dur().toFixed(1)+' ث'}}
 function build(){pd.innerHTML='';
  const h=document.createElement('div');h.textContent='⠿ اسحب من هنا';h.style.cssText='background:#2a3550;border-radius:6px;text-align:center;padding:6px;font-size:11px;color:#9ab;touch-action:none;cursor:grab';
  h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
  h.onpointermove=e=>{if(!dr)return;pd.style.left=Math.max(0,e.clientX-dr.dx)+'px';pd.style.top=Math.max(0,e.clientY-dr.dy)+'px'};h.onpointerup=()=>{dr=null};pd.appendChild(h);
  const t=document.createElement('div');t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🎞 حركة المجسمات</b>';const x=B('×',()=>pd.style.display='none');x.style.flex='none';x.style.minHeight='0';t.appendChild(x);pd.appendChild(t);
  pd.appendChild(lab('1) حط الوقت  2) حرّك المجسم/المصباح في الغرفة  3) «＋ مفتاح». كرر في وقت تاني. الحركة بتتحرك بين المفاتيح.'));
- tl=document.createElement('input');tl.type='range';tl.min='0';tl.max='30';tl.step='.1';tl.value=T;tl.style.cssText='flex:1;padding:0';tv=document.createElement('span');tv.style.fontSize='11px';
+ tl=document.createElement('input');tl.type='range';tl.min='0';tl.max='30';tl.step='.1';tl.value=String(T);tl.style.cssText='flex:1;padding:0';tv=document.createElement('span');tv.style.fontSize='11px';
  tl.oninput=()=>{play=0;T=+tl.value;try{kfSetT(T)}catch(e){}upd()};pd.appendChild(row(tl,tv));
  pd.appendChild(row(B('▶ شغّل',()=>{if(T>=dur())T=0;play=1}),B('⏸',()=>{play=0}),B(loop?'🔁 تكرار: شغال':'🔁 تكرار: مقفول',()=>{loop=loop?0:1;build()})));
  pd.appendChild(row(B('⏮ للأول',()=>{play=0;T=0;try{kfSetT(0)}catch(e){}upd()})));

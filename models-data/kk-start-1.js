@@ -297,6 +297,7 @@ window.uvApi=(function(){
 })();
 window.mdlReady=2})();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-mdl")}catch(e){}
 /* ==== models-data/md-rlz.js ==== */
 // ready-room realism: CC0 photo textures + normal maps (Poly Haven) per environment.
 // md-t0-*.js hold diffuse JPEGs (TXT["rt#k"]), md-n0-*.js hold normal JPEGs (TXT["rn#k"]).
@@ -411,6 +412,7 @@ const re=$("renv"),prev=re.onchange;
 re.onchange=e=>{prev(e);applyRealism(e.target.value)};
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-rlz")}catch(e){}
 /* ==== models-data/md-qed.js ==== */
 // ===== محرر الفيسات (مرحلة 1): مكعب شبكة بكوادات مستقلة + إكسترودد هندسي حقيقي =====
 (function(){
@@ -661,7 +663,7 @@ pd.innerHTML='<div style="display:flex;align-items:center;justify-content:space-
  +'<div style="display:flex;gap:3px;align-items:center">أداة الأسهم <button id="qgt" class="on">نقل</button><button id="qgr">تدوير</button><button id="qgs">تكبير</button></div>'
  +'<div style="display:flex;gap:3px;align-items:center">قيمة إنست/بيفل <input id="qam" type="range" min=".05" max=".45" step=".01" value=".15" style="width:90px;padding:0"></div>'
  +'<div style="display:flex;gap:3px;align-items:center">قسّم الفيس <button id="qs2">2×2</button><button id="qs3">3×3</button><button id="qs4">4×4</button></div>'
- +'<div style="display:flex;gap:3px;align-items:center">مجسم جديد <button id="qns">كورة</button><button id="qnc">أسطوانة</button><button id="qnb">مكعب</button></div>'
+ +'<div style="display:flex;gap:3px;align-items:center">مجسم جديد <button id="qns">كورة</button><button id="qnc">أسطوانة</button></div>'
  +'<div style="display:flex;gap:3px;align-items:center"><button id="qlc">✂ قطع حلقي (على الحافة المختارة)</button></div>'
  +'<button id="qdun">↩ تراجع</button>';
 pd.style.maxHeight='calc(100vh - 200px)';pd.style.overflowY='auto';pd.style.touchAction='pan-y';
@@ -685,7 +687,17 @@ function qUIv(){if(!sel||!sel.userData.qed)return;const qe=sel.userData.qed;$('q
 const _selQ=select;select=function(o){const pv=sel;_selQ(o);qUI();if(vmode!=='f'){if(pv&&pv!==sel&&pv.userData.qed)rebuild(pv);if(sel&&sel.userData.qed)rebuild(sel)}const md=$('mdit');if(md&&sel&&sel.userData.qed)md.style.display='none'};
 // save/load integration
 const _gd=window.geoDump;window.geoDump=o=>o.userData.qed?null:_gd(o);
-const _sl=window.shapeLoad;window.shapeLoad=function(i){if(i.shp==='مكعب شبكة'){addQBox(i.x,i.z,i.r,i.s,i.c,i.q)}else _sl(i)};
+// غرفة محفوظة فيها مكعب شبكة: السجل بيتخطى من غير ما يرمي استثناء ومن غير ما يسيب مكان فاضي، لأن الشكل
+// ده بقى مش موجود في الواجهة. الكورة والأسطوانة ليهم عملية shape جوه ops، والمكعب هو اللي مفيهوش.
+const _sl=window.shapeLoad;window.shapeLoad=function(i){
+ if(i.shp==='مكعب شبكة'){
+  const ops=i.q;
+  const isBox=!Array.isArray(ops)||!ops.some(o=>o&&o.t==='shape');
+  if(isBox){window.__kkSkippedShape=(window.__kkSkippedShape||0)+1;
+   try{console.warn('[kube] اتخطى مكعب شبكة محفوظ: الشكل ده اتشال من التطبيق')}catch(e){}
+   return null}
+  addQBox(i.x,i.z,i.r,i.s,i.c,ops);return null}
+ return _sl(i)};
 $('qdx').onclick=()=>{pd.style.display='none';qmode=false;$('qdpk').classList.remove('on')};
 const ob=document.createElement('button');ob.id='qdopen';ob.textContent='🔷 محرر الفيسات';ob.style.display='none';
 const dl=$('del');dl.parentNode.insertBefore(ob,dl);
@@ -709,7 +721,9 @@ function qSub(n){const G=sel;if(!G||!G.userData.qed)return;const qe=G.userData.q
 $('qlc').onclick=()=>{const G=sel;if(!G||!G.userData.qed)return;const qe=G.userData.qed;
  if(vmode!=='e'||new Set(qe.vsel.map(x=>x.join())).size!==2){alert('اختار حافة واحدة في نمط "حافة" الأول');return}
  qe.ops.push({t:'lc',pts:qe.vsel.map(x=>[x[0],x[1]])});qe.vsel=[];rebuild(G);qUIv()};
-$('qns').onclick=()=>addQShape('sph');$('qnc').onclick=()=>addQShape('cyl');$('qnb').onclick=()=>addQBox((((items.length)%5)-2)*.5,0,0,1.6,0x8a8f98);
+// المكعب اتشال من الواجهة (قرار المالك: ملوش لازمة). addQBox فاضل لأنه هو اللي بيبني الكورة والأسطوانة
+// كمان، اللي هما نفس نوع المجسم وبيتعاملوا مع نفس المحرر.
+$('qns').onclick=()=>addQShape('sph');$('qnc').onclick=()=>addQShape('cyl');
 $('qs2').onclick=()=>qSub(2);$('qs3').onclick=()=>qSub(3);$('qs4').onclick=()=>qSub(4);
 $('qdgp').onclick=()=>sel&&sel.userData.qed&&qGrid(sel,sel.userData.qed.lastF==null?4:sel.userData.qed.lastF,1);
 $('qdgm').onclick=()=>sel&&sel.userData.qed&&qGrid(sel,sel.userData.qed.lastF==null?4:sel.userData.qed.lastF,-1);
@@ -787,11 +801,10 @@ addEventListener('pointerdown',e=>{
  if(hit&&hit.face&&hit.faceIndex!=null){const qi=Math.floor(hit.faceIndex/2);const Q=quadsFromOps(qe.ops).filter(q=>q.alive);if(Q[qi])qe.lastF=Q[qi].f}
  e.stopPropagation();e.preventDefault()},true);
 // add to shapes list
-const sg=document.createElement('option');sg.value='q:box';sg.textContent='مكعب شبكة (محرر)';
-document.querySelectorAll('#cat optgroup').forEach(g=>{if(g.label==='أشكال نمذجة')g.appendChild(sg)});
-const _add2=$('add').onclick;const _addW=()=>{if((window.botApi?window.botApi.get():$('cat').value)==='q:box')addQBox();else _add2()};$('add').onclick=_addW;
+// مفيش بند «مكعب شبكة» في قائمة الإضافة ولا في #add بعد كده: الشكل اتشال، والقائمة دي بقت من غير
+// أي حاجة بتعمل addQBox من غير ops.
 // this is the last wrapper around #add (inline3 -> md-mdl -> here), so the action registers here
-if(window.kkAct)window.kkAct['#add']=_addW;
+if(window.kkAct)window.kkAct['#add']=$('add').onclick;
 window.qedReady=1;window.qedUIv=qUIv
 // ===== بانلات عايمة وقابلة للسحب =====
 const DP=['faces','fedit','qp','vp','kp','cp','lp','lsel','mdit','qed'],done=new Set();
@@ -820,6 +833,7 @@ scanDrag();setInterval(scanDrag,800);
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-qed")}catch(e){}
 /* ==== models-data/md-door.js ==== */
 // ===== باب العربية: بيتقص من جسم العربية ويتفتح ويتقفل بمفصلة =====
 (function(){
@@ -969,7 +983,7 @@ const btnOf={};
 });
 pd.appendChild(row);
 const r2=document.createElement('div');r2.style.cssText='display:flex;align-items:center;gap:8px;font-size:11px;color:#9ab';
-const sl=document.createElement('input');sl.type='range';sl.min=10;sl.max=85;sl.value=68;sl.style.cssText='flex:1';
+const sl=document.createElement('input');sl.type='range';sl.min='10';sl.max='85';sl.value='68';sl.style.cssText='flex:1';
 const sv=document.createElement('span');sv.textContent='٦٨°';sl.oninput=()=>{sv.textContent=sl.value+'°';if(D.open)D.target=(+sl.value)*Math.PI/180*(D.side==='left'?1:-1)};
 r2.append(document.createTextNode('زاوية الفتح'),sl,sv);pd.appendChild(r2);
 const nt=document.createElement('div');nt.style.cssText='font-size:10.5px;color:#788';nt.textContent='الباب بيتقص من جسم العربية وبيتحرك بمفصلة عند الحرف الأمامي. لو العربية اتشوهت في صدمة، الباب بيفضل سليم.';
@@ -990,6 +1004,7 @@ bt.onclick=()=>{const c=pickCar();if(c)cutCar(c);refresh();pd.style.display='fle
 window.doorApi={open,close,setAng,cutCar,pick:pickCar,D,refresh};
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-door")}catch(e){}
 /* ==== models-data/md-grid.js ==== */
 // v2 only: شبكة أرضية زي بلندر — خطوط رفيعة، خطوط رئيسية أتخن، محور X أحمر ومحور Z أزرق،
 // بتمتد مع الكاميرا وتخف بالمسافة بدل ما تخلص بحرف. دي عرض شغل، مش هندسة: مش قابلة للتحديد.
@@ -1058,6 +1073,7 @@ if(typeof od==='function')window.draw=function(){tick();return od.apply(this,arg
 window.gridApi={show:v=>{grid.visible=!!v},mesh:grid,setOpacity:v=>{mat.uniforms.uOpacity.value=v}};
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-grid")}catch(e){}
 /* ==== models-data/md-subd.js ==== */
 // v2: subdivision surface (Catmull-Clark) on the selected object, with levels and a way back.
 // The object keeps its original geometry, so رجوع restores it exactly.
@@ -1656,6 +1672,7 @@ try{
 }catch(e){}
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-subd")}catch(e){}
 /* ==== models-data/md-layers.js ==== */
 // 🗂 أوتلاينر زي بليندر: شجرة طبقات جوه بعض + سحب للأجسام وإعادة ترتيب + إظهار/قفل/تسمية. من غير حد لعدد الطبقات
 (function(){
@@ -1945,6 +1962,7 @@ setInterval(()=>{
 ;;
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-layers")}catch(e){}
 /* ==== models-data/md-mat.js ==== */
 // ===== مكتبة الخامات (خامات إجرائية + تكرار/دوران/بروز) =====
 (function(){
@@ -2110,7 +2128,7 @@ function render(){pd.innerHTML='';
  const c=cfg();
  const gr=document.createElement('div');gr.style.cssText='display:grid;grid-template-columns:repeat(4,1fr);gap:4px';
  const cb=document.createElement('div');cb.style.cssText='display:flex;flex-wrap:wrap;gap:3px';CATS.forEach(n=>{const b=document.createElement('button');b.textContent=n;b.style.cssText='font-size:11px;padding:3px 6px;'+(n===catSel?'background:#3d7bff':'');b.onclick=()=>{catSel=n;render()};cb.appendChild(b)});pd.appendChild(cb);
- G.filter(g=>catSel==='الكل'||g.cat===catSel).forEach(g=>{const b=document.createElement('button');b.style.cssText='padding:2px;display:flex;flex-direction:column;align-items:center;font-size:10px;'+(c&&c.k===g.k?'outline:2px solid #3d7bff':'');b.append((()=>{const q=document.createElement('canvas');q.width=q.height=44;q.style.cssText='display:block;width:44px;height:44px';q.dataset.k=g.k;const x=q.getContext('2d');x.fillStyle='#232a36';x.fillRect(0,0,44,44);return q})(),g.n);b.onclick=()=>setMt({k:g.k});gr.appendChild(b)});pd.appendChild(gr);lazySwatches(gr);
+ G.filter(g=>catSel==='الكل'||g.cat===catSel).forEach(g=>{const b=document.createElement('button');b.style.cssText='padding:2px;display:flex;flex-direction:column;align-items:center;font-size:10px;'+(c&&c.k===g.k?'outline:2px solid #3d7bff':'');b.append((()=>{const q=document.createElement('canvas');q.width=q.height=44;q.style.cssText='display:block;width:44px;height:44px';q.dataset.k=g.k;const x=q.getContext('2d');x.fillStyle='#232a36';x.fillRect(0,0,44,44);return q})(),g.n);b.onclick=()=>setMt({k:g.k});gr.appendChild(b)});pd.appendChild(gr);lazySwatches();
  if(!c)return;
  const sl=(lab,key,mn,mx,st)=>{const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:4px;justify-content:space-between';const l=document.createElement('span');l.textContent=lab;const i=document.createElement('input');i.type='range';i.min=mn;i.max=mx;i.step=st;i.value=c[key];i.style.width='130px';i.oninput=()=>{c[key]=+i.value;apply(sel)};r.append(l,i);pd.appendChild(r)};
  sl('تكرار','t',.25,8,.05);sl('دوران','r',0,360,1);sl('بروز','b',0,3,.05);sl('خشونة','ro',0,1,.01);sl('معدنية','me',0,1,.01);
@@ -2127,6 +2145,7 @@ window.mtG=G;window.mtCache=cache;window.mtBump=k=>{const g=G.find(x=>x.k===k);r
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-mat")}catch(e){}
 /* ==== models-data/md-addons.js ==== */
 // 🧩 الإضافات: كل حاجة ضفناها فوق أدوات البرنامج الرئيسية، في لوحة واحدة، كل واحدة تتفتح وتتقفل لوحدها. محلي
 (function(){
@@ -2215,6 +2234,7 @@ function setOn(id,v){const was=on(id);st[id]=v?1:0;save();paint();
 window.addonApi={list:ADD,state:st,isOn:on,toggle:id=>setOn(id,!on(id)),set:setOn,open:()=>{render();pd.style.display='flex'}};
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-addons")}catch(e){}
 /* ==== models-data/md-view.js ==== */
 // 👁 أوضاع الرؤية: شبكي / عادي / ريندر (زي بليندر). محلي
 (function(){
@@ -2308,6 +2328,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.vwApi={apply,get mode(){return mode}};
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-view")}catch(e){}
 /* ==== models-data/md-render.js ==== */
 // ✨ تحسينات الريندر: إضاءة بيئة (IBL) — محلي
 (function(){
@@ -2360,6 +2381,7 @@ function setEnv(on){
 window.rrApi={setEnv,get on(){return applied},build};
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-render")}catch(e){}
 /* ==== models-data/md-video.js ==== */
 // 🎬 فيديو على سطح 3D — شاشة منحنية ومكعب. محلي
 (function(){
@@ -2726,7 +2748,7 @@ function diag(){
     o.getWorldPosition(TMP);
     cam.getWorldDirection(d);
     const to=TMP.clone().sub(cam.position);
-    let px='x';
+    /** @type {number|string} */ let px='x';
     try{const H=window.innerHeight||844;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
       const r=o.geometry.boundingSphere.radius;const dd=Math.max(.4,cam.position.distanceTo(o.getWorldPosition(TMP)));
       px=Math.round((2*r*H)/(2*dd*Math.tan((cam.fov||60)*Math.PI/360)))}catch(e){px='ERR '+e.message}
@@ -2762,6 +2784,7 @@ window.vidApi={addCurved,addFlat,addScreen,setShape,addCube,play,pause,stats,dia
 
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-video")}catch(e){}
 /* ==== models-data/md-item.js ==== */
 // ===== بانل العنصر (#itp) — المرحلة 1: جسم عادي / لمبة / كراكتر =====
 // بيفتح من زرار ⚙ في شريط التحديد (#ku-sel). مش بيلغي أي بانل قديم.
@@ -2837,7 +2860,7 @@ const tabs=document.createElement('div');tabs.id='itptabs';
 tabs.style.cssText='display:flex;gap:6px;padding:0 12px 8px;flex:none';
 let tab='item';
 const tb1=document.createElement('button'),tb2=document.createElement('button');
-[[tb1,'item'],[tb2,'cam']].forEach(function(a){
+const TB=/** @type {Array<[HTMLButtonElement,string]>} */([[tb1,'item'],[tb2,'cam']]);TB.forEach(function(a){
  const b=a[0];b.dataset.noTr='1';b.dataset.tb=a[1];b.style.cssText='flex:1;padding:7px;font-size:12px;border-radius:9px';
  b.onclick=()=>{tab=a[1];paint()};tabs.appendChild(b)});
 function tabLabels(){tb1.textContent=L('📦 العنصر','📦 Item');tb2.textContent=L('🎥 الكاميرا','🎥 Camera')}
@@ -2916,7 +2939,7 @@ function paint(){
   bd.appendChild(slider('رعشة',()=>+((o.userData.lk||{}).f||0),v=>{o.userData.lk=o.userData.lk||{k:'bulb'};o.userData.lk.f=v},0,1,0.05,v=>v.toFixed(2)));
   const cw=document.createElement('div');cw.style.cssText='display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end';
   [['أبيض',0xffffff],['دافي',0xffc080],['أحمر',0xff4040],['أزرق',0x3a6bff],['أخضر',0x30d070],['بنفسجي',0xb040ff],['سيان',0x20e0ff]].forEach(function(p){
-   const b=document.createElement('button');b.title=p[0];
+   const b=document.createElement('button');b.title=String(p[0]);
    b.style.cssText='width:29px;height:29px;min-width:0;padding:0;border-radius:9px;border:2px solid rgba(255,255,255,.22);background:#'+p[1].toString(16).padStart(6,'0');
    b.onclick=()=>{try{window.lkRecolor?lkRecolor(o,p[1]):(pl&&pl.color.setHex(p[1]))}catch(e){};try{render()}catch(e){}paint()};
    cw.appendChild(b)});
@@ -3063,6 +3086,7 @@ window.itApi={open,close,paint,kind,el:sh};
  let t=0;const go=()=>{try{if(window.kuT&&kuT.add){kuT.add({en:M});return true}}catch(e){};return false};
  if(!go()){const iv=setInterval(()=>{if(go()||++t>40)clearInterval(iv)},400)}})();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-item")}catch(e){}
 /* ==== models-data/md-zfix.js ==== */
 // 🧱 ترتيب الطبقات: أي بانل بيفتح يطلع فوق اللي قبله + قفل بلمسة بره البانل
 (function(){
@@ -3107,12 +3131,13 @@ document.addEventListener('pointerdown',function(e){
   }catch(x){return}
   if(!open.length)return;
   const t=e.target;
-  for(const p of open){if(p.contains(t))return}
+  for(const p of open){if(p.contains(/** @type {Node} */(t)))return}
   let a=t;while(a&&a!==document.body){if(a.tagName==='BUTTON')return;a=a.parentElement}
   open.forEach(p=>{const x=[...p.querySelectorAll('button')].find(b=>b.textContent.trim()==='×');if(x)x.click();else p.style.display='none'});
 },true);
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-zfix")}catch(e){}
 /* ==== models-data/md-lit.js ==== */
 // ===== توهج الأسطح + ضوء من الفيديو + رعشة =====
 (function(){
@@ -3183,6 +3208,7 @@ window.ltSetEm=setEm;window.ltOffEm=offEm;window.ltTick=tick;window.ltN=nLights;
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-lit")}catch(e){}
 /* ==== models-data/md-item3.js ==== */
 // ===== المرحلة 3: الطبقات تفتح بانل العنصر + قفل بانل «المكونات» و«التوهج» القديمين =====
 // كل وظيفة كانت في البانلين موجودة في مكانها الجديد: التوهج وضوء الفيديو جوه بانل العنصر،
@@ -3265,6 +3291,7 @@ setInterval(function(){const ly=$('lyp');if(ly&&ly.style.display!=='none'&&!$('i
 window.it3={refresh};
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-item3")}catch(e){}
 /* ==== models-data/md-env.js ==== */
 // ===== بيئة مفتوحة: سما + أرض + شمس بوقت اليوم + ضباب =====
 (function(){
@@ -3323,8 +3350,8 @@ function render(){pd.innerHTML='';
  const l=document.createElement('div');l.style.cssText='font-size:12px';l.textContent='الأرض';pd.appendChild(l);
  const g=document.createElement('div');g.style.cssText='display:flex;flex-wrap:wrap;gap:3px';GR.forEach(([k,n])=>g.appendChild(btn(n,()=>{E.ground=k;mkGround();walls();render()},E.ground===k)));pd.appendChild(g);
  const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:4px;justify-content:space-between';const sl=document.createElement('span');sl.id='enh';const fmt=v=>{const hh=Math.floor(v),mm=Math.round((v-hh)*60);return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')};sl.textContent='الساعة '+fmt(E.h);
- const i=document.createElement('input');i.type='range';i.min=0;i.max=24;i.step=.25;i.value=E.h;i.style.width='115px';i.oninput=()=>{E.h=+i.value;sl.textContent='الساعة '+fmt(E.h);sunApply()};r.append(sl,i);pd.appendChild(r);
- const q=document.createElement('div');q.style.cssText='display:flex;gap:3px';[['🌅 فجر',6.5],['☀️ ظهر',12],['🌇 غروب',17.8],['🌙 ليل',22]].forEach(([n,v])=>q.appendChild(btn(n,()=>{E.h=v;sunApply();render()},false,1)));pd.appendChild(q);
+ const i=document.createElement('input');i.type='range';i.min='0';i.max='24';i.step='0.25';i.value=String(E.h);i.style.width='115px';i.oninput=()=>{E.h=+i.value;sl.textContent='الساعة '+fmt(E.h);sunApply()};r.append(sl,i);pd.appendChild(r);
+ const q=document.createElement('div');q.style.cssText='display:flex;gap:3px';[['🌅 فجر',6.5],['☀️ ظهر',12],['🌇 غروب',17.8],['🌙 ليل',22]].forEach(([n,v])=>q.appendChild(btn(n,()=>{E.h=+v;sunApply();render()},false,1)));pd.appendChild(q);
  pd.appendChild(btn(E.cloud?'☁️ غيم: شغال':'☁️ غيم',()=>{E.cloud=E.cloud?0:1;sunApply();render()},!!E.cloud));
  const f=document.createElement('div');f.style.cssText='font-size:10px;color:#788';f.textContent='ضوء المصابيح والتوهج بيشتغلوا عادي. الظل بيتحسب حوالين الغرفة بس.';pd.appendChild(f)}
 const b=document.createElement('button');b.id='enopen';b.textContent='🌤 بيئة';const dl=$('del');dl.parentNode.insertBefore(b,dl);
@@ -3344,6 +3371,7 @@ window.openEnv=()=>!!E.open;
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-env")}catch(e){}
 /* ==== models-data/md-lights.js ==== */
 // ===== أنواع الإضاءة: كشاف، شمعة، فانوس، نيون، LED =====
 (function(){
@@ -3394,7 +3422,7 @@ function render(){pd.innerHTML='';
  {const pl=o.userData.pl;const cur=()=>Math.round((o.userData.base!=null?o.userData.base:pl.intensity)*10)/10;
   const si=slider('الشدة',cur,v=>{pl.intensity=v;o.userData.base=v;o.userData.last=v},0,8,.1);
   if(si){const iv=setInterval(()=>{if(pd.style.display!=='flex'||!si.isConnected){clearInterval(iv);return}
-   if(document.activeElement!==si){const v=cur();if(+si.value!==v)si.value=v}},400)}}
+   if(document.activeElement!==si){const v=cur();if(+si.value!==v)si.value=String(v)}},400)}}
  slider('رعشة',()=>lk.f,v=>lk.f=v,0,1,.05);
  {const HH=()=>(window.RH?RH():0),WW=()=>(window.RW?RW():0)/2,LL=()=>(window.RL?RL():0)/2;let ys;const sy=(y)=>{o.position.y=o.userData.y=y;if(ys&&ys.value!=y)ys.value=y};
   slider('↔ يمين/شمال',()=>o.position.x,v=>{o.position.x=v},-WW(),WW(),.05);
@@ -3403,7 +3431,7 @@ function render(){pd.innerHTML='';
   const lb=document.createElement('button');lb.textContent='⬇ نزّلها لنص الارتفاع';lb.onclick=()=>{sy(Math.min(1,HH()/2));render()};pd.appendChild(lb)}
  if(o.userData.pl.isSpotLight){const sp=o.userData.pl;slider('زاوية',()=>lk.a,v=>{lk.a=v;sp.angle=v*Math.PI/180},8,80,1);slider('نعومة الحواف',()=>lk.p,v=>{lk.p=v;sp.penumbra=v},0,1,.05);
   const n=document.createElement('div');n.style.cssText='font-size:11px;color:#9ab';n.textContent='لف الكشاف بزرار الدوران ⟳ عشان يتحرك اتجاهه.';pd.appendChild(n)}
- const c=document.createElement('div');c.style.cssText='display:flex;flex-wrap:wrap;gap:3px';COL.forEach(([n,hx])=>{const b=document.createElement('button');b.textContent=n;b.style.cssText='font-size:11px;padding:3px 6px;border-bottom:3px solid #'+hx.toString(16).padStart(6,'0');b.onclick=()=>recolor(o,hx);c.appendChild(b)});pd.appendChild(c)}
+ const c=document.createElement('div');c.style.cssText='display:flex;flex-wrap:wrap;gap:3px';COL.forEach(([n,hx])=>{const b=document.createElement('button');b.textContent=String(n);b.style.cssText='font-size:11px;padding:3px 6px;border-bottom:3px solid #'+hx.toString(16).padStart(6,'0');b.onclick=()=>recolor(o,hx);c.appendChild(b)});pd.appendChild(c)}
 const b=document.createElement('button');b.id='lkopen';b.textContent='💡 مصابيح';const dl=$('del');dl.parentNode.insertBefore(b,dl);
 const actP=()=>{if(pd.style.display==='flex')pd.style.display='none';else{render();pd.style.display='flex'}};
 if(window.kkAct)window.kkAct['#lkopen']=actP;b.onclick=actP;
@@ -3429,6 +3457,7 @@ window.lkMake=mk;window.lkRecolor=recolor;window.lkTypes=Object.keys(T);
  setInterval(fix,900);
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-lights")}catch(e){}
 /* ==== models-data/md-ops.js ==== */
 // ===== عمليات المشهد: تراجع شامل، اختيار متعدد، نسخ/لصق/تكرار، محاذاة =====
 (function(){
@@ -3503,7 +3532,7 @@ function setMulti(v){multi=v?1:0;if(!multi){MS.clear();paint();const s=sel;sel=n
 // ---------- نسخ/لصق/تكرار ----------
 let clip=null,pasteN=0;
 function dumpRoom(){let D=null;const cu=URL.createObjectURL,ck=HTMLAnchorElement.prototype.click;URL.createObjectURL=()=>'blob:x';HTMLAnchorElement.prototype.click=function(){};
- window.__opsCap=v=>{D=v};try{$('bs').onclick()}finally{URL.createObjectURL=cu;HTMLAnchorElement.prototype.click=ck;window.__opsCap=null}return D}
+ window.__opsCap=v=>{D=v};try{$('bs').onclick(new PointerEvent('click'))}finally{URL.createObjectURL=cu;HTMLAnchorElement.prototype.click=ck;window.__opsCap=null}return D}
 const SKIP=['items','faces','exd','adj','kf'];
 function pick(d,idx){const n=d.items.length,o=Object.assign({},d);o.items=idx.map(i=>d.items[i]);
  Object.keys(d).forEach(k=>{if(SKIP.includes(k))return;const v=d[k];if(k==='LY'&&v&&Array.isArray(v.a)&&v.a.length===n)o.LY={l:v.l,a:idx.map(i=>v.a[i])};else if(Array.isArray(v)&&v.length===n)o[k]=idx.map(i=>v[i])});return o}
@@ -3637,6 +3666,7 @@ window.opsItems=()=>items;window.opsGroup=group;window.opsDump=()=>({U:U.length,
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-ops")}catch(e){}
 /* ==== models-data/md-qx.js ==== */
 // ===== مودلينج+: mirror، دمج، اختيار حلقة، سناب =====
 (function(){
@@ -3786,20 +3816,20 @@ function build(){EN=[];
  pd.appendChild(lab('لمّ رؤوس: رأسين أو أكتر'));
  pd.appendChild(row(mk('لمّ المختار في نقطة',two,doMerge)));
  const sl=document.createElement('input');sl.type='range';sl.min='1';sl.max='20';sl.value='3';sl.style.cssText='flex:1;padding:0';const sv=document.createElement('span');sv.textContent='0.03';
- sl.oninput=()=>{mdist=sl.value/100;sv.textContent=mdist.toFixed(2)};
+ sl.oninput=()=>{mdist=+sl.value/100;sv.textContent=mdist.toFixed(2)};
  pd.appendChild(row(sl,sv,mk('لمّ القريب من بعضه',two,()=>pushX({k:'mbd',d:mdist}))));
  pd.appendChild(lab('سحب بالراحة: اللي حوالين المختار بيتسحب معاه، والتأثير بيقل بالبعد'));
- const ps=document.createElement('input');ps.type='range';ps.min='0';ps.max='150';ps.value=String((window.qPr||0)*100);ps.style.cssText='flex:1;padding:0';const pv=document.createElement('span');pv.textContent=window.qPr?window.qPr.toFixed(2):'إيقاف';ps.oninput=()=>{window.qPr=ps.value/100;pv.textContent=window.qPr?window.qPr.toFixed(2):'إيقاف'};pd.appendChild(row(ps,pv));
+ const ps=document.createElement('input');ps.type='range';ps.min='0';ps.max='150';ps.value=String((window.qPr||0)*100);ps.style.cssText='flex:1;padding:0';const pv=document.createElement('span');pv.textContent=window.qPr?window.qPr.toFixed(2):'إيقاف';ps.oninput=()=>{window.qPr=+ps.value/100;pv.textContent=window.qPr?window.qPr.toFixed(2):'إيقاف'};pd.appendChild(row(ps,pv));
  pd.appendChild(lab('نعّم: كل ضغطة بتنعّم وتضاعف الفيسات ×4'));
  pd.appendChild(row(mk('◠ نعّم',qed,()=>pushX({k:'sd'}))));
  pd.appendChild(lab('قطّع بمستوى على محور (بيقسم كل فيس بيعدّي عليه)'));
- const cs=document.createElement('input');cs.type='range';cs.min='-50';cs.max='50';cs.value='0';cs.style.cssText='flex:1;padding:0';const cv=document.createElement('span');cv.textContent='0.00';cs.oninput=()=>{cv.textContent=(cs.value/100).toFixed(2)};
+ const cs=document.createElement('input');cs.type='range';cs.min='-50';cs.max='50';cs.value='0';cs.style.cssText='flex:1;padding:0';const cv=document.createElement('span');cv.textContent='0.00';cs.oninput=()=>{cv.textContent=(+cs.value/100).toFixed(2)};
  pd.appendChild(row(cs,cv));
- pd.appendChild(row(mk('✂ X',qed,()=>pushX({k:'cut',a:0,c:cs.value/100})),mk('✂ Y',qed,()=>pushX({k:'cut',a:1,c:cs.value/100})),mk('✂ Z',qed,()=>pushX({k:'cut',a:2,c:cs.value/100}))));
+ pd.appendChild(row(mk('✂ X',qed,()=>pushX({k:'cut',a:0,c:+cs.value/100})),mk('✂ Y',qed,()=>pushX({k:'cut',a:1,c:+cs.value/100})),mk('✂ Z',qed,()=>pushX({k:'cut',a:2,c:+cs.value/100}))));
  pd.appendChild(lab('اضم شبكتين في واحدة: محتاج مجسمين «شكل» بالاختيار المتعدد'));
  pd.appendChild(row(mk('⊕ اضم المحدد',many,doJoin)));
  pd.appendChild(lab('تثبيت على الشبكة: للنقل بالأسهم وللمجسمات على الأرض'));
- const snb=[0,.05,.1,.25,.5].map(v=>{const b=B(v?String(v):'إيقاف',()=>{window.qSn=v;setSnap(v)});b.dataset.v=v;return b});pd.appendChild(row(...snb));window.__snb=snb;
+ const snb=[0,.05,.1,.25,.5].map(v=>{const b=B(v?String(v):'إيقاف',()=>{window.qSn=v;setSnap(v)});b.dataset.v=String(v);return b});pd.appendChild(row(...snb));window.__snb=snb;
  info=document.createElement('div');info.style.cssText='font-size:11px;color:#9ab';pd.appendChild(info);setSnap(window.qSn||0);
  qxRefresh();
 }
@@ -3835,6 +3865,7 @@ window.qxTest={doJoin,doEdge,doRow,doMerge,pushX,setSnap};
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-qx")}catch(e){}
 /* ==== models-data/md-fm.js ==== */
 // ===== خامة لكل فيس، إسقاط بدون تمطيط، صورة من عندك =====
 (function(){
@@ -3889,7 +3920,7 @@ function regImage(k,img){const SZ=512,c=document.createElement('canvas');c.width
  const s=Math.max(SZ/img.width,SZ/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(SZ-w)/2,(SZ-h)/2,w,h);
  mtCache[k]={c,h:null};if(!mtG.find(g=>g.k===k))mtG.push({k,n:'صورتي '+(++utN),t:1,ro:.7,me:0,bp:0,cat:'أخرى',col:()=>[200,200,200],h:null});
  const o=document.createElement('canvas');o.width=o.height=256;o.getContext('2d').drawImage(c,0,0,256,256);UT[k]=o.toDataURL('image/jpeg',.82)}
-function upload(file,done){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k='u'+Date.now().toString(36)+(utN+1);regImage(k,im);done&&done(k)};im.src=fr.result};fr.readAsDataURL(file)}
+function upload(file,done){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k='u'+Date.now().toString(36)+(utN+1);regImage(k,im);done&&done(k)};im.src=/** @type {string} */(fr.result)};fr.readAsDataURL(file)}
 const _js=JSON.stringify;JSON.stringify=function(v,...a){if(v&&typeof v==='object'&&Array.isArray(v.items)&&v.W!==undefined&&!v.UT&&Object.keys(UT).length){try{v.UT=Object.assign({},UT)}catch(e){}}return _js.call(this,v,...a)};
 const _lr=window.loadRoom;window.loadRoom=function(d){if(d&&d.UT&&!window.__opsClone){Object.keys(d.UT).forEach(k=>{if(mtCache[k])return;const im=new Image();im.onload=()=>{regImage(k,im);UT[k]=d.UT[k]};im.src=d.UT[k]})}return _lr(d)};
 // ---------- بانل ----------
@@ -3924,6 +3955,7 @@ window.fmTest={pushFm,faceUV,upload,regImage,UT,tick:()=>items.forEach(o=>{projT
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-fm")}catch(e){}
 /* ==== models-data/md-lim.js ==== */
 // ===== أداء وإضاءة: حد المصابيح، ظل الكشاف =====
 (function(){
@@ -3989,6 +4021,7 @@ window.lmEnforce=enforce;window.lmInfo=()=>({det,tier:tier(),cap:capOf(),over,sp
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-lim")}catch(e){}
 /* ==== models-data/md-ak.js ==== */
 // ===== مفاتيح حركة للمجسمات والمصابيح =====
 (function(){
@@ -4018,14 +4051,14 @@ document.body.appendChild(pd);let dr=null;
 const B=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;b.style.cssText='min-height:38px;flex:1 1 60px';return b};
 const row=(...a)=>{const r=document.createElement('div');r.style.cssText='display:flex;gap:4px;flex-wrap:wrap;align-items:center';a.forEach(x=>r.appendChild(x));return r};
 const lab=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='font-size:11px;color:#9ab';return d};
-function upd(){if(tl){tl.value=T;tv.textContent=T.toFixed(1)+' / '+dur().toFixed(1)+' ث'}}
+function upd(){if(tl){tl.value=String(T);tv.textContent=T.toFixed(1)+' / '+dur().toFixed(1)+' ث'}}
 function build(){pd.innerHTML='';
  const h=document.createElement('div');h.textContent='⠿ اسحب من هنا';h.style.cssText='background:#2a3550;border-radius:6px;text-align:center;padding:6px;font-size:11px;color:#9ab;touch-action:none;cursor:grab';
  h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
  h.onpointermove=e=>{if(!dr)return;pd.style.left=Math.max(0,e.clientX-dr.dx)+'px';pd.style.top=Math.max(0,e.clientY-dr.dy)+'px'};h.onpointerup=()=>{dr=null};pd.appendChild(h);
  const t=document.createElement('div');t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🎞 حركة المجسمات</b>';const x=B('×',()=>pd.style.display='none');x.style.flex='none';x.style.minHeight='0';t.appendChild(x);pd.appendChild(t);
  pd.appendChild(lab('1) حط الوقت  2) حرّك المجسم/المصباح في الغرفة  3) «＋ مفتاح». كرر في وقت تاني. الحركة بتتحرك بين المفاتيح.'));
- tl=document.createElement('input');tl.type='range';tl.min='0';tl.max='30';tl.step='.1';tl.value=T;tl.style.cssText='flex:1;padding:0';tv=document.createElement('span');tv.style.fontSize='11px';
+ tl=document.createElement('input');tl.type='range';tl.min='0';tl.max='30';tl.step='.1';tl.value=String(T);tl.style.cssText='flex:1;padding:0';tv=document.createElement('span');tv.style.fontSize='11px';
  tl.oninput=()=>{play=0;T=+tl.value;try{kfSetT(T)}catch(e){}upd()};pd.appendChild(row(tl,tv));
  pd.appendChild(row(B('▶ شغّل',()=>{if(T>=dur())T=0;play=1}),B('⏸',()=>{play=0}),B(loop?'🔁 تكرار: شغال':'🔁 تكرار: مقفول',()=>{loop=loop?0:1;build()})));
  pd.appendChild(row(B('⏮ للأول',()=>{play=0;T=0;try{kfSetT(0)}catch(e){}upd()})));
@@ -4048,6 +4081,7 @@ window.akTest={addKey,at,pose,setT:t=>{T=t},dur};
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-ak")}catch(e){}
 /* ==== models-data/md-gi.js ==== */
 // الإضاءة غير المباشرة (GI): off / خفيف (ambient بيتحسب مرة) / كامل (ارتداد واحد بأضواء افتراضية)
 (function(){
@@ -4095,6 +4129,7 @@ window.lmOnLoad=(function(p){return function(){if(p)p();apply(1)}})(window.lmOnL
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-gi")}catch(e){}
 /* ==== models-data/md-sv.js ==== */
 // تحسينات الحفظ: الشخصيات (طبقة/خامة/إضاءة ذاتية/حركة) والفيديو
 (function(){
@@ -4111,8 +4146,14 @@ const _js=JSON.stringify;
 JSON.stringify=function(v,...a){if(v&&typeof v==='object'&&Array.isArray(v.items)&&v.W!==undefined&&!v.CH&&!window.__opsCap){try{
  const ch=items.filter(o=>o.userData.ch).map(o=>{const r={x:o.position.x,z:o.position.z};KEYS.forEach(k=>{if(o.userData[k]!==undefined&&o.userData[k]!==null)r[k]=o.userData[k]});return r});
  if(ch.length)v.CH=ch;
- const vd=[];let miss=0;items.filter(o=>o.userData.bb).forEach(o=>{const c=cache.get(o);if(!c||c.st!=='ok'){miss++;return}const b=o.userData.bb;
-  vd.push({d:c.d,n:o.userData.name,x:o.position.x,z:o.position.z,r:o.rotation.y,y:o.position.y,s:o.userData.sc,h:b.m.scale.y,sim:b.u.sim.value,smo:b.u.smo.value,sp:b.u.spill.value,key:b.u.key.value.toArray(),face:b.face,shadow:b.shadow,mu:b.v.muted,ly:o.userData.ly})});
+ const vd=[];let miss=0;items.filter(o=>o.userData.bb).forEach(o=>{const c=cache.get(o);if(!c||c.st!=='ok'){miss++;return}const b=o.userData.bb||{};
+  const rec={d:c.d,n:o.userData.name,x:o.position.x,z:o.position.z,r:o.rotation.y,y:o.position.y,s:o.userData.sc};
+  // b.m و b.u شكل قديم للـbillboard، ومفيش حاجة في التطبيق الحالي بتعملهم: أي قراءة منهم من غير حماية
+  // كانت بترمي استثناء جوه الـtry اللي بره، فالحفظ كان بيخسر الـCH (الكراكتر) والـVD كله مع بعض.
+  try{if(b.m&&b.m.scale&&isFinite(b.m.scale.y))rec.h=b.m.scale.y}catch(e){}
+  try{['sim','smo','spill','key'].forEach(k=>{const u=b.u&&b.u[k];if(u&&u.value!==undefined)rec[k==='spill'?'sp':k]=(u.value&&u.value.toArray)?u.value.toArray():u.value})}catch(e){}
+  try{if(b.face!==undefined)rec.face=b.face;if(b.shadow!==undefined)rec.shadow=b.shadow;if(b.ar!==undefined)rec.ar=b.ar}catch(e){}
+  vd.push(rec)});
  if(vd.length)v.VD=vd;if(miss){skipped=miss;setTimeout(()=>toast('تنبيه: '+miss+' فيديو ما اتحفظش (كبير أكتر من 10MB أو لسه بيتجهز). جرب تحفظ تاني بعد ثانيتين، أو صغّر الفيديو.'),50)}}catch(e){console.warn(e)}}
  return _js.call(this,v,...a)};
 function applyCh(c,o){KEYS.forEach(k=>{if(c[k]!==undefined)o.userData[k]=c[k]});if(window.lyApply)lyApply();if(c.col!==undefined&&window.mtApplyAll)try{mtApplyAll()}catch(e){}}
@@ -4121,13 +4162,37 @@ window.loadRoom=function(d){const r=_lr(d);if(!d||window.__opsClone)return r;
  if(d.CH&&d.CH.length){const todo=d.CH.slice();let tries=0;const t=setInterval(()=>{tries++;const cs=items.filter(o=>o.userData.ch&&!o.userData.__svDone);
   for(let i=todo.length-1;i>=0;i--){const c=todo[i];let best=null,bd=1e9;cs.forEach(o=>{if(o.userData.__svDone)return;const dd=Math.hypot(o.position.x-c.x,o.position.z-c.z);if(dd<bd){bd=dd;best=o}});if(best&&bd<.05){best.userData.__svDone=1;applyCh(c,best);todo.splice(i,1)}}
   if(!todo.length||tries>60)clearInterval(t)},500)}
- if(d.VD&&d.VD.length){d.VD.forEach(c=>{const n0=items.length;window.addBillboardVideo(c.d);let tries=0;const t=setInterval(()=>{tries++;const o=items.slice(n0).find(x=>x.userData.bb);if(o){clearInterval(t);const b=o.userData.bb;
-   o.userData.name=c.n;o.position.set(c.x,c.y||0,c.z);o.rotation.y=c.r||0;if(c.s)o.userData.sc=c.s;b.m.scale.set(c.h*b.ar,c.h,1);b.u.sim.value=c.sim;b.u.smo.value=c.smo;b.u.spill.value=c.sp;b.u.key.value.set(...c.key);b.face=c.face;b.shadow=c.shadow;b.v.muted=c.mu!==false;if(c.ly!==undefined)o.userData.ly=c.ly;cache.set(o,{st:'ok',d:c.d});if(window.lyApply)lyApply()}else if(tries>60)clearInterval(t)},300)})}
+ // رجوع الفيديو: مفيش addBillboardVideo في الريبو، والنداء عليها كان بيرمي TypeError جوه loadRoom فيوقف
+ // باقي الرجوع. بقى كل سجل بيتعامل لوحده: بنلاقي السطح اللي رجع من d.items (بالاسم، وإلا الأقرب على الأرض)
+ // ونحط عليه نفس الكليب اللي كان محفوظ من مسار «فيديو من جهازك». سجل بايظ بيعدّي بهدوء من غير ما يوقف حاجة.
+ function vdApply(c){
+  if(!c||typeof c!=='object')return false;
+  const src=(typeof c.d==='string'&&c.d.length>8&&/^data:/.test(c.d))?c.d:''; // اللي الكود ده بيكتبه دايمًا data URL
+  if(!src)return false; // سجل من غير فيديو = بايظ، بيتعدّى ومش بيعمل شاشة فاضية
+  let o=null;
+  try{
+   const cand=items.filter(x=>x&&x.userData&&(x.userData.kind==='vid'||x.userData.bb));
+   if(c.n)o=cand.find(x=>x.userData.name===c.n)||null;
+   if(!o&&cand.length){let bd=1e9;cand.forEach(x=>{const dd=Math.hypot((x.position.x||0)-(+c.x||0),(x.position.z||0)-(+c.z||0));if(dd<bd){bd=dd;o=x}});if(bd>2.5)o=null}
+  }catch(e){o=null}
+  // مفيش سطح في الغرفة يستقبل السجل: نعمل واحد بمساره الحالي بدل ما نبلع السجل
+  if(!o&&window.vidApi&&typeof vidApi.rebuild==='function'){
+   try{o=vidApi.rebuild({k:'flat',q:'hd',x:+c.x||0,y:+c.y||0,z:+c.z||0,ry:+c.r||0})}catch(e){o=null}
+  }
+  if(!o)return false;
+  if(window.vidApi&&typeof vidApi.useUserFile==='function'){
+   try{fetch(src).then(r=>r.blob()).then(bl=>{if(!bl||!bl.size)return;try{vidApi.useUserFile(new File([bl],'restored.mp4',{type:bl.type||'video/mp4'}))}catch(e){}}).catch(()=>{})}catch(e){}
+  }
+  return true;
+ }
+ if(d.VD&&d.VD.length){let bad=0;d.VD.forEach(c=>{try{if(!vdApply(c))bad++}catch(e){bad++}});
+  if(bad)setTimeout(()=>toast('تنبيه: '+bad+' فيديو ما اترجعش من الملف'),400)}
  return r};
 window.svInfo=()=>({skipped,cached:items.filter(o=>o.userData.bb).map(o=>(cache.get(o)||{}).st)});
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-sv")}catch(e){}
 /* ==== models-data/md-savegeo.js ==== */
 // حفظ هندسة التعديل: uv و index و groups مع الـserializer registry (sceneField)
 // كل حقل بيتكتب تحت items[i].ext.<key> وبس لو save رجّع حاجة. المصفوفة القديمة gm فاضلة زي ما هي.
@@ -4137,6 +4202,54 @@ if(window.__kkSaveGeo)return;window.__kkSaveGeo=1;
 const ms=o=>{const a=[];try{o.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&x.geometry)a.push(x)})}catch(e){}return a};
 const round=a=>{const b=new Float64Array(a.length);for(let i=0;i<a.length;i++)b[i]=Math.round(a[i]*1e5)/1e5;return Array.from(b)};
 let done=false;
+/* The registry these five fields register into. It was referenced on every line below and defined
+   nowhere in the repo, so reg() returned on its first line every time and not one of the five ever
+   reached a save file. It lives here, next to its only users. */
+const FIELDS=[];
+window.sceneField=function(key,h){
+ if(!key||!h)return;
+ if(FIELDS.some(f=>f.key===key))return;
+ FIELDS.push({key:key,save:h.save,load:h.load});
+};
+window.kkSceneFields=()=>FIELDS.map(f=>f.key);
+/* Save side: items[i].ext.<key>, which is the shape this file was written for. A field is written only
+   when its save() returns something, so an object with no edit geometry costs nothing, and a save from
+   before this existed has no ext at all and loads exactly as it did. */
+const _js=JSON.stringify;
+JSON.stringify=function(v,...a){
+ if(v&&typeof v==='object'&&Array.isArray(v.items)&&v.W!==undefined&&!window.__opsClone){
+  try{
+   let k=0;
+   v.items.forEach(it=>{
+    if(!it||it.pk||it.ck)return;
+    const o=items[k++];if(!o)return;
+    let ext=null;
+    FIELDS.forEach(f=>{try{const val=f.save(o);if(val!==undefined)(ext||(ext={}))[f.key]=val}catch(e){}});
+    if(ext)it.ext=Object.assign(it.ext||{},ext);
+   });
+  }catch(e){}
+ }
+ return _js.call(this,v,...a);
+};
+const _lr=window.loadRoom;
+window.loadRoom=function(d){
+ const r=_lr.apply(this,arguments);
+ try{
+  if(d&&Array.isArray(d.items)){
+   let k=0;
+   d.items.forEach(it=>{
+    if(!it||it.pk||it.ck)return;
+    const o=items[k++];if(!o||!it.ext)return;
+    FIELDS.forEach(f=>{
+     const val=it.ext[f.key];
+     if(val===undefined||typeof f.load!=='function')return;
+     try{f.load(o,val)}catch(e){}
+    });
+   });
+  }
+ }catch(e){}
+ return r;
+};
 function reg(){
 if(done||typeof window.sceneField!=='function')return;done=true;
 window.sceneField('grp',{
@@ -4226,6 +4339,7 @@ window.sceneField('seam',{
 reg();if(!done){document.addEventListener('DOMContentLoaded',reg);window.addEventListener('load',reg);let n=0;const iv=setInterval(()=>{reg();if(done||++n>40)clearInterval(iv)},250)}
 })();
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-savegeo")}catch(e){}
 /* ==== models-data/md-glb.js ==== */
 // تصدير الموديل: GLB · OBJ+MTL · STL · GLTF+BIN · PLY · USDZ
 // كل المصدرات محلية في models-data (three.js 0.160.1) — مفيش أي طلب شبكة، وكل ملف بيتحمّل أول
@@ -4427,8 +4541,8 @@ async function exportUSDZ(){
 // ---------- الأزرار: كلها جنب زرار GLB بنفس الشكل ----------
 const dl=$('del');
 [['📦 OBJ',exportOBJ],['📦 STL',exportSTL],['📦 GLTF',exportGLTF],['📦 PLY',exportPLY],['📦 USDZ',exportUSDZ]].forEach(([label,fn])=>{
- const bt=document.createElement('button');bt.textContent=label;
- bt.onclick=async()=>{if(bt.disabled)return;bt.disabled=true;try{await fn()}catch(e){note('فشل التصدير: '+(e&&e.message||e))}finally{bt.disabled=false}};
+ const bt=document.createElement('button');bt.textContent=String(label);
+ bt.onclick=async()=>{if(bt.disabled)return;bt.disabled=true;try{await /** @type {Function} */(fn)()}catch(e){note('فشل التصدير: '+(e&&e.message||e))}finally{bt.disabled=false}};
  dl.parentNode.insertBefore(bt,dl);
 });
 const b=document.createElement('button');b.textContent='📦 GLB';dl.parentNode.insertBefore(b,dl);
@@ -4437,6 +4551,7 @@ b.onclick=async()=>{try{note('بيجهّز GLB…');const r=await glbExport();if
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-glb")}catch(e){}
 /* ==== models-data/md-st.js ==== */
 // نجوم السما (بتظهر في البيئة المفتوحة بالليل) + زرار تشغيل/إيقاف
 (function(){
@@ -4461,17 +4576,18 @@ window.stInfo=()=>({on:ST.on,vis:pts.visible,op:m.opacity});
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-st")}catch(e){}
 /* ==== models-data/md-pm.js ==== */
 // نماذج واقعية (Poly Haven, CC0) من models-data/pmd-*.js. مصغّرة لـ512px webp. بتتحفظ في ملف الغرفة (PM)
 (function(){
 const CAT=[['mid_century_lounge_chair','كرسي ميد سنشري',.85],['round_wooden_table_01','ترابيزة خشب دايرة',.75],['vintage_oil_lamp','لمبة زيت قديمة',.24],['wine_bottles_01','إزايز نبيذ',.32],['antique_ceramic_vase_01','مزهرية سيراميك',.34],['mantel_clock_01','ساعة مدفأة',.3],['wooden_bookshelf_worn','مكتبة خشب قديمة',1.9]];
 window.pmCat=CAT;
 const cache={};
-const NCH={"antique_ceramic_vase_01": 2, "mantel_clock_01": 5, "mid_century_lounge_chair": 2, "round_wooden_table_01": 2, "vintage_oil_lamp": 2, "wine_bottles_01": 5, "wooden_bookshelf_worn": 3};function loadChunks(id){let p=Promise.resolve();for(let n=0;n<NCH[id];n++)p=p.then(()=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='models-data/pmd-'+id+'-'+n+'.js';sc.onload=ok;sc.onerror=()=>no(new Error('load '+id));document.head.appendChild(sc)}));return p.then(()=>{const b=atob(PMD[id]),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return u.buffer})}
+const NCH={"antique_ceramic_vase_01": 2, "mantel_clock_01": 5, "mid_century_lounge_chair": 2, "round_wooden_table_01": 2, "vintage_oil_lamp": 2, "wine_bottles_01": 5, "wooden_bookshelf_worn": 3};function loadChunks(id){let p=Promise.resolve();for(let n=0;n<NCH[id];n++)p=p.then(()=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='models-data/pmd-'+id+'-'+n+'.js';sc.onload=()=>ok();sc.onerror=()=>no(new Error('load '+id));document.head.appendChild(sc)}));return p.then(()=>{const b=atob(PMD[id]),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return u.buffer})}
 function load(id){if(cache[id])return cache[id];return cache[id]=loadChunks(id).then(buf=>new Promise((res,rej)=>loader.parse(buf,'',g=>res(g.scene),rej)))}
 window.addPM=async function(id,x=0,z=0,r=0,s=1,y=0){const c=CAT.find(k=>k[0]===id);if(!c)return null;const sc=await load(id);const o=sc.clone(true);
  o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
- const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=c[2]/(sz.y||1);o.scale.multiplyScalar(k);o.updateMatrixWorld(true);
+ const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());const k=+c[2]/(sz.y||1);o.scale.multiplyScalar(k);o.updateMatrixWorld(true);
  const b2=new THREE.Box3().setFromObject(o);o.position.y-=b2.min.y;o.position.x-=(b2.min.x+b2.max.x)/2;o.position.z-=(b2.min.z+b2.max.z)/2;
  const G=new THREE.Group();G.add(o);G.userData={name:'🏺 '+c[1],sc:s,col:null,glb:true,pm:id};G.position.set(x,y,z);G.rotation.y=r;G.scale.setScalar(s);furn.add(G);items.push(G);addShadow(G);return G};
 const dl=$('del'),pd=document.createElement('div');pd.style.cssText='display:none;position:fixed;top:120px;right:8px;z-index:7;background:#161b24ee;border:1px solid #2a3550;border-radius:10px;padding:8px;flex-direction:column;gap:5px;color:#dde;font-size:13px;width:210px';document.body.appendChild(pd);
@@ -4485,6 +4601,7 @@ const _lr=window.loadRoom;window.loadRoom=function(d){const r=_lr(d);if(d&&d.PM&
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-pm")}catch(e){}
 /* ==== models-data/md-fx.js ==== */
 // تأثيرات: 💥 كسر (شظايا جاهزة + فيزيا خفيفة) و 🧣 قماش (محاكاة قماش بسيطة). محلي، مش بيتحفظ في ملف الغرفة
 (function(){
@@ -4578,3 +4695,4 @@ window.fxKill=killCloth;window.fxBreak=breakSel;window.fxRestore=restore;window.
 })();
 ;;
 ;
+try{(window.__kkMod=window.__kkMod||[]).push("md-fx")}catch(e){}

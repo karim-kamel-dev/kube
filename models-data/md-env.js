@@ -55,8 +55,8 @@ function render(){pd.innerHTML='';
  const l=document.createElement('div');l.style.cssText='font-size:12px';l.textContent='الأرض';pd.appendChild(l);
  const g=document.createElement('div');g.style.cssText='display:flex;flex-wrap:wrap;gap:3px';GR.forEach(([k,n])=>g.appendChild(btn(n,()=>{E.ground=k;mkGround();walls();render()},E.ground===k)));pd.appendChild(g);
  const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:4px;justify-content:space-between';const sl=document.createElement('span');sl.id='enh';const fmt=v=>{const hh=Math.floor(v),mm=Math.round((v-hh)*60);return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')};sl.textContent='الساعة '+fmt(E.h);
- const i=document.createElement('input');i.type='range';i.min=0;i.max=24;i.step=.25;i.value=E.h;i.style.width='115px';i.oninput=()=>{E.h=+i.value;sl.textContent='الساعة '+fmt(E.h);sunApply()};r.append(sl,i);pd.appendChild(r);
- const q=document.createElement('div');q.style.cssText='display:flex;gap:3px';[['🌅 فجر',6.5],['☀️ ظهر',12],['🌇 غروب',17.8],['🌙 ليل',22]].forEach(([n,v])=>q.appendChild(btn(n,()=>{E.h=v;sunApply();render()},false,1)));pd.appendChild(q);
+ const i=document.createElement('input');i.type='range';i.min='0';i.max='24';i.step='0.25';i.value=String(E.h);i.style.width='115px';i.oninput=()=>{E.h=+i.value;sl.textContent='الساعة '+fmt(E.h);sunApply()};r.append(sl,i);pd.appendChild(r);
+ const q=document.createElement('div');q.style.cssText='display:flex;gap:3px';[['🌅 فجر',6.5],['☀️ ظهر',12],['🌇 غروب',17.8],['🌙 ليل',22]].forEach(([n,v])=>q.appendChild(btn(n,()=>{E.h=+v;sunApply();render()},false,1)));pd.appendChild(q);
  pd.appendChild(btn(E.cloud?'☁️ غيم: شغال':'☁️ غيم',()=>{E.cloud=E.cloud?0:1;sunApply();render()},!!E.cloud));
  const f=document.createElement('div');f.style.cssText='font-size:10px;color:#788';f.textContent='ضوء المصابيح والتوهج بيشتغلوا عادي. الظل بيتحسب حوالين الغرفة بس.';pd.appendChild(f)}
 const b=document.createElement('button');b.id='enopen';b.textContent='🌤 بيئة';const dl=$('del');dl.parentNode.insertBefore(b,dl);

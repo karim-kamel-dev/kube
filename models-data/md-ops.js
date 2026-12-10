@@ -71,7 +71,7 @@ function setMulti(v){multi=v?1:0;if(!multi){MS.clear();paint();const s=sel;sel=n
 // ---------- نسخ/لصق/تكرار ----------
 let clip=null,pasteN=0;
 function dumpRoom(){let D=null;const cu=URL.createObjectURL,ck=HTMLAnchorElement.prototype.click;URL.createObjectURL=()=>'blob:x';HTMLAnchorElement.prototype.click=function(){};
- window.__opsCap=v=>{D=v};try{$('bs').onclick()}finally{URL.createObjectURL=cu;HTMLAnchorElement.prototype.click=ck;window.__opsCap=null}return D}
+ window.__opsCap=v=>{D=v};try{$('bs').onclick(new PointerEvent('click'))}finally{URL.createObjectURL=cu;HTMLAnchorElement.prototype.click=ck;window.__opsCap=null}return D}
 const SKIP=['items','faces','exd','adj','kf'];
 function pick(d,idx){const n=d.items.length,o=Object.assign({},d);o.items=idx.map(i=>d.items[i]);
  Object.keys(d).forEach(k=>{if(SKIP.includes(k))return;const v=d[k];if(k==='LY'&&v&&Array.isArray(v.a)&&v.a.length===n)o.LY={l:v.l,a:idx.map(i=>v.a[i])};else if(Array.isArray(v)&&v.length===n)o[k]=idx.map(i=>v[i])});return o}

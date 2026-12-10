@@ -169,7 +169,7 @@ function scan(root){
  if(root.nodeType!==1)return 0;
  if(root.closest&&root.closest(SKIP))return 0;
  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null);
- const list=[];let t;while(t=w.nextNode())list.push(t);
+ const list=[];let t;while((t=w.nextNode()))list.push(t);
  for(const x of list)if(trans(x))n++;
  // placeholder
  const ins=root.querySelectorAll?root.querySelectorAll('input[placeholder]'):[];

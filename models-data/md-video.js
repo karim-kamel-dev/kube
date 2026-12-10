@@ -363,7 +363,7 @@ function diag(){
     o.getWorldPosition(TMP);
     cam.getWorldDirection(d);
     const to=TMP.clone().sub(cam.position);
-    let px='x';
+    /** @type {number|string} */ let px='x';
     try{const H=window.innerHeight||844;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
       const r=o.geometry.boundingSphere.radius;const dd=Math.max(.4,cam.position.distanceTo(o.getWorldPosition(TMP)));
       px=Math.round((2*r*H)/(2*dd*Math.tan((cam.fov||60)*Math.PI/360)))}catch(e){px='ERR '+e.message}
