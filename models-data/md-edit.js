@@ -7039,7 +7039,7 @@ function gridFillSel(){
   return 0;
  };
  const rec={verts:[],tris:[],polys:[],vmap:new Map(),skip:new Set()};
- let mesh=null,mat=0,made=0,odd=0;const cellKeys=[],madeRings=[];
+ let mesh=null,mat=0,made=0,odd=0,folded=0,overlap=0;const cellKeys=[],madeRings=[];
  rings.forEach(ring=>{
   const n=ring.length;
   if(n%2){odd++;return}
@@ -7102,6 +7102,11 @@ function gridFillSel(){
    nodeCache.set(kk,-1-idx);
    return -1-idx;
   };
+  const ringN=new THREE.Vector3();
+  for(let i=0;i<n;i++){const A=core.V[ord[i]].p,B=core.V[ord[(i+1)%n]].p;
+   ringN.x+=(A.y-B.y)*(A.z+B.z);ringN.y+=(A.z-B.z)*(A.x+B.x);ringN.z+=(A.x-B.x)*(A.y+B.y)}
+  ringN.normalize();
+  const cells=[];
   for(let i=0;i<p;i++)for(let j=0;j<q;j++){
    const cell=[node(i,j),node(i+1,j),node(i+1,j+1),node(i,j+1)];
    const pts=cell.map(id=>id<0?new THREE.Vector3().fromArray(rec.verts[-1-id].p):new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position,id));
@@ -7110,15 +7115,39 @@ function gridFillSel(){
     nrm.x+=(A.y-B.y)*(A.z+B.z);nrm.y+=(A.z-B.z)*(A.x+B.x);nrm.z+=(A.x-B.x)*(A.y+B.y)}
    if(nrm.lengthSq()<1e-18)continue;
    nrm.normalize();
-   rec.polys.push({v:cell,mat,top:0,nrm:[nrm.x,nrm.y,nrm.z]});
+   cells.push({v:cell,nrm:nrm,pts:pts});
+  }
+  /* a boundary that is not the border of a p x q grid folds the cells over each other - an L-shaped
+     hole does exactly that. The ring's own plane is the test: every cell has to face the way the ring
+     does, or the ring is refused whole rather than filled with a folded surface. */
+  const folds=cells.filter(c=>c.nrm.dot(ringN)<0.5).length;
+  if(folds){folded++;return}
+  /* facing the right way is not enough, and a signed total is not the test either: a cell that lands
+     on top of its neighbour covers area while contributing a negative sum, so the signed total can
+     come out exactly right while the surface overlaps itself. Measured on the L-shaped eight-edge
+     hole of a 1.0 square face with one quad left in place: ring 0.75, signed total 0.75, real covered
+     area 0.875. So each cell's own area is counted with its sign dropped, and the total has to be the
+     ring's area, measured on the ring's own plane. A boundary that is the border of a p x q grid
+     passes exactly; anything covering a different region is refused whole. */
+  const areaOn=(P)=>{let a=0;
+   for(let k=0;k<P.length;k++){const A=P[k],B=P[(k+1)%P.length];
+    a+=(A.y-B.y)*(A.z+B.z)*ringN.x+(A.z-B.z)*(A.x+B.x)*ringN.y+(A.x-B.x)*(A.y+B.y)*ringN.z}
+   return a/2};
+  const ringPts=ord.map(v=>core.V[v].p);
+  const ringArea=Math.abs(areaOn(ringPts));
+  const covered=cells.reduce((s,c)=>s+Math.abs(areaOn(c.pts)),0);
+  const miss=ringArea>1e-9?Math.abs(covered-ringArea)/ringArea:0;
+  if(miss>0.02){overlap++;return}
+  cells.forEach(c=>{
+   rec.polys.push({v:c.v,mat,top:0,nrm:[c.nrm.x,c.nrm.y,c.nrm.z]});
    // the cell's own corners in world space, so the new faces can be found again after the rebuild
-   cellKeys.push(pts.map(q=>{const w=q.clone().applyMatrix4(m.matrixWorld);
+   cellKeys.push(c.pts.map(q=>{const w=q.clone().applyMatrix4(m.matrixWorld);
     return [w.x,w.y,w.z].map(x=>Math.round(x*1e3)/1e3).join(',')}).sort().join('|'));
    made++;
-  }
-  madeRings.push({n,p,q,verts:(p-1)*(q-1)});
+  });
+  madeRings.push({n,p,q,verts:(p-1)*(q-1),miss:+miss.toFixed(4)});
  });
- if(!made){if(window.alert)alert(odd?'الحلقة عدد أضلاعها فردي: الشبكة محتاجة عدد زوجي':'مفيش حلقة تتقفل');return false}
+ if(!made){if(window.alert)alert(odd?'الحلقة عدد أضلاعها فردي: الشبكة محتاجة عدد زوجي':(folded?'الحلقة دي مش بتتقفل شبكة: شكلها مش مستطيل، والشبكة بتطبقها على نفسها':(overlap?'الحلقة دي مش بتتقفل شبكة: الخلايا هتغطي مساحة أكبر من الفتحة، فهتتراكب على الوش اللي جنبها':'مفيش حلقة تتقفل')));return false}
  writeBack(rec,mesh,[]);
  core=buildCore(core.meshes);paintBase();
  // the cells just written are the faces whose corner count matches a grid cell and whose corners all
@@ -7133,7 +7162,7 @@ function gridFillSel(){
  }
  setMode('f');paintSel();hud();
  if(obj)obj.userData.edited=true;
- window.__grid={rings:rings.length,quads:made,cells:madeRings,newVerts:rec.verts.length,odd};
+ window.__grid={rings:rings.length,quads:made,cells:madeRings,newVerts:rec.verts.length,odd,folded,overlap};
  return true;
 }
 
