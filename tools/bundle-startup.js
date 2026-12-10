@@ -49,7 +49,7 @@ const DATA_PACK = [/^md-[ktnow]\d-\d+\.js$/, /^md-\d+\.js$/, /^md-w\d+\.js$/, /^
 // Loaded on demand by the page or by another module, measured in the network log of the real page
 // (31 files requested at runtime, these 25 of them md-* modules that are not in ORDER).
 const LAZY = new Set([
-  "md-cache.js", "md-cine.js", "md-cmove.js", "md-decal.js", "md-edit.js", "md-follow.js", "md-gizmo.js",
+  "md-cache.js", "md-cine.js", "md-debug.js", "md-cmove.js", "md-decal.js", "md-edit.js", "md-follow.js", "md-gizmo.js",
   "md-glass.js", "md-hit.js", "md-i18n-d2.js", "md-i18n.js", "md-icons.js", "md-meas.js", "md-nav.js",
   "md-outl.js", "md-pie.js", "md-rig.js", "md-save.js", "md-side.js", "md-skin.js", "md-small.js",
   "md-thumbs.js", "md-vmode.js", "md-wx.js", "md-xform.js",
