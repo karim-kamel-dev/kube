@@ -33,12 +33,21 @@
  #back:active{background:#ececf0;color:#050506}
  #say{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));z-index:2147483000;
   text-align:center;font-size:12px;color:#9a9aa4;pointer-events:none;display:none;
-  padding-left:14px;padding-right:104px;transform:translateZ(0)}
+  padding-left:104px;padding-right:104px;transform:translateZ(0)}
  #say.on{display:block}
+ /* the tool runs when he taps this, not when he picks the tool */
+ #apply{position:fixed;left:10px;right:auto;bottom:calc(12px + env(safe-area-inset-bottom));
+  z-index:2147483000;display:none;min-height:44px;align-items:center;justify-content:center;
+  background:#c9a0f0;color:#12091c;border:1px solid #c9a0f0;border-radius:12px;
+  padding:10px 18px;font-size:13.5px;font-weight:700;font-family:inherit;
+  box-shadow:0 4px 14px rgba(0,0,0,.55);transform:translateZ(0);touch-action:manipulation}
+ #apply.on{display:flex}
+ #apply:active{background:#e2c8ff}
 </style>
 </head>
 <body>
 <iframe id="app" src="ready-room-v2.html?pg=1"></iframe>
+<button id="apply">طبّق</button>
 <button id="back">الأدوات</button>
 <div id="say"></div>
 <div id="pg">
@@ -50,16 +59,31 @@
 <script>
 (function(){
  var F=document.getElementById('app'),PG=document.getElementById('pg'),TL=document.getElementById('tools'),
-     BACK=document.getElementById('back'),SAY=document.getElementById('say'),RST=document.getElementById('reset');
+     BACK=document.getElementById('back'),SAY=document.getElementById('say'),RST=document.getElementById('reset'),
+     APPLY=document.getElementById('apply');
  var W=null,ready=false;
  // The browser's own bar comes and goes and the keyboard shrinks the visual viewport, so a fixed
  // element measured against the layout viewport can end up under them. Both bottom pieces are placed
  // from the visual viewport instead, every time it moves.
- function placeBar(){
+ function vvGap(){
   var vv=window.visualViewport,ih=window.innerHeight;
-  var gap=vv?Math.max(0,ih-(vv.offsetTop+vv.height)):0;
+  return vv?Math.max(0,ih-(vv.offsetTop+vv.height)):0;
+ }
+ function placeBar(){
+  var gap=vvGap();
   BACK.style.bottom=(gap+12)+'px';
+  APPLY.style.bottom=(gap+12)+'px';
   SAY.style.bottom=(gap+20)+'px';
+  placeBox(gap);
+ }
+ // the tool's own box is a strip at the bottom, anchored to the width, never beside the object and
+ // never clipped. Its bottom clears the way back, and it lifts with the keyboard the same way.
+ function placeBox(gap){
+  if(!ready||!W)return;
+  try{
+   var b=W.document.getElementById('kk-box');if(!b)return;
+   b.style.setProperty('bottom',((gap===undefined?vvGap():gap)+64)+'px','important');
+  }catch(e){}
  }
  placeBar();
  if(window.visualViewport){
@@ -83,7 +107,20 @@
   ready=true;
   var d=W.document,s=d.getElementById('pg-css');
   if(!s){s=d.createElement('style');s.id='pg-css';(d.head||d.documentElement).appendChild(s)}
-  s.textContent=HIDE.map(function(x){return x+'{display:none!important}'}).join('\n');
+  s.textContent=HIDE.map(function(x){return x+'{display:none!important}'}).join('\n')+
+   '\n#kk-box{padding:8px 10px!important}'+
+   '#kk-box .rw{display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;'+
+   'gap:6px!important;height:auto!important;min-height:26px!important;margin:0 0 0 14px!important;white-space:nowrap}'+
+   '#kk-box .rw span{white-space:nowrap}'+
+   '#kk-box .hd{display:inline-flex!important;align-items:center!important;gap:6px!important;'+
+   'margin:0 0 0 16px!important;white-space:nowrap}'+
+   '#kk-box .hd span{font-size:12.5px!important}'+
+   '.pgstepwrap{display:flex;gap:3px;flex:none;align-items:center}'+
+   '.pgstep{width:24px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.26);'+
+   'background:rgba(255,255,255,.13);color:#e9edf2;font:700 14px system-ui,sans-serif;line-height:1;'+
+   'padding:0;touch-action:manipulation}'+
+   '.pgstep:active{background:#ececf0;color:#050506}';
+  // a change in the box is his to make, and طبّق is what runs it, so nothing is wired to the field here
   build();
  }
  function build(){
@@ -215,6 +252,76 @@
    return true;
   }catch(e){return false}
  };
+ // ---- the tool's own box: wide enough to read, with a stepper beside the field, and every change
+ // re-runs the tool from the state it started in, so the number he types is the number he sees ----
+ var CUR=null,SNAP=null,reTimer=null;
+ function snap(w){try{SNAP=w.edApi.cap()}catch(e){SNAP=null}}
+ function boxFit(w){
+  try{
+   var b=w.document.getElementById('kk-box');if(!b)return;
+   // its own inline !important wins over any stylesheet, so the position and width go in the same way
+   b.style.setProperty('left','10px','important');
+   b.style.setProperty('right','10px','important');
+   b.style.setProperty('width','auto','important');
+   b.style.setProperty('min-width','0','important');
+   b.style.setProperty('max-width','none','important');
+   b.style.setProperty('top','auto','important');
+   b.style.setProperty('box-sizing','border-box','important');
+   placeBox();
+   Array.prototype.forEach.call(b.querySelectorAll('input'),function(inp){
+    if(inp.dataset&&inp.dataset.pgstep)return;
+    if(inp.dataset)inp.dataset.pgstep='1';
+    var mk=function(d,txt){
+     var bt=w.document.createElement('button');
+     bt.type='button';bt.className='pgstep';bt.textContent=txt;
+     bt.addEventListener('click',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      var v=parseFloat(inp.value);if(!isFinite(v))v=0;
+      var st=Math.abs(v-Math.round(v))>1e-6?0.05:1;
+      v=+(v+d*st).toFixed(3);if(v<0)v=0;
+      inp.value=String(v);
+      inp.dispatchEvent(new w.Event('input',{bubbles:true}));
+     });
+     return bt;
+    };
+    // read right to left: minus, the value, plus
+    if(inp.parentNode){
+     inp.parentNode.insertBefore(mk(-1,'−'),inp);
+     inp.parentNode.insertBefore(mk(1,'+'),inp.nextSibling);
+    }
+   });
+  }catch(e){}
+ }
+ // the tool the app's own tile would run, without rebuilding the box (a rebuild would take the
+ // field he is typing in away from him)
+ function runOp(w,id){
+  try{
+   if(id==='crease'){creaseRun(w);return true}
+   if(id==='free')return false;
+   var panel={extrude:'ed-ex',bevel:'ed-bv',subdivide:'ed-sd',merge:'ed-mg'}[id];
+   if(panel){var pb=w.document.getElementById(panel);if(pb){pb.click();return true}}
+   var f={inset:function(){w.edApi.inset()},loopcut:function(){w.edApi.loopcut()},
+    subdivide:function(){w.edApi.subdivide()},dissolve:function(){w.edApi.dissolve()},
+    delface:function(){w.edApi.del('f')},merge:function(){w.edApi.merge()}}[id];
+   if(f){f();return true}
+  }catch(e){}
+  return false;
+ }
+ function reapply(){
+  if(!ready||!W||!CUR||!SNAP)return;
+  var w=W,id=CUR;
+  try{w.edApi.put(SNAP)}catch(e){}
+  if(id!=='crease')surfaceOff(w);
+  var fi=centreFace(w);
+  var prepped=PREP[id]?PREP[id](w,fi):false;
+  if(!prepped)defaultSel(MODE[id]||'f');
+  runOp(w,id);
+  boxFit(w);
+ }
+ function boxChanged(){
+  if(reTimer)clearTimeout(reTimer);
+  reTimer=setTimeout(function(){reTimer=null;reapply()},220);
+ }
  // the element nearest the middle of the screen, so the tool has something to act on at once
  function defaultSel(m){
   var w=W,cx=w.innerWidth/2,cy=w.innerHeight/2;
@@ -263,35 +370,37 @@
   setTimeout(function(){
    try{w.edApi.auto(false)}catch(e){}
    if(id!=='crease'){creaseStop();surfaceOff(w)}
-   var fi=centreFace(w);
-   var prepped=PREP[id]?PREP[id](w,fi):false;
-   if(!prepped)defaultSel(MODE[id]||'f');
+   CUR=id;
+   snap(w);
+   // Choosing a tool only arms it: the toolstrip's own tile runs the tool on the way to its box, so the
+   // mesh is put back exactly as it was and only a selection is left on it. He is the one who runs it,
+   // with طبّق, and the setup each tool needs happens there too.
    try{w.kkToolstrip.pick(id)}catch(e){}
-   if(id==='crease'){
-    creaseRun(w);
-    // the weight is dragged in the tool's own box, and the surface has to follow it, or the drag is silent
-    creaseWatch=setInterval(function(){
-     if(!ready||!W)return;
-     var v=creaseVal(W);
-     if(isFinite(v)&&v!==creaseLast)creaseRun(W);
-    },250);
-   }
+   try{w.edApi.put(SNAP)}catch(e){}
+   defaultSel(MODE[id]||'f');
+   boxFit(w);
    PG.classList.add('off');
    BACK.classList.add('on');
+   APPLY.classList.add('on');
    SAY.textContent=LABEL[id]||'';
    SAY.classList.add('on');
   },140);
  }
+ APPLY.addEventListener('click',function(){
+  if(!ready||!CUR)return;
+  reapply();
+ });
  BACK.addEventListener('click',function(){
   creaseStop();surfaceOff(W);
   try{W.edApi.clearSel()}catch(e){}
   PG.classList.remove('off');
   BACK.classList.remove('on');
+  APPLY.classList.remove('on');
   SAY.classList.remove('on');
  });
  RST.addEventListener('click',function(){
   creaseStop();surfaceOff(W);
-  PG.classList.add('off');BACK.classList.remove('on');SAY.classList.remove('on');
+  PG.classList.add('off');BACK.classList.remove('on');APPLY.classList.remove('on');SAY.classList.remove('on');
   ready=false;F.src='ready-room-v2.html?pg=1&r='+Date.now();
   setTimeout(boot,600);
  });
