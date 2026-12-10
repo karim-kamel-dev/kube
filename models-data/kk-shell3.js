@@ -172,9 +172,11 @@ var CSS=[
 '#s3-strip .wrap{position:absolute;inset:0 0 0 0;display:flex;align-items:center;gap:0;padding:0 2px 0 45px;overflow-x:auto;overflow-y:hidden;',
 '  scrollbar-width:none;-webkit-overflow-scrolling:touch}',
 '#s3-strip .wrap::-webkit-scrollbar{height:0}',
-'#s3-strip .tl{flex:0 0 auto;width:44px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:2px 0 4px;',
+'#s3-strip .tl{flex:0 0 auto;min-width:44px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:2px 9px 4px;',
 '  border-radius:var(--r14);color:var(--tx3)}',
 '#s3-strip .tl span{font-family:inherit;font-weight:600;font-size:10px;line-height:1.35;color:var(--tx2)!important;white-space:nowrap}',
+'#s3-strip .gname{flex:0 0 auto;align-self:center;font-family:inherit;font-weight:700;font-size:10px;line-height:1;color:var(--tx3);',
+'  padding:4px 8px;margin:0 2px;border-radius:9px;background:rgba(255,255,255,.05);white-space:nowrap;pointer-events:none}',
 '#s3-strip .tl.on{background:var(--pinkbg)!important;color:var(--pink)!important}',
 '#s3-strip .tl.on span{color:var(--tx)!important}',
 '#s3-strip .hintbar{position:fixed;left:8px;right:8px;bottom:calc(126px + var(--safe));min-height:52px;display:none;align-items:center;justify-content:center;gap:8px;background:#15181f;border:1px solid var(--ln);border-radius:var(--r16);color:var(--tx);font-family:inherit;font-weight:600;font-size:13px;line-height:1.4;text-align:center;padding:8px 14px;z-index:82}',
@@ -447,13 +449,25 @@ function mount(){
     'نقطة':'circle-dot','ضلع':'minus','وش':'square','مجسم':'box','مستطيل':'square','دائرة':'circle','متصل':'link','اعكس':'flip-horizontal','الاتجاهات':'move-3d','اقلب':'move-up-right',
     'حاد':'triangle','خياط':'scissors','شبكة':'grid-3x3','طرح':'minus-circle','ضم':'plus-circle','مكعب':'box','كرة':'sphere','أسطوانة':'cylinder','مخروط':'cone','منشور':'prism','مستوي':'plane','دايرة':'circle'};
   function iconFor(l){return ICONS[l]||'circle'}
+  // the shape chips are the .kk-sh elements themselves; take their own label and
+  // leave out anything that is not a shape name (the row also holds file chips)
+  function chipItems(){
+    var out=[];
+    [].forEach.call(document.querySelectorAll('.kk-sh'),function(n){
+      var l=(n.title||'').trim()||(n.textContent||'').trim().replace(/\s+/g,' ');
+      if(!l||l.length>12||l.indexOf('/')>=0)return;
+      if(out.some(function(x){return x[0]===l}))return;
+      out.push([l,iconFor(l)]);
+    });
+    return out;
+  }
   function stripFor(){
-    if(selMode()){var sel=rowItems('#kk-selbar');if(sel.length)return sel}
-    if(isOn('إنشاء')){var sh=rowItems('.kk-sh');if(sh.length)return sh}
-    if(isOn('نمذجة')){var t=rowItems('#kk-tools');if(t.length)return t}
-    if(isOn('خامات')||isOn('أنيميشن'))return [];
-    var g=rowItems('#rs-grid');if(g.length)return g;
-    return rowItems('#kk-selbar');
+    if(selMode())return {name:'عمليات التحديد',items:rowItems('#kk-selbar')};
+    if(isOn('إنشاء'))return {name:'أشكال',items:chipItems()};
+    if(isOn('نمذجة'))return {name:'أدوات الميش',items:rowItems('#kk-tools')};
+    if(isOn('خامات'))return {name:'الخامات',items:rowItems('#rs-grid')};
+    if(isOn('أنيميشن'))return {name:'أنيميشن',items:[]};
+    return {name:'عمليات التحديد',items:rowItems('#kk-selbar')};
   }
   function paintStrip(){
     wrap.innerHTML='';
@@ -463,8 +477,10 @@ function mount(){
     R.classList.toggle('hint',showHint);
     if(showHint)hint.innerHTML=sv('mouse-pointer-2',16)+'<span>اسحب على المشهد، أو دوس على وش</span>';
     paintCtx(sel);
-    var want=stripFor();
+    var group=stripFor();
+    var want=group.items;
     window.s3missing=want.filter(function(t){return !by(t[0])}).map(function(t){return t[0]});
+    wrap.appendChild(el('div','gname',group.name));
     want.filter(function(t){return !!by(t[0])}).forEach(function(t){
       var b=el('button','tl hit');b.innerHTML=sv(t[1],20)+'<span>'+t[0]+'</span>';b.title=t[0];b.setAttribute('data-l',t[0]);
       if(t[0]===armedTool)b.classList.add('on');
@@ -590,9 +606,14 @@ function openSheet(name){
     var f=el('div','field hit');f.innerHTML=sv('search',18)+'<input placeholder="دوّر على أداة..." />';card.appendChild(f);
     var inp=f.querySelector('input');
     var list=el('div');card.appendChild(list);
-    var GROUPS=[['النمذجة',[['شطف','النمذجة'],['إنسِت','النمذجة']]],
-                ['التحديد',[['مستطيل','التحديد'],['متصل','التحديد'],['اعكس','التحديد']]],
-                ['الخامات',[['لون','الخامات']]]];
+    // built from the app's own rows, so every row here is a control that exists
+    var GROUPS=[
+      ['النمذجة',rowItems('#kk-tools').map(function(t){return [t[0],'أداة نمذجة']})],
+      ['التحديد',rowItems('#kk-selbar').map(function(t){return [t[0],'أداة تحديد']})],
+      ['الحركة والعرض',rowItems('#rs-vm').map(function(t){return [t[0],'عرض وتحويل']})],
+      ['الأشكال',rowItems('.kk-sh').map(function(t){return [t[0],'شكل جديد']})],
+      ['الملف',rowItems('#rs-pop-more').map(function(t){return [t[0],'ملف']})]
+    ].filter(function(g){return g[1].length});
     function paintList(q){
       list.innerHTML='';
       GROUPS.forEach(function(gr){
