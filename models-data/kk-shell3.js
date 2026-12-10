@@ -101,7 +101,16 @@ function by(label){
     var m=deepest(row,label);
     if(m)return m;
   }
-  return deepest(document.body,label);
+  // last resort: a button anywhere, but never a link or anything inside one —
+  // a stray <a> with the same word would navigate the page away.
+  var all=document.querySelectorAll('button,[role=button],.kk-t,.kk-m,.kk-sh');
+  var best=null;
+  for(var i=0;i<all.length;i++){
+    var n=all[i];
+    if(n.closest('#s3')||n.closest('a'))continue;
+    if(hit(n,label)){if(!best||best.contains(n))best=n}
+  }
+  return best;
 }
 function click(label){var b=by(label);if(b){try{b.click();return true}catch(e){}}return false}
 // the label often sits on a span inside the button that carries the on state,
