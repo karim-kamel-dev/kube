@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#050506">
-<meta name="pg-build" content="2026-12-10-1157-selection">
+<meta name="pg-build" content="2026-12-10-1202-fieldfix">
 <title>kube — أداة واحدة</title>
 <style>
  html,body{margin:0;height:100%;background:#050506;overflow:hidden;
@@ -556,6 +556,29 @@
   try{inp.style.background='rgba(201,160,240,.5)';
       setTimeout(function(){try{inp.style.background=''}catch(e){}},260)}catch(e){}
  }
+ function fieldWire(w){
+  var d=w.document;
+  if(d.__pgField)return;
+  d.__pgField=1;
+  var pick=function(t){
+   if(!t||t.tagName!=='INPUT')return false;
+   if(!(t.closest&&t.closest('#kk-box')))return false;
+   try{t.focus()}catch(e){}
+   try{t.select()}catch(e){}
+   return true;
+  };
+  d.addEventListener('pointerdown',function(e){
+   var t=e.target;
+   if(!pick(t))return;
+   // the tap must not drop a caret in the middle of the number afterwards
+   e.preventDefault();
+  },true);
+  d.addEventListener('focusin',function(e){
+   var t=e.target;
+   if(!t||t.tagName!=='INPUT'||!(t.closest&&t.closest('#kk-box')))return;
+   setTimeout(function(){try{t.select()}catch(e){}},0);
+  },true);
+ }
  function stepWire(w){
   var d=w.document;
   if(d.__pgStep)return;
@@ -600,7 +623,7 @@
      inp.parentNode.insertBefore(mk(1,'+'),inp.nextSibling);
     }
    });
-   stepWire(w);
+   stepWire(w);fieldWire(w);
   }catch(e){}
  }
  // the tool the app's own tile would run, without rebuilding the box (a rebuild would take the
