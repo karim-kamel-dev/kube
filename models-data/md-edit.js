@@ -84,6 +84,42 @@ function bvhClear(ms){(ms||[]).forEach(m=>{try{if(m&&m.geometry)m.geometry.bound
    that neither exports nor uses a boolean does not pay for it. Two things want it: the check that a
    shape is a closed solid before it is exported, and the add/subtract between two bodies, where the
    triangles have to be cut against each other and the result has to still be a solid afterwards. */
+/* earcut, vendored next to the app (vendor/earcut.js, 3.2.4). The quad grid cannot fill a face with
+   more than four sides, and the cheap answer - a fan from the first corner - folds over itself as soon
+   as the outline is concave, which is exactly the L shaped face the grid refused. earcut cuts a simple
+   polygon of any side count into triangles that do not overlap. Loaded on first use, not at page load. */
+let ecAsk=null;
+function ecReady(){
+ if(ecAsk)return ecAsk;
+ ecAsk=new Promise((res,rej)=>{
+  if(window.earcut&&window.earcut.default)return res(window.earcut);
+  const sc=document.createElement('script');sc.src='vendor/earcut.js?lib=3.2.4';
+  sc.onload=()=>window.earcut&&window.earcut.default?res(window.earcut):rej(new Error('earcut loaded but missing'));
+  sc.onerror=()=>rej(new Error('vendor/earcut.js did not load'));
+  document.body.appendChild(sc);
+ }).catch(e=>{ecAsk=null;throw e});
+ return ecAsk;
+}
+/* a face's outline, cut into triangles: the ring is laid flat on the face's own plane, earcut cuts it,
+   and the answer is index triples into the ring the caller handed in. */
+async function ecTri(pts,normal){
+ const lib=await ecReady();const f=lib.default||lib;
+ const N=(normal?normal.clone():(pts[0]&&pts[0].clone?pts[0].clone():new THREE.Vector3(0,0,1))).normalize();
+ const A=new THREE.Vector3(Math.abs(N.x)<0.9?1:0,Math.abs(N.x)<0.9?0:1,0).cross(N).normalize();
+ const B=new THREE.Vector3().crossVectors(N,A).normalize();
+ const P=pts.map(p=>p.isVector3?p:new THREE.Vector3(p[0],p[1],p[2]));
+ const flat=[];P.forEach(p=>{flat.push(p.dot(A),p.dot(B))});
+ const idx=Array.from(f(flat,null,2));
+ let area=0;
+ for(let i=0;i+2<idx.length;i+=3){
+  const a=P[idx[i]],b=P[idx[i+1]],c=P[idx[i+2]];
+  area+=new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(c,a)).length()/2;
+ }
+ let poly=0;
+ for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];poly+=(a.dot(A)*b.dot(B)-b.dot(A)*a.dot(B))/2}
+ return {n:P.length,tris:idx.length/3,indices:idx,area:+area.toFixed(6),poly:+Math.abs(poly).toFixed(6)};
+}
+
 let mfAsk=null;
 function mfReady(){
  if(mfAsk)return mfAsk;
@@ -8427,6 +8463,8 @@ window.edApi={pickAt,topo:topoAudit,
  // step 2: normals, flip, sharp, seam
  // false makes the point and edge picks scan the whole body again, so a test can time the two paths
  pickIdx:(v)=>{pickIdxOff=v===false;return {indexed:!pickIdxOff};},
+ // earcut: a face's outline cut into triangles, for the faces the quad grid cannot fill
+ tri:(pts,n)=>ecTri(pts,n),faceRing:(fi)=>{if(!core)return null;const l=loopVerts(fi);if(!l)return null;return l.map(i=>core.V[i].p.clone())},faceNormal:(fi)=>core&&core.F[fi]?core.F[fi].n.clone():null,
  // manifold-3d: the solid check the export runs, and the boolean the selection will use
  solid:(ms)=>mfSolid(ms),bool:(op,a,b)=>mfBool(op,a,b),mf:()=>mfReady(),
  // where a tap's milliseconds go: the four stages of pickAt, timed on the same point
