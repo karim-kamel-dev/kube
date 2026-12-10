@@ -277,6 +277,10 @@
   var cats=mk('div','ks-cats',step);
   var matRow=null; // the swatch line, created on the first material step: it sits on its own line inside the step row
   var matMode=null,matSuppress=false; // the mode the material step was opened in, and whether the app left it open by mistake
+  /* The mode a mode-switch tap closed the step in. While this holds the current mode, no marker the app
+     leaves behind can reopen the step: the marker blinks off and back on during the app's own repaint,
+     and that blink used to reset matMode, which let a stale material strip survive the switch. */
+  var matClosedMode=null;
   /* الجودة helpers: the cinema panel has no id, so it is found by its own title text once and then
      remembered. Nothing here reimplements quality; it presses the app's own button. */
   function cinePanel(){
@@ -477,10 +481,29 @@
   // that tab's own items instead, and the back chip returns to the tools
   var forceChips=false;
   tabs.addEventListener('click',function(ev){
-   if(!ev.target.closest('button'))return;
+   var tb=ev.target.closest&&ev.target.closest('button');
+   if(!tb)return;
+   // tapping الخامات is the one deliberate way to open the material step, so it lifts the lock below
+   if((tb.textContent||'').indexOf('خامات')>=0){matClosedMode=null;matMode=null}
    if(meshOn()){forceChips=true;setTimeout(paint,0)}
   },true);
-  document.getElementById('rs-modes').addEventListener('click',function(){forceChips=false;setTimeout(paint,0)},true);
+  /* A tap that switches mode ends whatever step the old mode had open, and it does it here, on the tap
+     itself, instead of waiting for a paint to notice the app's marker. The app never clears that marker
+     on a mode change and its repaint is not ordered against ours, so the close used to be a race: it won
+     on this machine and lost on the live page. Closing synchronously cannot lose it. */
+  document.getElementById('rs-modes').addEventListener('click',function(ev){
+   forceChips=false;
+   var t=ev.target&&ev.target.closest?ev.target.closest('button'):null;
+   if(t&&!t.classList.contains('on')){matSuppress=true;matClosedMode=null;closeStep()}
+   setTimeout(paint,0);
+  },true);
+  function closeStep(){
+   try{
+    step.classList.add('hide');step.classList.remove('mat2');
+    card.classList.remove('show','mat2','more');
+    matOpenNow=false;
+   }catch(e){}
+  }
   function gridHasItems(){
    for(var i=0;i<grid.children.length;i++){var c=grid.children[i];if(c.tagName==='BUTTON')return true}
    return false;
@@ -521,10 +544,14 @@
    var activeMode=null;
    try{var onT=document.querySelector('#rs-modes button.on');activeMode=onT?(onT.getAttribute('data-k')||null):null}catch(e){}
    var rawMat=!!(openEl&&openEl.id==='mtp');
-   if(!rawMat){matSuppress=false;matMode=null}
+   if(!rawMat){if(matClosedMode!==activeMode){matSuppress=false;matMode=null}}
    else if(matMode===null)matMode=activeMode;
    else if(activeMode!==matMode)matSuppress=true;
    else matSuppress=false; // back in the mode the step belongs to: the marker is trustworthy again
+   /* the lock a mode-switch tap sets, applied last so nothing above can lift it: it outlives any blink of
+      the app's marker, and only a tap on الخامات in that same mode lifts it (see the tab listener) */
+   if(matSuppress&&matClosedMode===null&&activeMode)matClosedMode=activeMode;
+   if(matClosedMode&&activeMode===matClosedMode)matSuppress=true;
    var matOpen=rawMat&&!matSuppress;
    /* a panel the app left behind must not count as the current one either: with the marker still on #mtp the
       card's own show test went true and the app's whole material panel appeared over the canvas at 12 fps.
