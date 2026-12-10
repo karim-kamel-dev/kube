@@ -25,13 +25,32 @@ const $=id=>document.getElementById(id);
  '#kksvlist{background:#0b1116!important}';
  document.head.appendChild(st)})();
 
-let db=null,ok=false,last='',saving=false,iv=null,gap=2500,lastT=0;
+let db=null,ok=false,last='',saving=false,iv=null,gap=2500,lastT=0,fails=0;
 function open(){return new Promise(res=>{try{const r=indexedDB.open(DB,1);
  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(ST))d.createObjectStore(ST,{keyPath:'id',autoIncrement:true})};
  r.onsuccess=()=>{db=r.result;ok=true;res(true)};r.onerror=()=>res(false)}catch(e){res(false)}})}
 function all(){return new Promise(res=>{if(!ok)return res([]);try{const q=db.transaction(ST,'readonly').objectStore(ST).getAll();q.onsuccess=()=>res((q.result||[]).sort((a,b)=>b.t-a.t));q.onerror=()=>res([])}catch(e){res([])}})}
-function put(rec){return new Promise(res=>{if(!ok)return res(false);try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).add(rec);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
-function del(id){return new Promise(res=>{if(!ok)return res(false);try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).delete(id);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
+function put(rec){return new Promise(res=>{
+  if(!ok)return res(false);
+  let fin=false,done=v=>{if(!fin){fin=true;res(v)}};
+  try{
+    const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).add(rec);
+    tx.oncomplete=()=>done(true);
+    /* a QuotaExceeded abort fires onabort and never onerror: without this the promise stayed pending for
+       ever, saving stayed true, autosave was dead for the rest of the session and the note still said saved */
+    tx.onerror=()=>done(false);
+    tx.onabort=()=>done(false);
+    setTimeout(()=>done(false),8000);
+  }catch(e){done(false)}
+})}
+function del(id){return new Promise(res=>{
+  if(!ok)return res(false);
+  let fin=false,done=v=>{if(!fin){fin=true;res(v)}};
+  try{const tx=db.transaction(ST,'readwrite');tx.objectStore(ST).delete(id);
+    tx.oncomplete=()=>done(true);tx.onerror=()=>done(false);tx.onabort=()=>done(false);
+    setTimeout(()=>done(false),8000);
+  }catch(e){done(false)}
+})}
 /* an imported GLB is an item in the scene but sceneData() leaves it out (ready-room-v2.html:1527 filters
    userData.glb; only cars and pm models come back through their own savers). Until the bytes can be kept,
    the loss is said out loud: in the save note, in a toast on every manual save, and inside the saved file
@@ -187,16 +206,17 @@ async function save(){
   if(js===last){paintLost();return}
   saving=true;
   const t0=performance.now();
-  const done=await put({t:Date.now(),size:js.length,data:d,s:SID});
-  const ms=Math.round(performance.now()-t0);
-  if(done){last=js;lastT=Date.now();
-    const a=await all();
-    const n=await prune(a);
-    if(note)note.textContent='💾 محفوظ '+hhmm(lastT)+' · '+n+' نسخ';
-    paintLost();
-    if(cnt)cnt.textContent='🕘 النسخ ('+n+')';
+  let done=await put({t:Date.now(),size:js.length,data:d,s:SID});
+  if(!done){
+    /* said out loud on the first failure, not the second: a silent failed save is the whole bug */
+    fails++;
+    if(note)note.textContent='⚠️ الحفظ فشل — مساحة المتصفح خلصت';
+    if(fails===1)toast('⚠️ الحفظ التلقائي فشل — مساحة المتصفح خلصت. نزّل نسخة (⤓) واحفظها برّه التطبيق',0,[['نزّل نسخة',()=>{try{$('bs').click()}catch(e){}}],['قفل',()=>{}]]);
+    done=await put({t:Date.now(),size:js.length,data:d,s:SID});
   }
+  const ms=Math.round(performance.now()-t0);
   saving=false;
+  if(done&&fails){fails=0;if(note)note.textContent='💾 الحفظ رجع شغال '+hhmm(Date.now())}
   if(ms>400&&gap<12000){gap=Math.min(12000,gap*2);restart()}
 }
 function paintLost(){
