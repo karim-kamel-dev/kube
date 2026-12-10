@@ -8,11 +8,15 @@
     "check:types": "node tools/check-types.js",
     "check:lint": "eslint .",
     "bundle": "node tools/bundle-startup.js",
-    "bundle:check": "node tools/bundle-startup.js --check"
+    "bundle:check": "node tools/bundle-startup.js --check",
+    "gltf": "node tools/validate-glb.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "eslint": "^9.39.5",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "gltf-validator": "^2.0.0-dev.3.10"
   }
 }
