@@ -183,6 +183,35 @@ async function mfBool(op,msA,msB){
   positions:Array.from(out.vertProperties),indices:Array.from(out.triVerts)};
 }
 
+/* the write-back: the cut comes back as triangles and it replaces the body's own mesh. The body is the
+   object being edited, the tool is another object in the room, and the tool is hidden rather than
+   deleted, so a press never destroys anything he cannot bring back by showing it again. */
+async function mfApply(op,target){
+ if(!on||!obj||!target||target===obj)return {ok:false,why:'no second body'};
+ const body=(typeof bigMesh==='function'?bigMesh(obj):null),tool=(typeof bigMesh==='function'?bigMesh(target):null);
+ if(!body||!tool)return {ok:false,why:'no mesh'};
+ let res=null;
+ try{res=await mfBool(op,[body],[tool])}catch(e){return {ok:false,why:(e&&(e.code||e.message))||'failed'}}
+ if(!res||!res.indices||!res.indices.length)return {ok:false,why:'no result'};
+ const inv=new THREE.Matrix4().copy(body.matrixWorld).invert();
+ const P=new THREE.Vector3(),pos=new Float32Array(res.positions.length);
+ for(let i=0;i<res.positions.length;i+=3){
+  P.set(res.positions[i],res.positions[i+1],res.positions[i+2]).applyMatrix4(inv);
+  pos[i]=P.x;pos[i+1]=P.y;pos[i+2]=P.z;
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ g.setIndex(new THREE.BufferAttribute(new Uint32Array(res.indices),1));
+ g.computeVertexNormals();
+ const old=body.geometry;body.geometry=g;try{old.dispose()}catch(e){}
+ try{target.visible=false}catch(e){}
+ core=buildCore(core.meshes);
+ selV.clear();selE.clear();selF.clear();
+ try{paintBase()}catch(e){}try{paintSel()}catch(e){}try{hud()}catch(e){}
+ try{if(obj)obj.userData.edited=true}catch(e){}
+ return {ok:true,tris:res.tris,verts:res.verts,volume:res.volume,status:res.status};
+}
+
 // every write to a geometry bumps this, and the pick index below is rebuilt when it moves
 let geomStamp=0;
 let on=false,mode='v',obj=null,mesh=null,meshes=[],core=null,lockAxis=null;
@@ -8512,6 +8541,7 @@ window.edApi={pickAt,topo:topoAudit,
  tri:(pts,n)=>ecTri(pts,n),faceRing:(fi)=>{if(!core)return null;const l=loopVerts(fi);if(!l)return null;return l.map(i=>core.V[i].p.clone())},faceNormal:(fi)=>core&&core.F[fi]?core.F[fi].n.clone():null,
  // manifold-3d: the solid check the export runs, and the boolean the selection will use
  solid:(ms)=>mfSolid(ms),bool:(op,a,b)=>mfBool(op,a,b),mf:()=>mfReady(),
+ boolDo:(op,t)=>mfApply(op,t),
  // where a tap's milliseconds go: the four stages of pickAt, timed on the same point
  pickParts:(x,y)=>{const t=()=>performance.now();let t0=t();const v=pickVertex(x,y);const t1=t();
   const e=pickEdge(x,y);const t2=t();const f=pickFace(x,y);const t3=t();
