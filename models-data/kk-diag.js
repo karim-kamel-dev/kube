@@ -482,6 +482,17 @@
    ' · FPS '+fpsNow()+
    ' · تعديل '+(window.__edOn?'مفتوح':'مقفول'));
   L.push('الشبكة: '+(navigator.onLine?'متصل':'مفصول'));
+  // the editor's own audit, and the three counts nothing else asks for: a point no face owns, a point
+  // on no edge of the body, and two points on one 1e-4 spot. A body passes open/nonmanifold with all
+  // three - symmetrize on a cube came out as V16 for a 12 point shape, four of the sixteen on no edge -
+  // so a non-zero count here is the only place that shows up.
+  try{
+   var tp=(window.edApi&&edApi.topo)?edApi.topo():null;
+   if(tp&&(tp.orphanVerts||tp.looseVerts||tp.dupVerts)){
+    L.push('— التوبولوجي: رؤوس مش تابعة لوش '+(tp.orphanVerts||0)+
+     ' · رؤوس مش على أي ضلع '+(tp.looseVerts||0)+' · رؤوس مكررة '+(tp.dupVerts||0));
+   }
+  }catch(e){}
   var pending=((noteIn&&noteIn.value)||'').trim().replace(/\s+/g,' ');
   L.push('');
   L.push('— ملاحظاتي ('+notes.length+(pending?' + اللي في الخانة':'')+'):');

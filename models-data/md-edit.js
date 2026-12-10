@@ -3938,10 +3938,28 @@ function topoAudit(){
   const A=core.V[t.v[0]].p,B=core.V[t.v[1]].p,C=core.V[t.v[2]].p;
   const ab=new THREE.Vector3().subVectors(B,A),ac=new THREE.Vector3().subVectors(C,A);
   if(new THREE.Vector3().crossVectors(ab,ac).lengthSq()<1e-14)zeroTris++;});
+ // Vertices no triangle owns, and two vertices on one point. Every field above is read off the
+ // triangles and the edges, so a mesh can pass all of them and still carry dead points: measured on a
+ // cube, symmetrize left V16 for a shape of 12 points, four of them owned by no triangle, and the
+ // audit said open 0 / nonmanifold 0 / dupTris 0 - a clean report for a mesh with four dead vertices.
+ // buildCore welds by a 1e-4 key, so a duplicate only survives when the two points land either side of
+ // a key boundary, which is why counting them here is not the same as trusting that weld.
+ const vUse=new Array(core.V.length).fill(0);
+ core.T.forEach(t=>t.v.forEach(v=>{if(v>=0&&v<vUse.length)vUse[v]++}));
+ const orphanVerts=vUse.reduce((a,c)=>a+(c?0:1),0);
+ const vKey=new Map();let dupVerts=0;
+ core.V.forEach(v=>{const k=Math.round(v.p.x*1e4)+','+Math.round(v.p.y*1e4)+','+Math.round(v.p.z*1e4);
+  if(vKey.has(k))dupVerts++;else vKey.set(k,1)});
+ // vertices on no edge of the body. The edge layer is the face boundaries, so a point the face merge
+ // left behind as a triangulation centre is in triangles and on no edge: symmetrize on a cube leaves
+ // four of them, the vertex dots show them, and every count above still answers clean.
+ const eUse=new Array(core.V.length).fill(false);
+ core.E.forEach(e=>{if(e.a>=0&&e.a<eUse.length)eUse[e.a]=true;if(e.b>=0&&e.b<eUse.length)eUse[e.b]=true});
+ const looseVerts=eUse.reduce((a,c)=>a+(c?0:1),0);
  return {tris:core.T.length,verts:core.V.length,edges:core.E.length,
   open,nonmanifold,flippedEdges:flipE.length,flippedTris:flipT.size,
   flippedFaces:(function(){const f=new Set();flipT.forEach(ti=>{const fi=core.fOf?core.fOf[ti]:-1;if(fi>=0)f.add(fi)});return f.size})(),
-  ngons,dupTris,zeroTris};
+  ngons,dupTris,zeroTris,orphanVerts,dupVerts,looseVerts};
 }
 function weldTJunctions(tol){
  if(!core)return 0;
