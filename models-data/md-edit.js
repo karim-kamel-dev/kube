@@ -242,6 +242,104 @@ function buildCore(ms){
     if(seams.size&&seams.has(skey(V[a].p,V[b].p)))continue;for(const nt of E[ei].t){if(fOf[nt]>=0)continue;if(T[nt].n.dot(cur.n)>.9995){fOf[nt]=fid;grp.push(nt);q.push(nt)}}}}
   F.push({t:grp,n:T[grp[0]].n.clone()});
  });
+ // ---- a point the merge left with no edge ---------------------------------------------------
+ // A cut or a bevel can leave a vertex in the middle of a face. The fan around that point is one
+ // face, the merge above joins the fan into the face, and the fan's own edges stop being face
+ // boundaries - so the point stays in V belonging to no edge at all. Measured: symmetrize on a cube
+ // left 16 points for a 12 point shape, and bevel on every edge of a once-subdivided body left 6 of
+ // 54; in both the surface itself was right (same area, closed, no non-manifold edge) and every old
+ // count still answered clean. Blender's operators dissolve such a point. A face knows its own
+ // boundary, so its triangles become a fan over that boundary and the point goes; the arrays below
+ // are then built from the cleaned triangles, which is why this runs here and not in an operator.
+ {
+  const rebuild=new Map();
+  F.forEach((f,fi)=>{
+   const cnt=new Map(),dirE=new Map();
+   f.t.forEach(ti=>{const t=T[ti];if(!t)return;
+    for(let k=0;k<3;k++){const a=t.v[k],b=t.v[(k+1)%3],kk=a<b?a+'_'+b:b+'_'+a;
+     cnt.set(kk,(cnt.get(kk)||0)+1);if(!dirE.has(kk))dirE.set(kk,[a,b])}});
+   const bnd=[];
+   cnt.forEach((n,kk)=>{if(n===1&&dirE.has(kk))bnd.push(dirE.get(kk))});
+   if(bnd.length<3)return;
+   const nxt=new Map();
+   bnd.forEach(e=>{const a=nxt.get(e[0])||[];a.push(e[1]);nxt.set(e[0],a)});
+   const loop=[bnd[0][0]];let cur=loop[0],ok=false;
+   for(let s=0;s<bnd.length;s++){
+    const cand=nxt.get(cur)||[];
+    let nx=-1;
+    for(let i=0;i<cand.length;i++)if(cand[i]===loop[0]){nx=cand[i];break}
+    if(nx<0)for(let i=0;i<cand.length;i++)if(loop.indexOf(cand[i])<0){nx=cand[i];break}
+    if(nx<0){ok=false;break}
+    if(nx===loop[0]){ok=true;break}
+    loop.push(nx);cur=nx;
+   }
+   // one closed ring, or the face keeps its triangles exactly as they are: a face with a hole, or a
+   // boundary that touches itself, has no single outline to fan
+   if(!ok||loop.length!==bnd.length)return;
+   const inRing=new Set(loop);
+   let extra=false;
+   f.t.forEach(ti=>{const t=T[ti];if(t)t.v.forEach(v=>{if(!inRing.has(v))extra=true})});
+   if(!extra)return;
+   // turn the ring the way the face turns, so the fan comes out wound like the triangles it replaces
+   const A0=V[loop[0]].p,acc=new THREE.Vector3();
+   for(let i=1;i+1<loop.length;i++){
+    acc.add(new THREE.Vector3().subVectors(V[loop[i]].p,A0)
+     .cross(new THREE.Vector3().subVectors(V[loop[i+1]].p,A0)));
+   }
+   if(acc.dot(f.n)<0)loop.reverse();
+   const area=ts=>ts.reduce((s,t)=>s+new THREE.Vector3()
+    .subVectors(V[t.v[1]].p,V[t.v[0]].p)
+    .cross(new THREE.Vector3().subVectors(V[t.v[2]].p,V[t.v[0]].p)).length()/2,0);
+   const a0=area(f.t.map(ti=>T[ti]));
+   if(!(a0>0))return;
+   // a fan from the wrong corner is degenerate: on a face split by a cut the first ring point can sit
+   // between its two neighbours on one straight edge, so try each corner as the fan's centre and keep
+   // the one that covers the same surface
+   let rep=null;
+   for(let k=0;k<loop.length&&!rep;k++){
+    const rot=loop.slice(k).concat(loop.slice(0,k)),trial=[];
+    for(let i=1;i+1<rot.length;i++){
+     const a=rot[0],b=rot[i],c=rot[i+1];
+     const n=new THREE.Vector3().subVectors(V[b].p,V[a].p)
+      .cross(new THREE.Vector3().subVectors(V[c].p,V[a].p));
+     if(n.lengthSq()<1e-20){trial.length=0;break}
+     trial.push({v:[a,b,c],n:n.normalize()});
+    }
+    if(trial.length&&Math.abs(area(trial)-a0)<=1e-9*Math.max(1,a0))rep=trial;
+   }
+   if(!rep)return;                       // no corner covers the same surface: leave the face alone
+   const src=T[f.t[0]];
+   rebuild.set(fi,{rep,m:src?src.m:null,g:src?src.g:0});
+  });
+  if(rebuild.size){
+   const keepT=[],keepF=[];
+   T.forEach((t,ti)=>{const fi=fOf[ti];if(rebuild.has(fi))return;keepT.push(t);keepF.push(fi)});
+   rebuild.forEach((r,fi)=>{
+    const idx=[];
+    r.rep.forEach(q=>{idx.push(keepT.length);keepF.push(fi);
+     keepT.push({v:q.v,n:q.n,g:r.g,m:r.m})});
+    F[fi].t=idx;
+   });
+   T.length=0;keepT.forEach(t=>T.push(t));
+   fOf.length=0;keepF.forEach(v=>fOf.push(v));
+   // drop the points no triangle uses any more, and renumber
+   const used=new Array(V.length).fill(false);
+   T.forEach(t=>t.v.forEach(v=>{used[v]=true}));
+   const remap=new Array(V.length).fill(-1);let n=0;
+   for(let i=0;i<V.length;i++)if(used[i])remap[i]=n++;
+   if(n!==V.length){
+    T.forEach(t=>{t.v=[remap[t.v[0]],remap[t.v[1]],remap[t.v[2]]]});
+    const V2=new Array(n);
+    for(let i=0;i<V.length;i++)if(used[i])V2[remap[i]]=V[i];
+    V.length=0;V2.forEach(v=>V.push(v));
+   }
+   // the raw edge layer the face walk reads is rebuilt from the cleaned triangles
+   E.length=0;emap.clear();
+   T.forEach((t,ti)=>{for(let k=0;k<3;k++){const a=t.v[k],b=t.v[(k+1)%3],kk=a<b?a+'_'+b:b+'_'+a;
+    let ei=emap.get(kk);if(ei===undefined){ei=E.length;E.push({a,b,t:[]});emap.set(kk,ei)}
+    E[ei].t.push(ti)}});
+  }
+ }
  const E2=[],emap2=new Map();
  E.forEach(e=>{
   const fs=[...new Set(e.t.map(ti=>fOf[ti]))];
