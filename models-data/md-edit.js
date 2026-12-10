@@ -2515,6 +2515,7 @@ function enter(o,meshHint){
  let tot=0;ms.forEach(m=>{tot+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)});
  if(tot>240000){const big=bigMesh(o);ms=big?[big]:ms.slice(0,1)}
  obj=o;meshes=ms;mesh=ms[0];
+ try{ecReady()}catch(e){}   // a fill that needs earcut should not have to wait for the fetch
  try{window.healUVsOf(o)}catch(e){}
  core=buildCore(ms);
  if(!core.T.length){if(window.alert)alert('الشبكة دي مش قابلة للتعديل');obj=mesh=null;meshes=[];core=null;return false}
@@ -7460,9 +7461,53 @@ function gridFillSel(){
  };
  const rec={verts:[],tris:[],polys:[],vmap:new Map(),skip:new Set()};
  let mesh=null,mat=0,made=0,odd=0,folded=0,overlap=0;const cellKeys=[],madeRings=[];
+ /* A ring the quad grid cannot fill - an odd number of sides, or an outline that folds the cells over
+    each other - used to be refused whole. It is a simple polygon, so it can still be filled as one flat
+    patch: earcut cuts the ring's own outline into triangles, which is the thing the grid cannot do. The
+    patch faces the way the ring does, and it goes through the same rec as a grid cell, so the material,
+    the rebuild and the history are the same path. */
+ const fillRing=ring=>{
+  const n=ring.length;if(n<5)return false;
+  const lib=window.earcut;if(!lib||!lib.default)return false;
+  let sum=0;for(let i=0;i<n;i++)sum+=dirEx(ring[i],ring[(i+1)%n]);
+  const ord=sum>0?ring.slice().reverse():ring.slice();
+  const ei0=emap.get(ekey(ord[0],ord[1]));if(ei0===undefined)return false;
+  const t0=core.T[core.E[ei0].t[0]];const m=t0.m;if(mesh&&m!==mesh)return false;
+  mesh=m;mat=matOf(m,t0.g);
+  const li=new Map();let bad=false;
+  ord.forEach(vi=>{const g=localIdx(m,vi);if(g<0)bad=true;li.set(vi,g)});
+  if(bad)return false;
+  const ringN=new THREE.Vector3();
+  for(let i=0;i<n;i++){const A=core.V[ord[i]].p,B=core.V[ord[(i+1)%n]].p;
+   ringN.x+=(A.y-B.y)*(A.z+B.z);ringN.y+=(A.z-B.z)*(A.x+B.x);ringN.z+=(A.x-B.x)*(A.y+B.y)}
+  if(ringN.lengthSq()<1e-20)return false;
+  ringN.normalize();
+  const pts=ord.map(v=>core.V[v].p);
+  const A2=new THREE.Vector3(Math.abs(ringN.x)<.9?1:0,Math.abs(ringN.x)<.9?0:1,0).cross(ringN).normalize();
+  const B2=new THREE.Vector3().crossVectors(ringN,A2).normalize();
+  const flat=[];pts.forEach(q=>{flat.push(q.dot(A2),q.dot(B2))});
+  let tri=null;try{tri=lib.default(flat,null,2)}catch(e){return false}
+  if(!tri||!tri.length)return false;
+  let n1=0;
+  for(let i=0;i+2<tri.length;i+=3){
+   const P=pts[tri[i]],Q=pts[tri[i+1]],R=pts[tri[i+2]];
+   const a=li.get(ord[tri[i]]),b=li.get(ord[tri[i+1]]),c=li.get(ord[tri[i+2]]);
+   if(a===undefined||b===undefined||c===undefined)continue;
+   const nr=new THREE.Vector3().subVectors(Q,P).cross(new THREE.Vector3().subVectors(R,P));
+   if(nr.lengthSq()<1e-18)continue;
+   if(nr.dot(ringN)<0)rec.tris.push({a:a,b:c,c:b,mat,top:0});
+   else rec.tris.push({a:a,b:b,c:c,mat,top:0});
+   cellKeys.push([P,Q,R].map(q=>{const w=q.clone().applyMatrix4(m.matrixWorld);
+    return [w.x,w.y,w.z].map(x=>Math.round(x*1e3)/1e3).join(',')}).sort().join('|'));
+   n1++;
+  }
+  if(!n1)return false;
+  made+=n1;madeRings.push({n,tris:n1,odd:n%2===1});
+  return true;
+ };
  rings.forEach(ring=>{
   const n=ring.length;
-  if(n%2){odd++;return}
+  if(n%2){if(!fillRing(ring))odd++;return}
   // a ring of n edges is the border of a p x q grid of quads when 2p+2q = n. p and q are the two
   // spans: with p=q=1 a four-edge hole is one quad, with p=1 the grid is a single strip, and with both
   // above one the grid has interior points that the Coons blend below places.
@@ -7541,7 +7586,7 @@ function gridFillSel(){
      hole does exactly that. The ring's own plane is the test: every cell has to face the way the ring
      does, or the ring is refused whole rather than filled with a folded surface. */
   const folds=cells.filter(c=>c.nrm.dot(ringN)<0.5).length;
-  if(folds){folded++;return}
+  if(folds){if(!fillRing(ring))folded++;return}
   /* facing the right way is not enough, and a signed total is not the test either: a cell that lands
      on top of its neighbour covers area while contributing a negative sum, so the signed total can
      come out exactly right while the surface overlaps itself. Measured on the L-shaped eight-edge
@@ -7557,7 +7602,7 @@ function gridFillSel(){
   const ringArea=Math.abs(areaOn(ringPts));
   const covered=cells.reduce((s,c)=>s+Math.abs(areaOn(c.pts)),0);
   const miss=ringArea>1e-9?Math.abs(covered-ringArea)/ringArea:0;
-  if(miss>0.02){overlap++;return}
+  if(miss>0.02){if(!fillRing(ring))overlap++;return}
   cells.forEach(c=>{
    rec.polys.push({v:c.v,mat,top:0,nrm:[c.nrm.x,c.nrm.y,c.nrm.z]});
    // the cell's own corners in world space, so the new faces can be found again after the rebuild
@@ -7567,7 +7612,7 @@ function gridFillSel(){
   });
   madeRings.push({n,p,q,verts:(p-1)*(q-1),miss:+miss.toFixed(4)});
  });
- if(!made){if(window.alert)alert(odd?'الحلقة عدد أضلاعها فردي: الشبكة محتاجة عدد زوجي':(folded?'الحلقة دي مش بتتقفل شبكة: شكلها مش مستطيل، والشبكة بتطبقها على نفسها':(overlap?'الحلقة دي مش بتتقفل شبكة: الخلايا هتغطي مساحة أكبر من الفتحة، فهتتراكب على الوش اللي جنبها':'مفيش حلقة تتقفل')));return false}
+ if(!made){if(window.alert)alert(odd?'الحلقة عدد أضلاعها فردي: الشبكة محتاجة عدد زوجي ومكتبة التثليث مش محمّلة':(folded?'الحلقة دي مش بتتقفل شبكة: شكلها مش مستطيل، والشبكة بتطبقها على نفسها':(overlap?'الحلقة دي مش بتتقفل شبكة: الخلايا هتغطي مساحة أكبر من الفتحة، فهتتراكب على الوش اللي جنبها':'مفيش حلقة تتقفل')));return false}
  writeBack(rec,mesh,[]);
  core=buildCore(core.meshes);paintBase();
  // the cells just written are the faces whose corner count matches a grid cell and whose corners all
@@ -7576,7 +7621,7 @@ function gridFillSel(){
  const want=new Set(cellKeys);
  for(let fi=0;fi<core.F.length;fi++){
   const lp=core.loopOf(fi);
-  if(!lp||lp.length!==4||!want.size)continue;
+  if(!lp||(lp.length!==4&&lp.length!==3)||!want.size)continue;
   const k=lp.map(v=>[core.V[v].p.x,core.V[v].p.y,core.V[v].p.z].map(x=>Math.round(x*1e3)/1e3).join(',')).sort().join('|');
   if(want.has(k))selF.add(fi);
  }
