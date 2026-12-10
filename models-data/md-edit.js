@@ -69,6 +69,15 @@ function bvhOf(g){
  if(g.boundsTree)return g.boundsTree;
  try{g.boundsTree=new BVH.MeshBVH(g);return g.boundsTree}catch(e){return null}
 }
+// the tree is built in idle time, never inside a tap: a pick with no tree uses three's own raycast,
+// which is what a mesh without a tree has always done, and the tree is ready for the next one
+let bvhAsk=0;
+function bvhLater(){
+ if(bvhAsk||!BVH)return;
+ bvhAsk=1;
+ const go=()=>{bvhAsk=0;try{if(!core||!BVH)return;core.meshes.forEach(m=>{if(m.geometry&&!m.geometry.boundsTree)bvhOf(m.geometry)})}catch(e){}};
+ try{if(window.requestIdleCallback)window.requestIdleCallback(go,{timeout:400});else setTimeout(go,16)}catch(e){setTimeout(go,16)}
+}
 function bvhClear(ms){(ms||[]).forEach(m=>{try{if(m&&m.geometry)m.geometry.boundsTree=null}catch(e){}})}
 // every write to a geometry bumps this, and the pick index below is rebuilt when it moves
 let geomStamp=0;
@@ -517,6 +526,7 @@ function buildCore(ms){
   return {V:OV,E:OE,F:OF,HE,triFace,faceOf,orphan,vmap:ovmap,ekey};
  };
  const osh=window.OSH?buildOsh():null;
+ pickWarmLater();
  return {meshes:ms,V,E:E2,F,T,fOf,vf,ve,emap:emap2,loopOf,loopsOf,unionLoops,osh,oshMake:buildOsh};
 }
 
@@ -940,51 +950,90 @@ function pickKey(tol){
  return [tol,r.left,r.top,r.width,r.height].join(',')+'|'+
   cam.matrixWorld.elements.join(',')+'|'+cam.projectionMatrix.elements.join(',');
 }
-// the index is only used when it is already built and still true. Building it inside a tap would put
-// the whole cost back on that tap (measured: 104 ms to build on a 12,288-triangle body, against 26 ms
-// for the scan it replaces), so a tap with no index does the scan and asks for the build in the idle
-// time after it. The next tap on the same view is the fast one.
+// the index is only used when it is finished and still true. It is never built inside a tap: a tap
+// with no index does the scan it always did, and the grid is filled in idle slices after it. One
+// slice at a time, a few milliseconds each, so the page never stalls long enough to feel - a single
+// 100 ms build on a 12,288-edge body was a visible hitch right after the first tap on a new view.
 function pickIndexReady(tol){
  const key=pickKey(tol);
  return (pickIdx&&pickIdx.core===core&&pickIdx.stamp===geomStamp&&pickIdx.key===key)?pickIdx:null;
 }
-let pickIdxAsk=0;
-function pickIndexLater(tol){
- if(pickIdxAsk)return;
- const go=()=>{pickIdxAsk=0;try{if(pickIdxOff||!core)return;const key=pickKey(tol);
-  if(pickIdx&&pickIdx.core===core&&pickIdx.stamp===geomStamp&&pickIdx.key===key)return;
-  buildPickIndex(tol)}catch(e){}};
- pickIdxAsk=1;
- try{if(window.requestIdleCallback)requestIdleCallback(go,{timeout:400});else setTimeout(go,16)}catch(e){setTimeout(go,16)}
-}
-function buildPickIndex(tol){
- const r=document.getElementById('c').getBoundingClientRect();
- const key=pickKey(tol);
- const cell=Math.max(8,tol),gw=Math.max(1,Math.ceil(r.width/cell)),gh=Math.max(1,Math.ceil(r.height/cell));
- const vG=new Array(gw*gh),eG=new Array(gw*gh),vS=new Array(core.V.length);
- const cellOf=(x,y)=>{
-  let gx=Math.floor((x-r.left)/cell),gy=Math.floor((y-r.top)/cell);
-  gx=gx<0?0:(gx>=gw?gw-1:gx);gy=gy<0?0:(gy>=gh?gh-1:gy);
-  return gy*gw+gx;
+let pickBuild=null;
+/* A write to the geometry throws the grid away, and a grid that is only ever built from inside a tap
+   means the first tap after every edit pays the whole scan. So the rebuild is asked for at the write
+   instead: one idle callback, which starts the same sliced fill the tap would have started, a few
+   hundred milliseconds before the finger comes back. The tap itself still never builds anything. */
+let pickWarmAsk=0;
+function pickWarmLater(){
+ if(pickWarmAsk)return;
+ pickWarmAsk=1;
+ const go=()=>{pickWarmAsk=0;
+  try{
+   if(!core||!document.getElementById('c'))return;
+   // the grid is for the point and edge picks; a face pick needs the tree instead
+   if((mode==='v'||mode==='e')&&!pickIndexReady(26)&&!pickBuild)pickBuildStart(26);
+   try{surfAdj();surfLabel(surfDeg())}catch(e){}
+   bvhLater();
+  }catch(e){}
  };
- const ok=core.osh?i=>core.osh.vmap.has(i):null;
- for(let i=0;i<core.V.length;i++){
-  const s=projIn(r,core.V[i].p);vS[i]=s;
-  if(ok&&!ok(i))continue;
-  if(s.x<r.left-cell||s.y<r.top-cell||s.x>r.right+cell||s.y>r.bottom+cell)continue;
-  const k=cellOf(s.x,s.y);(vG[k]||(vG[k]=[])).push(i);
- }
- for(let i=0;i<core.E.length;i++){
-  const e=core.E[i];if(!e)continue;
-  const a=vS[e.a],b=vS[e.b];if(!a||!b)continue;
-  const L=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(L/(cell*.5))),seen=new Set();
-  for(let s2=0;s2<=n;s2++){
-   const t=n?s2/n:0,k=cellOf(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
-   if(seen.has(k))continue;seen.add(k);(eG[k]||(eG[k]=[])).push(i);
+ try{if(window.requestIdleCallback)window.requestIdleCallback(go,{timeout:300});else setTimeout(go,16)}catch(e){setTimeout(go,16)}
+}
+function pickBuildStart(tol){
+ const r=document.getElementById('c').getBoundingClientRect();
+ const cell=Math.max(8,tol),gw=Math.max(1,Math.ceil(r.width/cell)),gh=Math.max(1,Math.ceil(r.height/cell));
+ pickBuild={tol,key:pickKey(tol),rect:r,cell,gw,gh,core,stamp:geomStamp,
+  vG:new Array(gw*gh),eG:new Array(gw*gh),vS:new Array(core.V.length),i:0,phase:'v'};
+ schedulePickSlice();
+}
+function schedulePickSlice(){
+ // one slice, then a turn for the browser to paint: a 0 ms timeout hands the frame back between
+ // slices, where requestIdleCallback only fires when the frame has slack - on a heavy scene that is
+ // once every 200 ms, so the same grid took seconds to fill and the tap it was meant to help kept
+ // paying the scan. Measured on a 4,096 face body: 24,291 points and 48,538 edges filled in about a
+ // second of wall time with no single slice over 6 ms.
+ try{setTimeout(pickBuildSlice,0)}catch(e){}
+}
+function pickBuildSlice(){
+ const b=pickBuild;if(!b)return;
+ // the world moved while the grid was being filled: drop it, the next tap starts again
+ if(b.core!==core||b.stamp!==geomStamp||b.key!==pickKey(b.tol)){pickBuild=null;return}
+ const t0=performance.now();
+ window.__pickSlices=(window.__pickSlices||0)+1;
+ const cellOf=(x,y)=>{
+  let gx=Math.floor((x-b.rect.left)/b.cell),gy=Math.floor((y-b.rect.top)/b.cell);
+  gx=gx<0?0:(gx>=b.gw?b.gw-1:gx);gy=gy<0?0:(gy>=b.gh?b.gh-1:gy);
+  return gy*b.gw+gx;
+ };
+ if(b.phase==='v'){
+  const ok=core.osh?i=>core.osh.vmap.has(i):null;
+  while(b.i<core.V.length&&performance.now()-t0<4){
+   const i=b.i++,s=projIn(b.rect,core.V[i].p);b.vS[i]=s;
+   if(ok&&!ok(i))continue;
+   if(s.x<b.rect.left-b.cell||s.y<b.rect.top-b.cell||s.x>b.rect.right+b.cell||s.y>b.rect.bottom+b.cell)continue;
+   const k=cellOf(s.x,s.y);(b.vG[k]||(b.vG[k]=[])).push(i);
+  }
+  const spent=performance.now()-t0;
+ if(spent>(window.__pickSliceMax||0))window.__pickSliceMax=+spent.toFixed(2);
+ if(b.i>=core.V.length){b.phase='e';b.i=0}
+ }else{
+  while(b.i<core.E.length&&performance.now()-t0<4){
+   const i=b.i++,e=core.E[i];if(!e)continue;
+   const a=b.vS[e.a],c=b.vS[e.b];if(!a||!c)continue;
+   const L=Math.hypot(c.x-a.x,c.y-a.y),n=Math.max(1,Math.ceil(L/(b.cell*.5))),seen=new Set();
+   for(let k=0;k<=n;k++){
+    const t=n?k/n:0,cc=cellOf(a.x+(c.x-a.x)*t,a.y+(c.y-a.y)*t);
+    if(seen.has(cc))continue;seen.add(cc);(b.eG[cc]||(b.eG[cc]=[])).push(i);
+   }
+  }
+  if(b.i>=core.E.length){
+   const spent2=performance.now()-t0;
+   if(spent2>(window.__pickSliceMax||0))window.__pickSliceMax=+spent2.toFixed(2);
+   pickIdx={core:b.core,stamp:b.stamp,key:b.key,tol:b.tol,cell:b.cell,gw:b.gw,gh:b.gh,
+    vG:b.vG,eG:b.eG,vS:b.vS,rect:b.rect};
+   pickBuild=null;return;
   }
  }
- pickIdx={core,stamp:geomStamp,key,tol,cell,gw,gh,vG,eG,vS,rect:r};
- return pickIdx;
+ schedulePickSlice();
 }
 let pickIdxOff=false;
 function nearCells(idx,x,y){
@@ -1009,7 +1058,7 @@ function pickVertex(x,y,tol){
    });
    return best;
   }
-  pickIndexLater(bd);
+  if(!pickBuild)pickBuildStart(bd);
  }
  const r=document.getElementById('c').getBoundingClientRect();
  // a triangle-fan centre is a vertex the core carries but no face uses as a corner, so with the layer
@@ -1035,7 +1084,7 @@ function pickEdge(x,y,tol){
    });
    return best;
   }
-  pickIndexLater(bd);
+  if(!pickBuild)pickBuildStart(bd);
  }
  const r=document.getElementById('c').getBoundingClientRect();
  core.E.forEach((e,i)=>{const a=projIn(r,core.V[e.a].p),b=projIn(r,core.V[e.b].p);
@@ -1055,7 +1104,9 @@ function triIndex(m,g){
 function pickFace(x,y){
  const r=document.getElementById('c').getBoundingClientRect();
  ray.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1),cam);
- if(BVH)core.meshes.forEach(m=>bvhOf(m.geometry));
+ if(BVH){let missing=false;
+  core.meshes.forEach(m=>{if(m.geometry&&!m.geometry.boundsTree)missing=true});
+  if(missing)bvhLater()}
  const hits=ray.intersectObjects(core.meshes,false);
  for(const h of hits){if(h.faceIndex==null)continue;
   const ti=triIndex(h.object,h.faceIndex);
@@ -1808,30 +1859,70 @@ function surfMark(){
  add.forEach(sg=>cut.push(sg));
  return add.length;
 }
+/* The walk asks one question of every edge it crosses - which faces sit on it - and the plain path
+   answered it with a fresh Set and a triangle walk per edge: on a 4,096 face body that was 16,384 of
+   them, and the walk alone cost 64-88 ms, which is most of a face tap now that the pick itself is
+   cheap. The answer belongs to the core, not to the tap, so it is built once per core as a corner-pair
+   key to the faces on that edge, and the surface for a face is kept as well, because the counter and
+   the selection ask for the same surface a moment after the pick. */
+let surfAdjCache=null;
+function surfAdj(){
+ if(surfAdjCache&&surfAdjCache.core===core)return surfAdjCache.m;
+ const m=new Map();
+ core.F.forEach((f,fi)=>{
+  const loop=loopVerts(fi);if(!loop)return;
+  for(let i=0;i<loop.length;i++){
+   const a=loop[i],b=loop[(i+1)%loop.length],k=a<b?a+'_'+b:b+'_'+a;
+   const at=m.get(k);
+   if(at){if(at[at.length-1]!==fi&&at.indexOf(fi)<0)at.push(fi)}else m.set(k,[fi]);
+  }
+ });
+ surfAdjCache={core,m};
+ return m;
+}
+/* One pass over the whole body labels every face with the surface it belongs to at the current angle,
+   and a tap is then a lookup. Walking from the tapped face answers the same thing when the body is one
+   surface, which is the usual case and the one that hurt: on a 4,096 face body the walk was 64-88 ms
+   per tap, and the counter and the selection asked for the same surface again a moment later. The
+   label is thrown away by a geometry write, a new core, a new angle, or a change to the marked cuts,
+   and the idle warm after a write builds it again before the finger comes back. */
+let surfLab=null;
+function surfLabel(deg){
+ const d=Math.max(.01,Math.min(180,deg===undefined?SURF_DEF:+deg));
+ const ck=(obj&&obj.userData&&obj.userData.edSurf)?obj.userData.edSurf.length:0;
+ if(surfLab&&surfLab.core===core&&surfLab.stamp===geomStamp&&surfLab.deg===d&&surfLab.cut===ck)return surfLab;
+ const lim=Math.cos(d*Math.PI/180);
+ const cut=surfCutSet();
+ const adj=surfAdj();
+ const n=core.F.length,lab=new Int32Array(n).fill(-1),groups=[];
+ for(let f0=0;f0<n;f0++){
+  if(lab[f0]>=0)continue;
+  const gid=groups.length,g=[f0],q=[f0];
+  lab[f0]=gid;
+  while(q.length){
+   const cur=q.pop(),N=core.F[cur]&&core.F[cur].n;if(!N)continue;
+   const loop=loopVerts(cur);if(!loop)continue;
+   for(let i=0;i<loop.length;i++){
+    const a=loop[i],b=loop[(i+1)%loop.length];
+    if(cut.size){const A2=core.V[a].p,B2=core.V[b].p;if(cut.has(skey(A2,B2)))continue}
+    const nxt=adj.get(a<b?a+'_'+b:b+'_'+a);if(!nxt)continue;
+    for(let j=0;j<nxt.length;j++){
+     const f2=nxt[j];
+     if(lab[f2]>=0)continue;
+     const N2=core.F[f2]&&core.F[f2].n;if(!N2)continue;
+     if(N.dot(N2)>lim){lab[f2]=gid;g.push(f2);q.push(f2)}
+    }
+   }
+  }
+  groups.push(g);
+ }
+ surfLab={core,stamp:geomStamp,deg:d,cut:ck,lab,groups};
+ return surfLab;
+}
 function surfaceFaces(fi,deg){
  if(!core||!core.F[fi])return [];
- const lim=Math.cos(Math.max(.01,Math.min(180,deg===undefined?SURF_DEF:+deg))*Math.PI/180);
- const ek=new Map();
- core.E.forEach((e,i)=>{const k=e.a<e.b?e.a+'_'+e.b:e.b+'_'+e.a;if(!ek.has(k))ek.set(k,i)});
- const cut=surfCutSet();
- const out=[fi],seen=new Set([fi]),q=[fi];
- while(q.length){
-  const cur=q.pop(),N=core.F[cur]&&core.F[cur].n;if(!N)continue;
-  const loop=loopVerts(cur);if(!loop)continue;
-  for(let i=0;i<loop.length;i++){
-   const a=loop[i],b=loop[(i+1)%loop.length];
-   const ei=ek.get(a<b?a+'_'+b:b+'_'+a);
-   if(ei===undefined)continue;
-   const A2=core.V[a].p,B2=core.V[b].p,ck=skey(A2,B2);
-   if(cut.has(ck))continue;
-   facesOfEdge(core.E[ei]).forEach(f2=>{
-    if(f2===cur||seen.has(f2))return;
-    const N2=core.F[f2]&&core.F[f2].n;if(!N2)return;
-    if(N.dot(N2)>lim){seen.add(f2);out.push(f2);q.push(f2)}
-   });
-  }
- }
- return out;
+ const L=surfLabel(deg),g=L.lab[fi];
+ return g<0?[fi]:L.groups[g];
 }
 // the face the last surface came from, so dragging the threshold re-cuts the same surface live
 let lastSurf=null;
@@ -2627,6 +2718,11 @@ function syncGeom(vs,final){
   r.m.geometry.attributes.position.setXYZ(r.gi,p.x,p.y,p.z);touched.add(r.m)}));
  // mid-drag: only positions; normals and bounds once, when the finger lifts
  bvhClear([...touched]);
+ // a move writes positions and nothing else, and both caches over the body were built from where the
+ // points were: the screen grid answers a tap with the old screen position of a point that just moved,
+ // and the surface label holds normals that are about to be recomputed. The stamp is what both watch.
+ geomStamp++;
+ if(final)pickWarmLater();   // a warm on every drag frame would rebuild the grid sixty times a second
  touched.forEach(m=>{const g=m.geometry;g.attributes.position.needsUpdate=true;
   if(!final)return;
   try{g.computeVertexNormals();if(g.attributes.normal)g.attributes.normal.needsUpdate=true;g.computeBoundingSphere();g.computeBoundingBox()}catch(e){}});
@@ -2954,7 +3050,7 @@ function uvCarrySetup(g){
 function commitMesh(m,verts,tris,skip,harden){
  const g=m.geometry,pos=g.attributes.position,uvA=g.attributes.uv,norA=g.attributes.normal;
  // the geometry is about to be rewritten, so any tree over the old positions is stale
- try{g.boundsTree=null}catch(e){}geomStamp++;
+ try{g.boundsTree=null}catch(e){}geomStamp++;pickWarmLater();
  const idx=g.index?g.index.array:[...Array(pos.count).keys()];
  const gs=(g.groups&&g.groups.length)?g.groups:[{start:0,count:idx.length,materialIndex:0}];
  const R=i=>i>=0?i:(-i-1);
@@ -8263,6 +8359,12 @@ window.edApi={pickAt,topo:topoAudit,
  // step 2: normals, flip, sharp, seam
  // false makes the point and edge picks scan the whole body again, so a test can time the two paths
  pickIdx:(v)=>{pickIdxOff=v===false;return {indexed:!pickIdxOff};},
+ // where a tap's milliseconds go: the four stages of pickAt, timed on the same point
+ pickParts:(x,y)=>{const t=()=>performance.now();let t0=t();const v=pickVertex(x,y);const t1=t();
+  const e=pickEdge(x,y);const t2=t();const f=pickFace(x,y);const t3=t();
+  let sfc=null;if(f>=0){try{sfc=surfaceFaces(f,surfDeg())}catch(err){sfc=null}}const t4=t();
+  return {v:+(t1-t0).toFixed(2),e:+(t2-t1).toFixed(2),f:+(t3-t2).toFixed(2),surface:+(t4-t3).toFixed(2),
+   all:+(t4-t0).toFixed(2),hits:{v,e,f},faces:sfc?sfc.length:0}}, 
  // the two raycast paths, so a test can time them on the same body: false puts three's own back
  rayBvh:(v)=>{if(!BVH||!RAWRAYCAST)return null;const use=v!==false;
   THREE.Mesh.prototype.raycast=use?BVH.acceleratedRaycast:RAWRAYCAST;
