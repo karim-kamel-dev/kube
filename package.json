@@ -13,7 +13,8 @@
     "dead": "npm run dead:depcruise && npm run dead:knip",
     "dead:depcruise": "depcruise tools vendor",
     "dead:knip": "knip",
-    "size": "node tools/size-report.mjs"
+    "size": "node tools/size-report.mjs",
+    "test": "node --test test/node/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
@@ -21,6 +22,8 @@
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "knip": "^6.55.0",
+    "linkedom": "^0.18.15",
+    "three": "^0.187.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {
