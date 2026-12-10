@@ -56,6 +56,8 @@ let on=false,mode='v',obj=null,mesh=null,meshes=[],core=null,lockAxis=null;
 const selV=new Set(),selE=new Set(),selF=new Set();
 // hard edges: coplanar triangles do not merge into one face across these (position-keyed)
 const seams=new Set();
+// sharp edges are a mark, not geometry: they change how the surface reads, not how it is built
+const sharps=new Set();
 const P4=v=>Math.round(v*1e4);
 const skey=(a,b)=>{const k1=P4(a.x)+','+P4(a.y)+','+P4(a.z),k2=P4(b.x)+','+P4(b.y)+','+P4(b.z);return k1<k2?k1+'|'+k2:k2+'|'+k1};
 let root=null,pV=null,lE=null,fF=null,bar=null;
@@ -825,13 +827,45 @@ function paintFaceBorder(){
  bF=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:COL.sel,side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,opacity:1}));
  bF.renderOrder=12;root.add(bF);
 }
+// a marked edge has to read over the selection's own border: the border is a ribbon at renderOrder 12,
+// so the marks are their own lines above it, in their own colours, and the selection still wins the
+// pixels it should (a marked edge that is also selected is drawn in the selection colour).
+var mL=null;
+function paintMarks(){
+ if(!root)return;
+ if(mL){try{root.remove(mL);mL.geometry.dispose()}catch(e){}mL=null}
+ if(!core||(!sharps.size&&!seams.size))return;
+ const pos=[],col=[];
+ const cSharp=new THREE.Color(0xFFD479),cSeam=new THREE.Color(0xFF8A8A);
+ const push=(a,b,c)=>{pos.push(a.x,a.y,a.z,b.x,b.y,b.z);for(let i=0;i<2;i++)col.push(c.r,c.g,c.b)};
+ core.E.forEach(e=>{const A=core.V[e.a],B=core.V[e.b];if(!A||!B)return;
+  const k=skey(A.p,B.p);
+  // a seam is the stronger mark: it changes how the mesh is built, so it owns the pixel when an edge
+  // carries both, and the toast is what tells him the other one is there too
+  if(seams.has(k))push(A.p,B.p,cSeam);
+  else if(sharps.has(k))push(A.p,B.p,cSharp)});
+ if(!pos.length)return;
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ mL=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:1,depthTest:false,depthWrite:false}));
+ mL.renderOrder=13;root.add(mL);
+}
 function paintSel(){
  if(!root)return;
  const cb=new THREE.Color(COL.base),cs=new THREE.Color(COL.sel);
  if(pV&&pV.geometry.attributes.color){const a=pV.geometry.attributes.color;
   for(let i=0;i<core.V.length;i++){const c=selV.has(i)?cs:cb;a.setXYZ(i,c.r,c.g,c.b)}a.needsUpdate=true}
  if(lE&&lE.geometry.attributes.color){const a=lE.geometry.attributes.color;let k=0;
-  core.E.forEach((e,i)=>{const c=selE.has(i)?cs:cb;for(let j=0;j<2;j++){a.setXYZ(k++,c.r,c.g,c.b)}});a.needsUpdate=true}
+  // three marks can land on one edge, so the order is the priority: selected, then seam, then sharp
+  const cSeam=new THREE.Color(0xFF8A8A),cSharp=new THREE.Color(0xFFD479);
+  core.E.forEach((e,i)=>{const A=core.V[e.a],B=core.V[e.b];
+   const key=(A&&B)?skey(A.p,B.p):'';
+   let c=cb;
+   if(key&&sharps.has(key))c=cSharp;
+   if(key&&seams.has(key))c=cSeam;
+   if(selE.has(i))c=cs;
+   for(let j=0;j<2;j++){a.setXYZ(k++,c.r,c.g,c.b)}});a.needsUpdate=true}
  if(fF){root.remove(fF);fF.geometry.dispose();fF=null}
  if(selF.size){
   const a=[];
@@ -848,6 +882,7 @@ function paintSel(){
   sb.textContent=fOnly?'تقسيم الحدود':'تقسيم';
   sb.title=fOnly?'Subdivide: حواف حدود الوش المختار بس - جوه الوش محتاج grid fill ولسه مش موجود':'Subdivide: قسّم الحواف المختارة (القطع = عدد النقط في كل حرف)';}
  paintFaceBorder();
+ try{paintMarks()}catch(e){}
  edFrame();
 }
 function clearSel(){selV.clear();selE.clear();selF.clear();paintSel();hud()}
@@ -1009,6 +1044,115 @@ function selArm(k){selTool=(selTool===k)?'':k;selArmPaint();if(!selTool)selDragE
 function selArmPaint(){
  ['box','circle'].forEach(k=>{const b=document.getElementById('ed-sel-'+k);if(b)b.classList.toggle('on',selTool===k)});
 }
+
+// ---- step 2: normals, flip, sharp, seam ----
+// What "the selected edges" means for a mark: the edges themselves when edges are selected, and every
+// edge of the selected faces when faces are. Marking edges one by one is not something a finger can
+// do, and the edges of what is selected is the only reading that never answers "nothing to mark".
+function edgeIndexOf(a,b){
+ for(let i=0;i<core.E.length;i++){const e=core.E[i];if((e.a===a&&e.b===b)||(e.a===b&&e.b===a))return i}
+ return -1;
+}
+function selEdgeList(){
+ const out=[];
+ if(selE.size){selE.forEach(i=>out.push(i));return out}
+ if(!selF.size)return out;
+ const cnt=new Map(),dirE=new Map();
+ selF.forEach(fi=>{const F0=core.F[fi];if(!F0)return;
+  F0.t.forEach(ti=>{const t=core.T[ti];if(!t)return;
+   for(let k=0;k<3;k++){const a=t.v[k],b=t.v[(k+1)%3],kk=a<b?a+'_'+b:b+'_'+a;
+    cnt.set(kk,(cnt.get(kk)||0)+1);if(!dirE.has(kk))dirE.set(kk,[a,b])}})});
+ // every edge of the selected faces, the inside ones too: on a whole-body selection the border is
+ // empty, and a press that answers "nothing to mark" on a full selection reads as a broken tool
+ dirE.forEach((d,kk)=>{const ei=edgeIndexOf(d[0],d[1]);if(ei>=0)out.push(ei)});
+ return out;
+}
+// a mark is a toggle over the whole run: if any of the edges is unmarked the press marks them all,
+// otherwise it takes them all off. One press never leaves half a border marked.
+function markSharp(){
+ if(!core)return 0;
+ const list=selEdgeList();
+ if(!list.length){try{if(window.toast)toast('اختار ضلع أو وش الأول')}catch(e){}return 0}
+ const on=list.some(i=>{const e=core.E[i];return e&&!sharps.has(skey(core.V[e.a].p,core.V[e.b].p))});
+ list.forEach(i=>{const e=core.E[i];if(!e)return;const k=skey(core.V[e.a].p,core.V[e.b].p);on?sharps.add(k):sharps.delete(k)});
+ paintSel();
+ try{if(window.toast)toast((on?'حاد · ':'شال حاد · ')+list.length+' ضلع')}catch(e){}
+ return list.length;
+}
+// the seams are the mesh's own: they stop the coplanar merge, so a marked border is a real edge in the
+// face layer, and they are written on the object so they survive leaving and re-entering the editor.
+function persistSeams(){
+ try{
+  if(!obj||!core)return;
+  const out=[];
+  core.E.forEach(e=>{const a=core.V[e.a],b=core.V[e.b];if(!a||!b)return;
+   if(seams.has(skey(a.p,b.p)))out.push([a.p.x,a.p.y,a.p.z,b.p.x,b.p.y,b.p.z])});
+  obj.userData.edSeams=out;
+ }catch(e){}
+}
+function markSeam(){
+ if(!core)return 0;
+ const list=selEdgeList();
+ if(!list.length){try{if(window.toast)toast('اختار ضلع أو وش الأول')}catch(e){}return 0}
+ const on=list.some(i=>{const e=core.E[i];return e&&!seams.has(skey(core.V[e.a].p,core.V[e.b].p))});
+ list.forEach(i=>{const e=core.E[i];if(!e)return;const k=skey(core.V[e.a].p,core.V[e.b].p);on?seams.add(k):seams.delete(k)});
+ persistSeams();
+ paintSel();
+ try{if(window.toast)toast((on?'خياط · ':'شال خياط · ')+list.length+' ضلع')}catch(e){}
+ return list.length;
+}
+// Flip turns the surface inside out on the selected faces: the winding of every triangle under them is
+// reversed and the normals recomputed, which is what makes a face that shaded backwards shade right.
+function flipSel(){
+ if(!core)return 0;
+ const faces=selF.size?[...selF]:core.F.map((f,i)=>i);
+ let n=0;
+ faces.forEach(fi=>{const F0=core.F[fi];if(!F0)return;
+  F0.t.forEach(ti=>{const t=core.T[ti];if(!t||!t.m)return;const g=t.m.geometry;if(!g)return;
+   if(g.index){const I=g.index.array,base=t.g*3;const tmp=I[base+1];I[base+1]=I[base+2];I[base+2]=tmp;g.index.needsUpdate=true;n++}
+   else{const P=g.attributes.position;if(!P)return;const base=t.g*3;
+    ['position','normal'].forEach(k=>{const A=g.attributes[k];if(!A)return;const arr=A.array,sz=A.itemSize;
+     for(let c=0;c<sz;c++){const i1=(base+1)*sz+c,i2=(base+2)*sz+c;const tmp=arr[i1];arr[i1]=arr[i2];arr[i2]=tmp}
+     A.needsUpdate=true});
+    n++}
+  })});
+ if(!n)return 0;
+ core.meshes.forEach(m=>{try{m.geometry.computeVertexNormals()}catch(e){}});
+ const kV=[...selV],kE=[...selE],kF=[...selF];
+ core=buildCore(core.meshes);
+ selV.clear();kV.forEach(i=>{if(core.V[i])selV.add(i)});
+ selE.clear();kE.forEach(i=>{if(core.E[i])selE.add(i)});
+ selF.clear();kF.forEach(i=>{if(core.F[i])selF.add(i)});
+ paintBase();hud();
+ try{if(window.toast)toast('اقلب · '+faces.length+' وش')}catch(e){}
+ return faces.length;
+}
+// the normals are drawn, not stored: one short line out of every face's centre along the face's own
+// normal, at 45% of the mesh's average edge, so the picture reads the same on a cube and on a car.
+let nL=null,normalsOn=false;
+function normalsPaint(){
+ if(!root)return;
+ if(nL){try{root.remove(nL);nL.geometry.dispose()}catch(e){}nL=null}
+ if(!normalsOn||!core)return;
+ let len=0,cc=0;
+ core.E.forEach(e=>{const a=core.V[e.a],b=core.V[e.b];if(!a||!b)return;len+=a.p.distanceTo(b.p);cc++});
+ const L=(cc?len/cc:1)*0.45;
+ const pos=[];
+ core.F.forEach(f=>{
+  const c=new THREE.Vector3();let k=0;
+  f.t.forEach(ti=>{const t=core.T[ti];if(!t)return;t.v.forEach(vi=>{const v=core.V[vi];if(v){c.add(v.p);k++}})});
+  if(!k)return;c.multiplyScalar(1/k);
+  const n=f.n.clone().normalize();
+  pos.push(c.x,c.y,c.z,c.x+n.x*L,c.y+n.y*L,c.z+n.z*L);
+ });
+ if(!pos.length)return;
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ nL=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x4CC9F0,transparent:true,opacity:.95,depthTest:false,depthWrite:false}));
+ nL.renderOrder=14;root.add(nL);
+}
+function normalsToggle(){normalsOn=!normalsOn;normalsPaint();edFrame();return normalsOn}
+function normalsShown(){return normalsOn}
 
 // ---- selection first: the tap decides the kind, then one menu offers what applies to it ----
 // The kind comes from what is under the finger (edge first, then face). Vertices are deliberately
@@ -2305,6 +2449,7 @@ function refreshOverlay(){
  // selection changed, so a grab left it behind at the old place and it read as a detached wedge.
  try{const t=performance.now();
   if(selF.size&&(!window.__bfT||t-window.__bfT>28)){window.__bfT=t;paintFaceBorder()}}catch(e){}
+ try{if(normalsOn)normalsPaint()}catch(e){}
 }
 // ---- snap: the move lands on a grid step, or sticks onto a vertex that is not moving ----
 let snapOn=false,snapFix=0;
@@ -4778,7 +4923,7 @@ function faceDragGuard(tri0,dir,step){
 }
 window.addEventListener('pointerdown',e=>{
  if(!on)return;
- if(e.target&&e.target.closest&&e.target.closest('#ed-bar,#ed-hnd,#rs,#rs-pie,#rs-nav,#rs-vm'))return;
+ if(e.target&&e.target.closest&&e.target.closest('#ed-bar,#ed-hnd,#rs,#rs-pie,#rs-nav,#rs-vm,#kk-strip,#kk-selbar,#kk-box'))return;
  // A selection gesture owns the press: no move, no tap, no history entry. It only selects, so a finger
  // that starts a box over the model never drags the model with it.
  if(selTool&&core){
@@ -4838,6 +4983,8 @@ window.addEventListener('pointerup',e=>{
   }else if(!sd.moved){
    selApplyCircle(e.clientX,e.clientY,SEL_BRUSH,true,selKindNow());
   }
+  // the chip releases at the end of the gesture, every time: no gesture leaves the app armed
+  selTool='';try{selArmPaint()}catch(err){}
   d0=null;dragMv=null;
   return;
  }
@@ -7726,6 +7873,9 @@ function moveSelBy(dx,dy,dz,final){
 window.edApi={pickAt,topo:topoAudit,
  // the selection gestures, for the strip's own selection bar: two arm a drag, two act at once
  selArm:(k)=>{selArm(k);return selTool},selArmed:()=>selTool,
+ // step 2: normals, flip, sharp, seam
+ normals:normalsToggle,normalsOn:normalsShown,flip:flipSel,sharp:markSharp,seam:markSeam,
+ marks:()=>({sharp:sharps.size,seam:seams.size}),
  selLinked,selInverse,selKind:()=>selKindNow(),
  selBox:(r,add,k)=>selApplyBox(r,add===true,k||selKindNow()),
  selCircle:(cx,cy,rad,add,k)=>selApplyCircle(cx,cy,rad,add===true,k||selKindNow()),

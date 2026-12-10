@@ -47,10 +47,12 @@
   '  color:#8f9aa8;font:600 10px system-ui,sans-serif;min-height:0}',
   '#kk-box button.tg.on{background:rgba(76,201,240,.22);border-color:rgba(76,201,240,.65);color:#bfe8ff}',
   /* the selection bar (box / circle / linked / inverse): the four gestures as chips above the strip */
-  '#kk-selbar{position:fixed!important;right:8px!important;bottom:calc(120px + env(safe-area-inset-bottom))!important;z-index:72!important;display:none;align-items:center;gap:5px;direction:rtl;padding:4px;border-radius:12px;background:rgba(10,11,13,.92);border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 16px rgba(0,0,0,.45);box-sizing:border-box}',
+  '#kk-selbar{position:fixed!important;right:8px!important;bottom:calc(120px + env(safe-area-inset-bottom))!important;z-index:72!important;display:none;flex-direction:column;align-items:stretch;gap:4px;direction:rtl;padding:4px;border-radius:12px;background:rgba(10,11,13,.92);border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 16px rgba(0,0,0,.45);box-sizing:border-box}',
+  '#kk-selbar .kk-sr{display:flex;align-items:center;gap:5px;direction:rtl}',
   '#kk-selbar button.kk-s{width:38px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#d8dde4;padding:0;margin:0}',
   '#kk-selbar button.kk-s svg{width:19px;height:19px;display:block}',
   '#kk-selbar button.kk-s.on{background:#4CC9F0;border-color:#4CC9F0;color:#04121a}',
+  '#kk-selbar #kk-selrow2{justify-content:flex-start}',
   '#kk-selbar button.kk-s:active{transform:scale(.96)}',
   '#kk-selcnt{font:600 11px system-ui,sans-serif;color:#c8ced7;padding:0 5px 0 3px;white-space:nowrap;direction:rtl}'
  ].join('\n');
@@ -66,7 +68,12 @@
   dissolve:svg('<path d="M4 12h16"/><path d="M7 8h10M7 16h10" opacity=".5"/>'),
   delface:svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9l6 6M15 9l-6 6"/>'),
   merge:svg('<circle cx="12" cy="12" r="3.2" fill="currentColor"/>'),
-  crease:svg('<path d="M4 16 12 8l8 8"/>')
+  crease:svg('<path d="M4 16 12 8l8 8"/>'),
+  /* step 2: normals, flip, sharp, seam */
+  normals:svg('<path d="M3 13h18" stroke-dasharray="3 2.4"/><path d="M8 13V6.4M8 6.4 5.9 8.6M8 6.4l2.1 2.2"/><path d="M16 13v6.6M16 19.6l-2.1-2.2M16 19.6l2.1-2.2"/>'),
+  flip:svg('<path d="M4 9h10.5l-2.6-2.6"/><path d="M20 15H9.5l2.6 2.6"/>'),
+  sharp:svg('<path d="M4 19 12 5l8 14"/><path d="M12 5v14" stroke-dasharray="2.4 2"/>'),
+  seam:svg('<path d="M3 12h18" stroke-dasharray="3 3"/>')
  };
  // the four selection modes, in the reference app's order left to right
  var MODES=[
@@ -178,15 +185,30 @@
   box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.6c0-.9.7-1.6 1.6-1.6H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 16v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16" stroke-dasharray="2.6 2.2"/><rect x="8.6" y="8.6" width="6.8" height="6.8" rx="1.4" fill="currentColor" stroke="none"/></svg>',
   circle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.2" stroke-dasharray="2.6 2.2"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>',
   link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 14.6 14.6 9.4"/><path d="M11 7.6 12.9 5.7a3.7 3.7 0 0 1 5.2 5.2l-1.9 1.9"/><path d="M13 16.4 11.1 18.3a3.7 3.7 0 0 1-5.2-5.2l1.9-1.9"/></svg>',
-  inv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.4" y="3.4" width="10.4" height="10.4" rx="1.8" fill="currentColor" stroke="none"/><rect x="10.2" y="10.2" width="10.4" height="10.4" rx="1.8"/></svg>'
+  inv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.4" y="3.4" width="10.4" height="10.4" rx="1.8" fill="currentColor" stroke="none"/><rect x="10.2" y="10.2" width="10.4" height="10.4" rx="1.8"/></svg>',
+  normals:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h18" stroke-dasharray="3 2.4"/><path d="M8 13V6.4M8 6.4 5.9 8.6M8 6.4l2.1 2.2"/><path d="M16 13v6.6M16 19.6l-2.1-2.2M16 19.6l2.1 2.2"/></svg>',
+  flip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h10.5l-2.6-2.6"/><path d="M20 15H9.5l2.6 2.6"/></svg>',
+  sharp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 12 5l8 14"/><path d="M12 5v14" stroke-dasharray="2.4 2"/></svg>',
+  seam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 12h18" stroke-dasharray="3 3"/></svg>'
  };
+ var selRow=document.createElement('div');selRow.className='kk-sr';selRow.id='kk-selrow1';
+ var markRow=document.createElement('div');markRow.className='kk-sr';markRow.id='kk-selrow2';
  [['box','مستطيل'],['circle','دائرة'],['link','متصل'],['inv','اعكس']].forEach(function(pair){
   var b=document.createElement('button');b.className='kk-s';b.dataset.sel=pair[0];b.title=pair[1];
   b.setAttribute('aria-label',pair[1]);b.innerHTML=SELI[pair[0]];
   onTap(b,function(){selTap(pair[0])});
-  selBar.appendChild(b);
+  selRow.appendChild(b);
  });
- selBar.appendChild(selCnt);
+ selRow.appendChild(selCnt);
+ /* the second row is what the surface reads as: the normals display and the three marks. They act on
+    the selection, and normals stays lit while the lines are drawn. */
+ [['normals','الاتجاهات'],['flip','اقلب'],['sharp','حاد'],['seam','خياط']].forEach(function(pair){
+  var b=document.createElement('button');b.className='kk-s';b.dataset.mark=pair[0];b.title=pair[1];
+  b.setAttribute('aria-label',pair[1]);b.innerHTML=SELI[pair[0]];
+  onTap(b,function(){selMarkTap(pair[0])});
+  markRow.appendChild(b);
+ });
+ selBar.appendChild(selRow);selBar.appendChild(markRow);
  function selApi(){try{return window.edApi||null}catch(e){return null}}
  function selTap(k){
   var a=selApi();if(!a)return;
@@ -196,6 +218,17 @@
    else if(k==='link')a.selLinked();
    else a.selInverse();
   }catch(e){try{console.warn('[kk-toolstrip] sel',k,e)}catch(_){}}
+  paintSelBar();
+ }
+ function selMarkTap(k){
+  var a=selApi();if(!a)return;
+  try{if(!a.isOn()){if(!a.enter()){paintSelBar();return}}}catch(e){}
+  try{
+   if(k==='normals')a.normals();
+   else if(k==='flip')a.flip();
+   else if(k==='sharp')a.sharp();
+   else a.seam();
+  }catch(e){try{console.warn('[kk-toolstrip] mark',k,e)}catch(_){}}
   paintSelBar();
  }
  function selCountText(){
@@ -217,6 +250,11 @@
   });
   var t=selCountText();
   if(selCnt.textContent!==t)selCnt.textContent=t;
+  var non=false;try{non=!!(window.edApi.normalsOn&&window.edApi.normalsOn())}catch(e){}
+  [].forEach.call(selBar.querySelectorAll('button.kk-s[data-mark]'),function(b){
+   var want=b.dataset.mark==='normals'?non:false;
+   if(b.classList.contains('on')!==want)b.classList.toggle('on',want);
+  });
  }
  var cur=null;
 
