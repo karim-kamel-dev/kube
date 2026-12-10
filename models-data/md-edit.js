@@ -900,6 +900,115 @@ function tapAt(x,y){
  paintSel();hud();
 }
 
+// ---- selection as a touch action: box, circle, linked, inverse ----
+// Karim: «التحديد لمسة والتطبيق يعرف انت لمست ايه». A tap already picks what is under the finger. These
+// are the other three gestures a hand expects: drag a rectangle, paint with a circle, and two one-press
+// growth moves. None of them is a mode the page has to stay in - the box is one gesture and it is over,
+// the circle stays armed until its chip is pressed again, so a second area is one more drag and no menu.
+let selTool='',selDrag=null,selBoxEl=null,selCircEl=null;
+const SEL_BRUSH=44;   // circle radius in px: a fingertip, not a mouse cursor
+
+// The kind a gesture works on. With auto-pick on, a gesture takes faces: it is the coarsest unit the
+// editor can act on, and a box that quietly selected four vertices would look like nothing happened.
+function selKindNow(){return selAuto?'f':(mode==='e'?'e':mode==='f'?'f':'v')}
+// The chip row has to say what the selection is. With auto-pick on the mode variable keeps its old value
+// while a face is selected, and the row then claims «نقطة» over a selected face.
+function selMark(k){if(mode!==k)mode=k;try{paintBar()}catch(e){}}
+function faceScreenC(fi){
+ const l=(core&&core.loopOf&&core.loopOf(fi))||[];if(!l.length)return null;
+ const c=new THREE.Vector3();l.forEach(vi=>{if(core.V[vi])c.add(core.V[vi].p)});
+ c.multiplyScalar(1/l.length);return scr(c);
+}
+function selRect(x0,y0,x1,y1){return{x0:Math.min(x0,x1),x1:Math.max(x0,x1),y0:Math.min(y0,y1),y1:Math.max(y0,y1)}}
+function inBox(r,s){return !!s&&s.x>=r.x0&&s.x<=r.x1&&s.y>=r.y0&&s.y<=r.y1}
+function selApplyBox(r,add,k){
+ if(!core)return 0;
+ if(!add){selV.clear();selE.clear();selF.clear()}
+ let n=0;
+ if(k==='v')core.V.forEach((v,i)=>{if(inBox(r,scr(v.p))){selV.add(i);n++}});
+ else if(k==='e')core.E.forEach((e,i)=>{const a=core.V[e.a],b=core.V[e.b];
+  if(a&&b&&inBox(r,scr(a.p))&&inBox(r,scr(b.p))){selE.add(i);n++}});
+ else core.F.forEach((f,i)=>{if(inBox(r,faceScreenC(i))){selF.add(i);n++}});
+ selMark(k);paintSel();hud();return n;
+}
+// A brush takes what it touches. For an edge that means any part of it under the circle, not only its
+// middle: a long edge whose centre is outside the brush is still under the finger at one end.
+function selApplyCircle(cx,cy,rad,add,k){
+ if(!core)return 0;
+ if(!add){selV.clear();selE.clear();selF.clear()}
+ const R=rad*rad;let n=0;
+ const near=s=>!!s&&((s.x-cx)*(s.x-cx)+(s.y-cy)*(s.y-cy))<=R;
+ if(k==='v')core.V.forEach((v,i)=>{if(near(scr(v.p))){selV.add(i);n++}});
+ else if(k==='e')core.E.forEach((e,i)=>{const a=core.V[e.a],b=core.V[e.b];if(!a||!b)return;
+  const p=scr(a.p),q=scr(b.p);
+  if(near(p)||near(q)||segD(cx,cy,p,q)<=rad){selE.add(i);n++}});
+ else core.F.forEach((f,i)=>{if(near(faceScreenC(i))){selF.add(i);n++}});
+ selMark(k);paintSel();hud();return n;
+}
+// Blender's Ctrl+L: everything connected to what is selected, through the edges, and nothing else.
+// The mesh is walked as one graph, so a welded body comes back whole and a separate part stays out.
+function selLinked(){
+ if(!core)return 0;
+ const par=new Map();core.V.forEach((v,i)=>par.set(i,i));
+ const find=v=>{let r=v;while(par.get(r)!==r)r=par.get(r);while(par.get(v)!==r){const n=par.get(v);par.set(v,r);v=n}return r};
+ const uni=(a,b)=>{const x=find(a),y=find(b);if(x!==y)par.set(x,y)};
+ core.E.forEach(e=>{if(core.V[e.a]&&core.V[e.b])uni(e.a,e.b)});
+ const seeds=new Set();
+ selV.forEach(v=>{if(core.V[v])seeds.add(find(v))});
+ selE.forEach(i=>{const e=core.E[i];if(e)seeds.add(find(e.a))});
+ selF.forEach(fi=>{(core.loopOf(fi)||[]).forEach(v=>{if(core.V[v])seeds.add(find(v))})});
+ if(!seeds.size){try{if(window.toast)toast('اختار حاجة الأول، وبعدها «متصل»')}catch(e){}return 0}
+ const k=selKindNow();let n=0;
+ if(k==='v'){core.V.forEach((v,i)=>{if(seeds.has(find(i))){selV.add(i);n++}})}
+ else if(k==='e'){core.E.forEach((e,i)=>{if(core.V[e.a]&&seeds.has(find(e.a))){selE.add(i);n++}})}
+ else{core.F.forEach((f,i)=>{const l=core.loopOf(i)||[];if(l.length&&seeds.has(find(l[0]))){selF.add(i);n++}})}
+ selMark(k);paintSel();hud();
+ try{if(window.toast)toast('متصل · '+n+' '+selKindName(k))}catch(e){}
+ return n;
+}
+// Ctrl+I: everything of the current kind that is not selected.
+function selInverse(){
+ if(!core)return 0;
+ const k=selKindNow();let n=0;
+ if(k==='v')core.V.forEach((v,i)=>{if(selV.has(i))selV.delete(i);else{selV.add(i);n++}});
+ else if(k==='e')core.E.forEach((e,i)=>{if(selE.has(i))selE.delete(i);else{selE.add(i);n++}});
+ else core.F.forEach((f,i)=>{if(selF.has(i))selF.delete(i);else{selF.add(i);n++}});
+ selMark(k);paintSel();hud();
+ try{if(window.toast)toast('اعكس · '+n+' '+selKindName(k))}catch(e){}
+ return n;
+}
+function selKindName(k){return k==='v'?'نقطة':k==='e'?'ضلع':'وش'}
+// the gesture's own mark on the screen: the same accent the app uses for a live control, dashed so it
+// reads as "this is a drag", never as a panel
+function selOverlay(kind){
+ if(kind==='box'){
+  if(!selBoxEl){selBoxEl=document.createElement('div');selBoxEl.id='ed-selbox';
+   selBoxEl.style.cssText='position:fixed;z-index:9000;pointer-events:none;display:none;border:1.5px dashed #4CC9F0;background:rgba(76,201,240,.10);border-radius:8px';
+   document.body.appendChild(selBoxEl)}
+  return selBoxEl;
+ }
+ if(!selCircEl){selCircEl=document.createElement('div');selCircEl.id='ed-selcirc';
+  selCircEl.style.cssText='position:fixed;z-index:9000;pointer-events:none;display:none;border:1.5px dashed #4CC9F0;background:rgba(76,201,240,.10);border-radius:50%';
+  document.body.appendChild(selCircEl)}
+ return selCircEl;
+}
+function selDragPaint(x,y){
+ if(!selDrag)return;
+ if(selDrag.tool==='box'){
+  const r=selRect(selDrag.x0,selDrag.y0,x,y),el=selOverlay('box');
+  el.style.display='block';el.style.left=r.x0+'px';el.style.top=r.y0+'px';
+  el.style.width=(r.x1-r.x0)+'px';el.style.height=(r.y1-r.y0)+'px';
+ }else{
+  const el=selOverlay('circle');
+  el.style.display='block';el.style.left=(x-SEL_BRUSH)+'px';el.style.top=(y-SEL_BRUSH)+'px';
+  el.style.width=el.style.height=(SEL_BRUSH*2)+'px';
+ }
+}
+function selDragEnd(){if(selBoxEl)selBoxEl.style.display='none';if(selCircEl)selCircEl.style.display='none'}
+function selArm(k){selTool=(selTool===k)?'':k;selArmPaint();if(!selTool)selDragEnd()}
+function selArmPaint(){
+ ['box','circle'].forEach(k=>{const b=document.getElementById('ed-sel-'+k);if(b)b.classList.toggle('on',selTool===k)});
+}
 
 // ---- selection first: the tap decides the kind, then one menu offers what applies to it ----
 // The kind comes from what is under the finger (edge first, then face). Vertices are deliberately
@@ -1439,7 +1548,7 @@ function bar_(){
  bar=document.createElement('div');bar.id='ed-bar';
  /* Picking a control takes the bar away, so the model is back in view with edit mode still on.
     Value steppers (.num) and the param cyclers/toggles keep the bar, because they get pressed more than once. */
- const KEEPBAR=new Set(['ed-shape','ed-mvax','ed-softb','ed-undo','ed-redo','ed-bvcl','ed-bv']);
+ const KEEPBAR=new Set(['ed-shape','ed-mvax','ed-softb','ed-undo','ed-redo','ed-bvcl','ed-bv','ed-sel-box','ed-sel-circle','ed-sel-link','ed-sel-inv']);
  bar.addEventListener('click',e=>{const t=e.target;const b=t&&t.closest?t.closest('button'):null;if(!b||!bar.contains(b))return;if(b.closest('.num')||KEEPBAR.has(b.id))return;setTimeout(()=>{if(document.getElementById('ed-bar')===bar)leaveTool()},140)});
  const r1=document.createElement('div');r1.className='row';
  const IC={v:'<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".45"/><circle cx="8" cy="8" r="2.7" fill="currentColor"/></svg>',
@@ -1488,6 +1597,9 @@ function bar_(){
  mvB.onclick=()=>{const v=parseFloat(mvIn.value);
   if(!moveNum(v,moveAxis)&&window.alert)alert('اختار نقطة أو وش الأول، واكتب مسافة')};
  r1.appendChild(mvIn);r1.appendChild(axB);r1.appendChild(mvB);
+ // the four selection chips are not in this panel: this panel is hidden in v2 (kk-toolstrip pins
+ // #ed-bar{display:none!important}), so a chip put here is a chip nobody can press. They live in the
+ // strip's own selection bar, which calls selArm / selLinked / selInverse through edApi.
  const r2=document.createElement('div');r2.className='row';
  const ex=document.createElement('button');ex.id='ed-ex';ex.textContent='سحب +';
  let epx=null,epd=false,epr=false;
@@ -1890,6 +2002,8 @@ function exit(){
  try{shadePaintStack()}catch(e){}
  edReserveTick(false);edReserveSoon();
  selV.clear();selE.clear();selF.clear();
+ // a selection gesture cannot outlive the editor: the armed chip, the rubber band and the brush all go
+ selTool='';selDrag=null;selDragEnd();try{selArmPaint()}catch(e){}
  obj=mesh=core=null;meshes=[];
  try{if(window.__edGiz&&window.gizApi&&gizApi.set){gizApi.set(window.__edGiz)}window.__edGiz=null}catch(e){}
  const cv=document.getElementById('c');if(cv)cv.style.cursor='';
@@ -4665,6 +4779,16 @@ function faceDragGuard(tri0,dir,step){
 window.addEventListener('pointerdown',e=>{
  if(!on)return;
  if(e.target&&e.target.closest&&e.target.closest('#ed-bar,#ed-hnd,#rs,#rs-pie,#rs-nav,#rs-vm'))return;
+ // A selection gesture owns the press: no move, no tap, no history entry. It only selects, so a finger
+ // that starts a box over the model never drags the model with it.
+ if(selTool&&core){
+  selDrag={tool:selTool,x0:e.clientX,y0:e.clientY,id:e.pointerId,moved:0};
+  d0={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
+  selDragPaint(e.clientX,e.clientY);
+  if(selTool==='circle')selApplyCircle(e.clientX,e.clientY,SEL_BRUSH,true,selKindNow());
+  e.stopPropagation();
+  return;
+ }
  // m27: a move is its own history entry. Whatever came before it - an op that committed, an op that
  // did not, a held gesture that never closed - the state the drag finds is recorded here first, so one
  // undo after a drag puts the geometry back where the drag found it and never skips over the op before.
@@ -4690,10 +4814,33 @@ window.addEventListener('pointermove',e=>{
  if(!on||!d0||e.pointerId!==d0.id)return;
  const d=Math.hypot(e.clientX-d0.x,e.clientY-d0.y);
  if(d>3)d0.moved=1;
+ if(selDrag){
+  selDrag.moved=d0.moved;
+  selDragPaint(e.clientX,e.clientY);
+  if(selDrag.tool==='circle')selApplyCircle(e.clientX,e.clientY,SEL_BRUSH,true,selKindNow());
+  e.stopPropagation();
+  return;
+ }
  if(d0.mv&&d>2){applyMove(e.clientX,e.clientY);e.stopPropagation()}
+},true);
+window.addEventListener('pointercancel',e=>{
+ if(selDrag){selDrag=null;selDragEnd();d0=null}
 },true);
 window.addEventListener('pointerup',e=>{
  if(!on||!d0||e.pointerId!==d0.id)return;
+ // the selection gesture ends here, before anything reads the release as a tap or a move
+ if(selDrag){
+  const sd=selDrag;selDrag=null;selDragEnd();
+  if(sd.tool==='box'){
+   if(sd.moved){selApplyBox(selRect(sd.x0,sd.y0,e.clientX,e.clientY),false,selKindNow());selTool='';selArmPaint()}
+   // a press that never moved is still a tap, and a tap is still the plain pick
+   else tapAt(e.clientX,e.clientY);
+  }else if(!sd.moved){
+   selApplyCircle(e.clientX,e.clientY,SEL_BRUSH,true,selKindNow());
+  }
+  d0=null;dragMv=null;
+  return;
+ }
  const wasTap=!d0.moved,mv=d0.mv,md=dragMv;
  if(!wasTap&&md)try{applyMove(e.clientX,e.clientY)}catch(err){}
 
@@ -7577,6 +7724,13 @@ function moveSelBy(dx,dy,dz,final){
  return idx.size;
 }
 window.edApi={pickAt,topo:topoAudit,
+ // the selection gestures, for the strip's own selection bar: two arm a drag, two act at once
+ selArm:(k)=>{selArm(k);return selTool},selArmed:()=>selTool,
+ selLinked,selInverse,selKind:()=>selKindNow(),
+ selBox:(r,add,k)=>selApplyBox(r,add===true,k||selKindNow()),
+ selCircle:(cx,cy,rad,add,k)=>selApplyCircle(cx,cy,rad,add===true,k||selKindNow()),
+ selCounts:()=>({v:selV.size,e:selE.size,f:selF.size}),
+ selClear:()=>{selV.clear();selE.clear();selF.clear();paintSel();hud();return true},
  auto:(v)=>{selAuto=v!==false;try{if(auEl)auEl.classList.toggle('on',selAuto)}catch(e){};
   if(selAuto){selV.clear();selE.clear();selF.clear();paintSel();hud()}else hideSelMenu();return selAuto},enter,exit,showTool,leaveTool,moveSel:moveSelBy,decimate:decimateSel,
  // the pivot hook: set a point to scale (and rotate) about, or null to go back to the selection's

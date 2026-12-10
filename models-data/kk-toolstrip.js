@@ -45,7 +45,14 @@
   '#kk-box input::placeholder{color:#7d8794}',
   '#kk-box button.tg{height:17px;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.20);',
   '  color:#8f9aa8;font:600 10px system-ui,sans-serif;min-height:0}',
-  '#kk-box button.tg.on{background:rgba(76,201,240,.22);border-color:rgba(76,201,240,.65);color:#bfe8ff}'
+  '#kk-box button.tg.on{background:rgba(76,201,240,.22);border-color:rgba(76,201,240,.65);color:#bfe8ff}',
+  /* the selection bar (box / circle / linked / inverse): the four gestures as chips above the strip */
+  '#kk-selbar{position:fixed!important;right:8px!important;bottom:calc(120px + env(safe-area-inset-bottom))!important;z-index:72!important;display:none;align-items:center;gap:5px;direction:rtl;padding:4px;border-radius:12px;background:rgba(10,11,13,.92);border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 16px rgba(0,0,0,.45);box-sizing:border-box}',
+  '#kk-selbar button.kk-s{width:38px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#d8dde4;padding:0;margin:0}',
+  '#kk-selbar button.kk-s svg{width:19px;height:19px;display:block}',
+  '#kk-selbar button.kk-s.on{background:#4CC9F0;border-color:#4CC9F0;color:#04121a}',
+  '#kk-selbar button.kk-s:active{transform:scale(.96)}',
+  '#kk-selcnt{font:600 11px system-ui,sans-serif;color:#c8ced7;padding:0 5px 0 3px;white-space:nowrap;direction:rtl}'
  ].join('\n');
  var st=document.createElement('style');st.id='kk-ts-css';st.textContent=CSS;document.head.appendChild(st);
 
@@ -160,6 +167,57 @@
  var modesEl=document.createElement('div');modesEl.id='kk-modes';
  var toolsEl=document.createElement('div');toolsEl.id='kk-tools';
  var box=document.createElement('div');box.id='kk-box';
+
+ /* ---- selection bar: box, circle, linked, inverse ----
+    These four used to be chips inside #ed-bar, which v2 hides, so nobody could press them. They live
+    here now, in the strip's own language: two chips arm a drag on the model, two act at once on what
+    is already selected, and the count beside them says what the selection is in the mode row's Arabic. */
+ var selBar=document.createElement('div');selBar.id='kk-selbar';
+ var selCnt=document.createElement('span');selCnt.id='kk-selcnt';
+ var SELI={
+  box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.6c0-.9.7-1.6 1.6-1.6H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 16v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16" stroke-dasharray="2.6 2.2"/><rect x="8.6" y="8.6" width="6.8" height="6.8" rx="1.4" fill="currentColor" stroke="none"/></svg>',
+  circle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.2" stroke-dasharray="2.6 2.2"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>',
+  link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 14.6 14.6 9.4"/><path d="M11 7.6 12.9 5.7a3.7 3.7 0 0 1 5.2 5.2l-1.9 1.9"/><path d="M13 16.4 11.1 18.3a3.7 3.7 0 0 1-5.2-5.2l1.9-1.9"/></svg>',
+  inv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.4" y="3.4" width="10.4" height="10.4" rx="1.8" fill="currentColor" stroke="none"/><rect x="10.2" y="10.2" width="10.4" height="10.4" rx="1.8"/></svg>'
+ };
+ [['box','مستطيل'],['circle','دائرة'],['link','متصل'],['inv','اعكس']].forEach(function(pair){
+  var b=document.createElement('button');b.className='kk-s';b.dataset.sel=pair[0];b.title=pair[1];
+  b.setAttribute('aria-label',pair[1]);b.innerHTML=SELI[pair[0]];
+  onTap(b,function(){selTap(pair[0])});
+  selBar.appendChild(b);
+ });
+ selBar.appendChild(selCnt);
+ function selApi(){try{return window.edApi||null}catch(e){return null}}
+ function selTap(k){
+  var a=selApi();if(!a)return;
+  try{if(!a.isOn()){if(!a.enter()){paintSelBar();return}}}catch(e){}
+  try{
+   if(k==='box'||k==='circle')a.selArm(k);
+   else if(k==='link')a.selLinked();
+   else a.selInverse();
+  }catch(e){try{console.warn('[kk-toolstrip] sel',k,e)}catch(_){}}
+  paintSelBar();
+ }
+ function selCountText(){
+  var a=selApi();if(!a)return 'اختار';
+  var c={v:0,e:0,f:0};try{c=a.selCounts()}catch(e){}
+  if(c.f)return c.f+' وش';
+  if(c.e)return c.e+' ضلع';
+  if(c.v)return c.v+' نقطة';
+  return 'اختار';
+ }
+ function paintSelBar(){
+  var on=false;try{on=!!(window.edApi&&window.edApi.isOn())}catch(e){}
+  if(!on||envNow()!=='model'){if(selBar.style.display!=='none')selBar.style.display='none';return}
+  if(selBar.style.display!=='flex')selBar.style.display='flex';
+  var armed='';try{armed=(window.edApi.selArmed&&window.edApi.selArmed())||''}catch(e){}
+  [].forEach.call(selBar.querySelectorAll('button.kk-s'),function(b){
+   var want=b.dataset.sel===armed;
+   if(b.classList.contains('on')!==want)b.classList.toggle('on',want);
+  });
+  var t=selCountText();
+  if(selCnt.textContent!==t)selCnt.textContent=t;
+ }
  var cur=null;
 
  // A click is only trusted when it lands inside the button's own box. On this page a touch that
@@ -206,6 +264,7 @@
  ['pointerdown','pointermove','pointerup','pointercancel','click','touchstart','touchend'].forEach(ev=>{
   strip.addEventListener(ev,e=>{e.stopPropagation()},false);
   box.addEventListener(ev,e=>{e.stopPropagation()},false);
+  selBar.addEventListener(ev,e=>{e.stopPropagation()},false);
  });
  function quiet(){try{window.__menuTapAt=performance.now()}catch(e){}}
  strip.addEventListener('pointerdown',quiet,true);
@@ -477,6 +536,7 @@
     'display:none;direction:rtl;background:#15181d;border:1px solid rgba(255,255,255,.22);border-radius:12px;'+
     'box-shadow:0 6px 20px rgba(0,0,0,.55);padding:7px 7px 8px;box-sizing:border-box';
    document.documentElement.appendChild(strip);document.documentElement.appendChild(box);
+   document.documentElement.appendChild(selBar);
   }
   if(!window.edApi)return setTimeout(mount,300);
   if(!window.__kkSelHooked){
@@ -497,13 +557,16 @@
    paintModes();
    setInterval(()=>{try{
     paintModes();
+    try{paintSelBar()}catch(e){}
     if(cur&&!edApi.isOn()){cur=null;paint();closeBox()}
    }catch(e){}},400);
   }
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);
  else mount();
- window.kkToolstrip={tools:()=>TOOLS.map(t=>({id:t.id,label:t.label,
+ window.kkToolstrip={selBarRect:()=>{const r=selBar.getBoundingClientRect();return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),shown:getComputedStyle(selBar).display!=='none'}},
+  selTap:(k)=>selTap(k),selPaint:paintSelBar,selCount:selCountText,
+  tools:()=>TOOLS.map(t=>({id:t.id,label:t.label,
    settings:t.settings?(t.settings.kind==='pnum'?1:t.settings.length):0})),
   modes:()=>MODES.map(m=>({id:m.id,label:m.label})),
   litMode:()=>{const b=modesEl.querySelector('.kk-m.on');return b?b.dataset.mode:null},
