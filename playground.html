@@ -115,11 +115,12 @@
    '#kk-box .hd{display:inline-flex!important;align-items:center!important;gap:6px!important;'+
    'margin:0 0 0 16px!important;white-space:nowrap}'+
    '#kk-box .hd span{font-size:12.5px!important}'+
-   '.pgstepwrap{display:flex;gap:3px;flex:none;align-items:center}'+
-   '.pgstep{width:24px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.26);'+
-   'background:rgba(255,255,255,.13);color:#e9edf2;font:700 14px system-ui,sans-serif;line-height:1;'+
-   'padding:0;touch-action:manipulation}'+
-   '.pgstep:active{background:#ececf0;color:#050506}';
+   '.pgstep{width:38px;height:36px;border-radius:9px;border:1px solid rgba(255,255,255,.30);'+
+   'background:rgba(255,255,255,.16);color:#e9edf2;font:700 19px system-ui,sans-serif;line-height:1;'+
+   'padding:0;margin:0 2px;flex:none;touch-action:manipulation;vertical-align:middle}'+
+   '.pgstep:active{background:#ececf0;color:#050506}'+
+   '#kk-box input{font-size:16px!important;font-weight:700!important;min-width:58px!important;'+
+   'width:58px!important;height:34px!important;text-align:center!important;padding:0 2px!important}';
   // a change in the box is his to make, and طبّق is what runs it, so nothing is wired to the field here
   build();
  }
@@ -256,6 +257,40 @@
  // re-runs the tool from the state it started in, so the number he types is the number he sees ----
  var CUR=null,SNAP=null,reTimer=null;
  function snap(w){try{SNAP=w.edApi.cap()}catch(e){SNAP=null}}
+ // the app rebuilds its box on every tool run, so the - / + are driven from one handler on the
+ // document: it fires on the press itself (not on a click a phone may never deliver), and it does
+ // not care whether the box has been drawn again since
+ function stepBy(b,dv){
+  var w=W,inp=null,par=b.parentNode;
+  if(par){inp=par.querySelector('input')}
+  if(!inp)return;
+  b.__pg=Date.now();
+  var v=parseFloat(inp.value);if(!isFinite(v))v=0;
+  var st=Math.abs(v-Math.round(v))>1e-6?0.05:1;
+  v=+(v+dv*st).toFixed(3);if(v<0)v=0;
+  inp.value=String(v);
+  try{inp.dispatchEvent(new w.Event('input',{bubbles:true}))}catch(e){}
+  try{inp.style.background='rgba(201,160,240,.5)';
+      setTimeout(function(){try{inp.style.background=''}catch(e){}},260)}catch(e){}
+ }
+ function stepWire(w){
+  var d=w.document;
+  if(d.__pgStep)return;
+  d.__pgStep=1;
+  d.addEventListener('pointerdown',function(e){
+   var b=e.target&&e.target.closest?e.target.closest('.pgstep'):null;
+   if(!b)return;
+   e.preventDefault();e.stopPropagation();
+   stepBy(b,parseFloat(b.dataset.d)||0);
+  },true);
+  d.addEventListener('click',function(e){
+   var b=e.target&&e.target.closest?e.target.closest('.pgstep'):null;
+   if(!b)return;
+   e.preventDefault();e.stopPropagation();
+   if(Date.now()-(b.__pg||0)<900)return;
+   stepBy(b,parseFloat(b.dataset.d)||0);
+  },true);
+ }
  function boxFit(w){
   try{
    var b=w.document.getElementById('kk-box');if(!b)return;
@@ -273,15 +308,7 @@
     if(inp.dataset)inp.dataset.pgstep='1';
     var mk=function(d,txt){
      var bt=w.document.createElement('button');
-     bt.type='button';bt.className='pgstep';bt.textContent=txt;
-     bt.addEventListener('click',function(ev){
-      ev.preventDefault();ev.stopPropagation();
-      var v=parseFloat(inp.value);if(!isFinite(v))v=0;
-      var st=Math.abs(v-Math.round(v))>1e-6?0.05:1;
-      v=+(v+d*st).toFixed(3);if(v<0)v=0;
-      inp.value=String(v);
-      inp.dispatchEvent(new w.Event('input',{bubbles:true}));
-     });
+     bt.type='button';bt.className='pgstep';bt.textContent=txt;bt.dataset.d=String(d);
      return bt;
     };
     // read right to left: minus, the value, plus
@@ -290,6 +317,7 @@
      inp.parentNode.insertBefore(mk(1,'+'),inp.nextSibling);
     }
    });
+   stepWire(w);
   }catch(e){}
  }
  // the tool the app's own tile would run, without rebuilding the box (a rebuild would take the
