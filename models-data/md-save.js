@@ -34,6 +34,18 @@ function del(id){return new Promise(res=>{if(!ok)return res(false);try{const tx=
 let quiet=0;
 function lostModels(){try{return items.filter(o=>o&&o.userData&&o.userData.glb&&!o.userData.car&&!o.userData.pm&&!o.userData.room).map(o=>o.userData.name||'موديل')}catch(e){return[]}}
 function lostText(l){return l.length+' موديل مستورد مش في الحفظ ('+l.slice(0,3).join('، ')+(l.length>3?'…':'')+')'}
+/* the moment a model is imported is the moment it is lost: saying it at save time is later than the person
+   needs it, so a model that appears in the scene and cannot be saved is named once, right then */
+let seenGlb=null;
+function watchImports(){
+  seenGlb=new Set(lostModels());
+  setInterval(function(){
+    try{const l=lostModels(),fresh=l.filter(n=>!seenGlb.has(n));
+      if(fresh.length){fresh.forEach(n=>seenGlb.add(n));
+        toast('⚠️ '+fresh.join('، ')+' مش هيتحفظ — الموديلات المستوردة مش بتدخل الحفظ ولا الشير',10000);
+        paintLost()}}catch(e){}
+  },1200);
+}
 function wrapSceneData(){
   const o=window.sceneData;if(typeof o!=='function'||o.__kkLoss)return;
   const w=function(){const r=o.apply(this,arguments);
@@ -178,7 +190,7 @@ function paintLost(){
 function restart(){if(iv)clearInterval(iv);iv=setInterval(save,gap)}
 async function boot(){
   const okdb=await open();
-  ui();wrapSceneData();
+  ui();wrapSceneData();watchImports();
   if(!okdb){if(note)note.textContent='⚠️ الحفظ التلقائي مقفول في المتصفح ده';return}
   const fromLink=await fromHash();
   const a=fromLink?[]:await all();
