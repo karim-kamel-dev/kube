@@ -209,7 +209,22 @@
   onTap(b,function(){selMarkTap(pair[0])});
   markRow.appendChild(b);
  });
- selBar.appendChild(selRow);selBar.appendChild(markRow);
+ /* the third row is the boolean: طرح and ضم arm the editor, and the next tap on the room picks the tool
+    body. Two rings, one whole and one with a bite, in the strip's own line language. */
+ var boolRow=document.createElement('div');boolRow.className='kk-sr';boolRow.id='kk-selrow3';
+ SELI.sub='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="12" r="6.2"/><path d="M15.4 8.2a6.2 6.2 0 1 1 0 7.6" stroke-dasharray="2.6 2.2"/></svg>';
+ SELI.add='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="12" r="6.2"/><circle cx="15" cy="12" r="6.2" stroke-dasharray="2.6 2.2"/></svg>';
+ [['sub','طرح'],['add','ضم']].forEach(function(pair){
+  var b=document.createElement('button');b.className='kk-s';b.dataset.bool=pair[0];b.title=pair[1];
+  b.setAttribute('aria-label',pair[1]);b.innerHTML=SELI[pair[0]];
+  onTap(b,function(){
+   var a=selApi();if(!a||!a.boolArm)return;
+   try{if(!a.isOn()){if(!a.enter()){paintSelBar();return}}}catch(e){}
+   a.boolArm(pair[0]);paintSelBar();
+  });
+  boolRow.appendChild(b);
+ });
+ selBar.appendChild(selRow);selBar.appendChild(markRow);selBar.appendChild(boolRow);
  function selApi(){try{return window.edApi||null}catch(e){return null}}
  function selTap(k){
   var a=selApi();if(!a)return;
@@ -253,6 +268,11 @@
   var t=selCountText();
   if(selCnt.textContent!==t)selCnt.textContent=t;
   var non=false;try{non=!!(window.edApi.normalsOn&&window.edApi.normalsOn())}catch(e){}
+  var barm='';try{barm=(window.edApi.boolArmed&&window.edApi.boolArmed())||''}catch(e){}
+  [].forEach.call(selBar.querySelectorAll('button.kk-s[data-bool]'),function(b){
+   var want=b.dataset.bool===barm;
+   if(b.classList.contains('on')!==want)b.classList.toggle('on',want);
+  });
   [].forEach.call(selBar.querySelectorAll('button.kk-s[data-mark]'),function(b){
    var want=b.dataset.mark==='normals'?non:false;
    if(b.classList.contains('on')!==want)b.classList.toggle('on',want);

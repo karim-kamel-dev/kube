@@ -212,6 +212,35 @@ async function mfApply(op,target){
  return {ok:true,tris:res.tris,verts:res.verts,volume:res.volume,status:res.status};
 }
 
+/* the gesture: a press on طرح or ضم arms the editor, and the next tap on the room picks the tool body -
+   the one object under the finger that is not the body being edited. Nothing changes until that tap, so
+   an armed button is always cancellable by pressing it again. */
+let boolArm=null;
+async function boolTap(x,y){
+ const op=boolArm;boolArm=null;
+ // the room is whatever the edited object hangs from, so the pick is a pick on the room and not a
+ // list a body might not be in: the first hit whose top level object is not the body being edited
+ const host=obj&&obj.parent?obj.parent:null;
+ if(!host){say('مفيش جسم تاني في الغرفة');return false}
+ const r=document.getElementById('c').getBoundingClientRect();
+ ray.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1),cam);
+ const hits=ray.intersectObjects(host.children,true);
+ let tgt=null;
+ for(let i=0;i<hits.length;i++){
+  let o=hits[i].object;
+  while(o&&o.parent&&o.parent!==host)o=o.parent;
+  if(!o||o===obj)continue;
+  if(o.visible===false||o.userData.light||o.userData.bb)continue;
+  if(typeof bigMesh==='function'&&!bigMesh(o))continue;
+  tgt=o;break;
+ }
+ if(!tgt){say('دوس على الجسم التاني');return false}
+ const res=await mfApply(op,tgt);
+ if(res&&res.ok)say((op==='sub'?'اتطرح':'اتضم')+' · '+res.tris+' مثلث');
+ else say('العملية فشلت: '+((res&&res.why)||''));
+ return !!(res&&res.ok);
+}
+
 // every write to a geometry bumps this, and the pick index below is rebuilt when it moves
 let geomStamp=0;
 let on=false,mode='v',obj=null,mesh=null,meshes=[],core=null,lockAxis=null;
@@ -1248,6 +1277,7 @@ function pickFace(x,y){
 }
 function tapAt(x,y){
  if(window.__menuTapAt&&performance.now()-window.__menuTapAt<350)return;
+ if(boolArm){boolTap(x,y);return}
  if(selAuto)return tapAuto(x,y);
  if(mode==='v'){const i=pickVertex(x,y);if(i<0){clearSel();return}selV.has(i)?selV.delete(i):selV.add(i);paintSel();hud();return}
  if(mode==='e'){const i=pickEdge(x,y);if(i<0){clearSel();return}selE.has(i)?selE.delete(i):selE.add(i);paintSel();hud();return}
@@ -8542,6 +8572,7 @@ window.edApi={pickAt,topo:topoAudit,
  // manifold-3d: the solid check the export runs, and the boolean the selection will use
  solid:(ms)=>mfSolid(ms),bool:(op,a,b)=>mfBool(op,a,b),mf:()=>mfReady(),
  boolDo:(op,t)=>mfApply(op,t),
+ boolArm:(op)=>{boolArm=(boolArm===op?null:op);return boolArm;},boolArmed:()=>boolArm,
  // where a tap's milliseconds go: the four stages of pickAt, timed on the same point
  pickParts:(x,y)=>{const t=()=>performance.now();let t0=t();const v=pickVertex(x,y);const t1=t();
   const e=pickEdge(x,y);const t2=t();const f=pickFace(x,y);const t3=t();
