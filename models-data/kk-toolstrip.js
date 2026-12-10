@@ -605,7 +605,7 @@
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);
  else mount();
  window.kkToolstrip={selBarRect:()=>{const r=selBar.getBoundingClientRect();return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),shown:getComputedStyle(selBar).display!=='none'}},
-  selTap:(k)=>selTap(k),selPaint:paintSelBar,selCount:selCountText,
+  selTap:(k)=>selTap(k),selBarPaint:paintSelBar,selCount:selCountText,
   tools:()=>TOOLS.map(t=>({id:t.id,label:t.label,
    settings:t.settings?(t.settings.kind==='pnum'?1:t.settings.length):0})),
   modes:()=>MODES.map(m=>({id:m.id,label:m.label})),
