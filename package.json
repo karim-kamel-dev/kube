@@ -12,11 +12,13 @@
     "gltf": "node tools/validate-glb.mjs",
     "dead": "npm run dead:depcruise && npm run dead:knip",
     "dead:depcruise": "depcruise tools vendor",
-    "dead:knip": "knip"
+    "dead:knip": "knip",
+    "size": "node tools/size-report.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "dependency-cruiser": "^18.9.1",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "knip": "^6.55.0",
     "typescript": "^5.9.3"
