@@ -42,6 +42,15 @@
   padding:10px 18px;font-size:13.5px;font-weight:700;font-family:inherit;
   box-shadow:0 4px 14px rgba(0,0,0,.55);transform:translateZ(0);touch-action:manipulation}
  #apply.on{display:flex}
+ /* what a tap picks: a point, an edge, or a face. It sits with the tool's own strip, and it is the
+    only thing that decides the kind a box select collects too. */
+ #mode{position:fixed;right:10px;left:auto;z-index:2147483000;display:none;gap:6px;direction:rtl;
+  transform:translateZ(0)}
+ #mode.on{display:flex}
+ #mode button{min-width:58px;height:34px;border-radius:9px;border:1px solid #3d3d46;background:#1b1b20;
+  color:#ececf0;font:600 13px system-ui,-apple-system,sans-serif;font-family:inherit;padding:0 10px;
+  touch-action:manipulation;box-sizing:border-box}
+ #mode button.on{background:#c9a0f0;color:#12091c;border-color:#c9a0f0}
  #apply:active{background:#e2c8ff}
 </style>
 </head>
@@ -49,6 +58,11 @@
 <iframe id="app" src="ready-room-v2.html?pg=1"></iframe>
 <button id="apply">طبّق</button>
 <button id="back">الأدوات</button>
+<div id="mode">
+ <button type="button" data-m="v">نقطة</button>
+ <button type="button" data-m="e">ضلع</button>
+ <button type="button" data-m="f">وش</button>
+</div>
 <div id="say"></div>
 <div id="pg">
  <h1>أداة واحدة</h1>
@@ -60,7 +74,7 @@
 (function(){
  var F=document.getElementById('app'),PG=document.getElementById('pg'),TL=document.getElementById('tools'),
      BACK=document.getElementById('back'),SAY=document.getElementById('say'),RST=document.getElementById('reset'),
-     APPLY=document.getElementById('apply');
+     APPLY=document.getElementById('apply'),MODEBAR=document.getElementById('mode');
  var W=null,ready=false;
  // The browser's own bar comes and goes and the keyboard shrinks the visual viewport, so a fixed
  // element measured against the layout viewport can end up under them. Both bottom pieces are placed
@@ -83,6 +97,7 @@
   try{
    var b=W.document.getElementById('kk-box');if(!b)return;
    b.style.setProperty('bottom',((gap===undefined?vvGap():gap)+64)+'px','important');
+   MODEBAR.style.bottom=((gap===undefined?vvGap():gap)+64+(b.offsetHeight||72)+6)+'px';
   }catch(e){}
  }
  placeBar();
@@ -92,6 +107,25 @@
  }
  window.addEventListener('resize',placeBar);
  window.addEventListener('orientationchange',placeBar);
+ // نقطة / ضلع / وش: the kind a tap takes, and the kind a rectangle collects
+ var SMODE='f';
+ function paintMode(){
+  Array.prototype.forEach.call(MODEBAR.querySelectorAll('button'),function(b){
+   if(b.dataset.m===SMODE)b.classList.add('on');else b.classList.remove('on');
+  });
+ }
+ function setMode(m){
+  if(m!==SMODE){SEL=null;if(ready&&W){try{W.edApi.clearSel()}catch(e){}}}
+  SMODE=m;paintMode();
+  if(ready&&W){try{W.edApi.setMode(m)}catch(e){}}
+ }
+ MODEBAR.addEventListener('pointerdown',function(e){
+  var b=e.target&&e.target.closest?e.target.closest('button'):null;
+  if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  setMode(b.dataset.m);
+ },true);
+ paintMode();
  // the app's own chrome. Hidden so the screen is the shape and this tool's own controls, nothing else.
  var HIDE=['#rs-top','#rs-modes','#ks-bar','#ks-step','#rs-vm','#rs-fps','#ed-tip','#kk-strip','#kk-modes',
            '#rs-nav','#rs-pie','#rs-prog','#rs-sheet','#kk-load','#kk-dg-btn','#kk-dg'];
@@ -123,6 +157,8 @@
    '#kk-box input{font-size:16px!important;font-weight:700!important;min-width:58px!important;'+
    'width:58px!important;height:34px!important;text-align:center!important;padding:0 2px!important}';
   // a change in the box is his to make, and طبّق is what runs it, so nothing is wired to the field here
+  marquee(d);
+  paintSelOv();
   build();
  }
  function build(){
@@ -135,6 +171,251 @@
    b.addEventListener('click',function(){pick(t.id)});
    TL.appendChild(b);
   });
+ }
+ // ---- box select: hold the finger still, then drag, and a rectangle selects what it covers. A quick
+ // drag never waits for the hold, so orbiting is untouched. ----
+ // what he selected is marked on the shape itself: the app's own highlight is faint, so the selected
+ // faces are painted over the canvas in his own colour, following the shape as he turns it
+ var SEL=null,ovq=null,ovsig='';
+ function paintSelOv(){
+  requestAnimationFrame(paintSelOv);
+  if(!ready||!W)return;
+  try{
+   if(!ovq){
+    ovq=document.createElement('div');ovq.id='pg-selov';
+    ovq.style.cssText='position:fixed;inset:0;z-index:99990;pointer-events:none';
+    document.body.appendChild(ovq);
+   }
+   var w=W,st=w.edApi.state();
+   if(!st||!st.on||(!st.f&&!st.e&&!st.v)||!PG.classList.contains('off')){
+    if(ovsig!==''){ovq.innerHTML='';ovsig=''}return}
+   var S=w.edApi.screen(),L=w.edApi.faceLoops(),FS=w.edApi.selFaces()||[],PV=w.edApi.pts()||[];
+   var rr=F.getBoundingClientRect(),sx=rr.width/(w.innerWidth||1),sy=rr.height/(w.innerHeight||1);
+   var sig=FS.join(',')+'#'+PV.length+'#',parts=[],i,j,pt;
+   for(i=0;i<FS.length;i++){
+    var lp=L[FS[i]]||[];
+    if(lp.length<3)continue;
+    var dd='';
+    for(j=0;j<lp.length;j++){pt=S[lp[j]];if(!pt)continue;dd+=(dd?'L':'M')+(rr.left+pt[0]*sx).toFixed(1)+' '+(rr.top+pt[1]*sy).toFixed(1)}
+    if(!dd)continue;
+    sig+=dd;
+    parts.push('<path d="'+dd+'Z" fill="rgba(201,160,240,.30)" stroke="#c9a0f0" stroke-width="1.5" stroke-linejoin="round"/>');
+   }
+   for(i=0;i<(FS.length?0:PV.length);i++){
+    pt=S[PV[i].i];if(!pt)continue;
+    sig+='v'+PV[i].i;
+    parts.push('<circle cx="'+(rr.left+pt[0]*sx).toFixed(1)+'" cy="'+(rr.top+pt[1]*sy).toFixed(1)+
+     '" r="5" fill="#c9a0f0" stroke="#12091c" stroke-width="1.5"/>');
+   }
+   if(!FS.length&&SEL&&SEL.e&&SEL.e.length){
+    var EL=w.edApi.edges()||[];
+    SEL.e.forEach(function(ei){
+     var e2=EL[ei];if(!e2)return;
+     var A=S[e2.a],B=S[e2.b];if(!A||!B)return;
+     sig+='e'+ei+A+B;
+     parts.push('<line x1="'+(rr.left+A[0]*sx).toFixed(1)+'" y1="'+(rr.top+A[1]*sy).toFixed(1)+
+      '" x2="'+(rr.left+B[0]*sx).toFixed(1)+'" y2="'+(rr.top+B[1]*sy).toFixed(1)+
+      '" stroke="#c9a0f0" stroke-width="5" stroke-linecap="round"/>');
+    });
+   }
+   if(sig!==ovsig){
+    ovsig=sig;
+    ovq.innerHTML=parts.length?'<svg width="100%" height="100%" style="display:block;overflow:visible">'+parts.join('')+'</svg>':'';
+   }
+  }catch(e){}
+ }
+ // the selection he made, kept so a tool re-run still acts on it instead of on the whole shape
+ function captureSel(w){
+  try{
+   var st=w.edApi.state(),out={f:[],v:[],e:[]};
+   if(st&&st.f)out.f=w.edApi.selFaces()||[];
+   if(st&&st.v)out.v=(w.edApi.pts()||[]).map(function(p){return p.i});
+   if(st&&st.e&&SEL&&SEL.e&&SEL.e.length)out.e=SEL.e;
+   SEL=(out.f.length||out.v.length||out.e.length)?out:null;
+   return SEL;
+  }catch(e){SEL=null;return null}
+ }
+ function restoreSel(w){
+  try{
+   if(!SEL)return false;
+   if(SEL.f.length){w.edApi.selFset(SEL.f);return true}
+   if(SEL.v.length){w.edApi.selVset(SEL.v);return true}
+   if(SEL.e.length){w.edApi.selEset(SEL.e);return true}
+  }catch(e){}
+  return false;
+ }
+ // the face inside his selection that sits nearest the middle of it, for the few tools that set
+ // themselves up on one face
+ function focusFace(w){
+  try{
+   if(SEL&&SEL.f.length){
+    var C=w.edApi.fcent(),ids=SEL.f,n=0,cx=0,cy=0;
+    var P=ids.map(function(i){return C[i]?w.edApi.proj(C[i]):null});
+    var Q=P.filter(function(q){return !!q});
+    if(!Q.length)return ids[0];
+    Q.forEach(function(q){cx+=q[0];cy+=q[1];n++});cx/=n;cy/=n;
+    var best=ids[0],bd=1e9;
+    ids.forEach(function(i,ix){var q=P[ix];if(!q)return;var dd=Math.hypot(q[0]-cx,q[1]-cy);if(dd<bd){bd=dd;best=i}});
+    return best;
+   }
+  }catch(e){}
+  return centreFace(w);
+ }
+ var press=null,marq=null;
+ function normMarq(){
+  return {x0:Math.min(marq.x0,marq.x1),y0:Math.min(marq.y0,marq.y1),
+          x1:Math.max(marq.x0,marq.x1),y1:Math.max(marq.y0,marq.y1)};
+ }
+ function paintMarq(d){
+  var q=d.getElementById('pg-marquee');if(!q||!marq)return;
+  var r=normMarq();
+  q.style.left=r.x0+'px';q.style.top=r.y0+'px';
+  q.style.width=(r.x1-r.x0)+'px';q.style.height=(r.y1-r.y0)+'px';
+ }
+ function applyMarquee(w,r){
+  var out={faces:0,verts:0,edges:0};
+  var inside=function(p){return p&&p[0]>=r.x0&&p[0]<=r.x1&&p[1]>=r.y0&&p[1]<=r.y1};
+  try{
+   var S=w.edApi.screen(),i;
+   if(SMODE==='v'){
+    var vs=[];
+    for(i=0;i<S.length;i++){if(inside(S[i]))vs.push(i)}
+    if(vs.length){out.verts=w.edApi.selVset(vs);captureSel(w);return out}
+   }else if(SMODE==='e'){
+    var E=w.edApi.edges()||[],es=[];
+    E.forEach(function(e,ix){
+     var A=S[e.a],B=S[e.b];if(!A||!B)return;
+     var mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;
+     if((inside(A)&&inside(B))||inside([mx,my]))es.push(ix);
+    });
+    if(es.length){out.edges=w.edApi.selEset(es);SEL={f:[],v:[],e:es};return out}
+   }else{
+    var hit=[];
+    w.edApi.fcent().forEach(function(c,ix){
+     if(!c)return;
+     if(inside(w.edApi.proj(c)))hit.push(ix);
+    });
+    if(hit.length){out.faces=w.edApi.selFset(hit);captureSel(w);return out}
+   }
+  }catch(e){}
+  // a rectangle that caught nothing leaves the shape as it was rather than emptying his selection
+  if(!out.faces&&!out.verts&&!out.edges)restoreSel(w);
+  return out;
+ }
+ function inPoly(pts,x,y){
+  var c=false;
+  for(var i=0,j=pts.length-1;i<pts.length;j=i++){
+   var xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[j][1];
+   if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;
+  }
+  return c;
+ }
+ // a tap picks the one element under the finger, in whichever kind the chips say. The target is
+ // forgiving on purpose: a finger is wide, so a near miss still takes the nearest point, edge or face.
+ function tapSelect(x,y){
+  var w=W;if(!w)return null;
+  try{
+   var S=w.edApi.screen(),i,dd;
+   if(SMODE==='v'){
+    var bi=-1,bd=30;
+    for(i=0;i<S.length;i++){if(!S[i])continue;dd=Math.hypot(S[i][0]-x,S[i][1]-y);if(dd<bd){bd=dd;bi=i}}
+    if(bi>=0){w.edApi.selVset([bi]);captureSel(w);return 'v'+bi}
+   }else if(SMODE==='e'){
+    var E=w.edApi.edges()||[],bi2=-1,bd2=24;
+    E.forEach(function(e,ix){
+     var A=S[e.a],B=S[e.b];if(!A||!B)return;
+     var dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy,t=L?((x-A[0])*dx+(y-A[1])*dy)/L:0;
+     t=Math.max(0,Math.min(1,t));
+     var d2=Math.hypot(x-(A[0]+dx*t),y-(A[1]+dy*t));
+     if(d2<bd2){bd2=d2;bi2=ix}
+    });
+    if(bi2>=0){w.edApi.selEset([bi2]);SEL={f:[],v:[],e:[bi2]};return 'e'+bi2}
+   }else{
+    var L2=w.edApi.faceLoops()||[],best=-1,bestA=1e12;
+    for(i=0;i<L2.length;i++){
+     var lp=L2[i];if(!lp||lp.length<3)continue;
+     var poly=[],okp=true;
+     for(var j=0;j<lp.length;j++){if(!S[lp[j]]){okp=false;break}poly.push(S[lp[j]])}
+     if(!okp||!inPoly(poly,x,y))continue;
+     var A2=0;
+     for(var k=0;k<poly.length;k++){var pa=poly[k],pb=poly[(k+1)%poly.length];A2+=pa[0]*pb[1]-pb[0]*pa[1]}
+     A2=Math.abs(A2)/2;
+     if(A2<bestA){bestA=A2;best=i}
+    }
+    if(best>=0){w.edApi.selFset([best]);captureSel(w);return 'f'+best}
+    var C=w.edApi.fcent(),bi3=-1,bd3=40;
+    for(i=0;i<C.length;i++){
+     if(!C[i])continue;
+     var q=w.edApi.proj(C[i]);
+     dd=Math.hypot(q[0]-x,q[1]-y);
+     if(dd<bd3){bd3=dd;bi3=i}
+    }
+    if(bi3>=0){w.edApi.selFset([bi3]);captureSel(w);return 'f'+bi3}
+   }
+   // a tap on nothing clears the selection: that is the way to drop it
+   w.edApi.clearSel();SEL=null;return null;
+  }catch(e){}
+  return null;
+ }
+ function marquee(d){
+  if(d.getElementById('pg-marquee'))return;
+  var mq=d.createElement('div');mq.id='pg-marquee';
+  mq.style.cssText='position:fixed;z-index:99999;display:none;pointer-events:none;box-sizing:border-box;'+
+   'border:1.5px dashed #e3c8ff;background:rgba(201,160,240,.10);border-radius:4px';
+  d.documentElement.appendChild(mq);
+  d.addEventListener('pointerdown',function(e){
+   if(e.target&&e.target.closest&&e.target.closest('#kk-box'))return;
+   if(press&&press.timer)clearTimeout(press.timer);
+   press={x:e.clientX,y:e.clientY,moved:0,timer:null};
+   press.timer=setTimeout(function(){
+    if(!press||press.moved>10)return;
+    marq={x0:press.x,y0:press.y,x1:press.x,y1:press.y};
+    var q=d.getElementById('pg-marquee');if(q)q.style.display='block';
+    paintMarq(d);
+   },320);
+  },true);
+  d.addEventListener('pointermove',function(e){
+   if(press)press.moved=Math.max(press.moved,Math.abs(e.clientX-press.x)+Math.abs(e.clientY-press.y));
+   if(!marq)return;
+   e.preventDefault();e.stopPropagation();
+   marq.x1=e.clientX;marq.y1=e.clientY;paintMarq(d);
+  },{capture:true,passive:false});
+  ['pointerup','pointercancel'].forEach(function(t){
+   d.addEventListener(t,function(e){
+    if(press&&press.timer)clearTimeout(press.timer);
+    var p=press,wasMarq=marq;
+    if(wasMarq){
+     var r=normMarq();marq=null;press=null;
+     var q=d.getElementById('pg-marquee');if(q)q.style.display='none';
+     if(t!=='pointerup')return;
+     e.preventDefault();e.stopPropagation();
+     // a hold that never really moved is a tap, not a rectangle
+     if(r.x1-r.x0<14&&r.y1-r.y0<14){tapSelect(p?p.x:r.x0,p?p.y:r.y0);return}
+     applyMarquee(W,r);
+     return;
+    }
+    press=null;
+    if(t==='pointerup'&&p&&p.moved<=10){
+     e.preventDefault();e.stopPropagation();
+     tapSelect(p.x,p.y);
+    }
+   },true);
+  });
+ }
+ function selectAll(w,m){
+  try{
+   if(m==='v'){
+    var Vs=w.edApi.screen()||[];
+    if(Vs.length){w.edApi.selVset(Vs.map(function(p,i){return i}));return Vs.length}
+   }
+   if(m==='e'&&typeof w.edApi.edges==='function'){
+    var E=w.edApi.edges()||[];
+    if(E.length){w.edApi.selEset(E.map(function(e,i){return i}));return E.length}
+   }
+   var F=w.edApi.faces()||[];
+   if(F.length){w.edApi.selFset(F.map(function(f){return f.i}));return F.length}
+  }catch(e){}
+  return 0;
  }
  // the face nearest the middle of the screen
  function centreFace(w){
@@ -339,11 +620,14 @@
  function reapply(){
   if(!ready||!W||!CUR||!SNAP)return;
   var w=W,id=CUR;
+  // whatever is selected on the shape right now is what the tool acts on; nothing selected means the
+  // whole shape, so a tool always has something to work on
+  captureSel(w);
   try{w.edApi.put(SNAP)}catch(e){}
   if(id!=='crease')surfaceOff(w);
-  var fi=centreFace(w);
+  var fi=focusFace(w);
   var prepped=PREP[id]?PREP[id](w,fi):false;
-  if(!prepped)defaultSel(MODE[id]||'f');
+  if(!prepped&&!restoreSel(w))selectAll(w,SMODE);
   runOp(w,id);
   boxFit(w);
  }
@@ -404,10 +688,19 @@
    // Choosing a tool only arms it: the toolstrip's own tile runs the tool on the way to its box, so the
    // mesh is put back exactly as it was and only a selection is left on it. He is the one who runs it,
    // with طبّق, and the setup each tool needs happens there too.
+   captureSel(w);
    try{w.kkToolstrip.pick(id)}catch(e){}
    try{w.edApi.put(SNAP)}catch(e){}
-   defaultSel(MODE[id]||'f');
+   restoreSel(w);
+   // his selection, if he made one, is what the tool will act on; with none, the whole shape is the
+   // selection, so a tool always has something to work on
+   try{w.edApi.setMode(SMODE)}catch(e){}
+   var have=0;
+   try{var s0=w.edApi.state();have=(s0.v||0)+(s0.e||0)+(s0.f||0)}catch(e){}
+   if(!have)selectAll(w,SMODE);
+   captureSel(w);
    boxFit(w);
+   MODEBAR.classList.add('on');
    PG.classList.add('off');
    BACK.classList.add('on');
    APPLY.classList.add('on');
@@ -421,14 +714,15 @@
  });
  BACK.addEventListener('click',function(){
   creaseStop();surfaceOff(W);
-  try{W.edApi.clearSel()}catch(e){}
+  MODEBAR.classList.remove('on');
   PG.classList.remove('off');
   BACK.classList.remove('on');
   APPLY.classList.remove('on');
   SAY.classList.remove('on');
  });
  RST.addEventListener('click',function(){
-  creaseStop();surfaceOff(W);
+  creaseStop();surfaceOff(W);SEL=null;
+  MODEBAR.classList.remove('on');
   PG.classList.add('off');BACK.classList.remove('on');APPLY.classList.remove('on');SAY.classList.remove('on');
   ready=false;F.src='ready-room-v2.html?pg=1&r='+Date.now();
   setTimeout(boot,600);
