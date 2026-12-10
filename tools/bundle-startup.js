@@ -233,10 +233,15 @@ const crypto = require("crypto");
 // cache from serving the old bundle after a build: the tool names one page, and that page exists.
 const PAGES = [path.join(ROOT, "ready-room-v2.html")];
 const norm = (t) => t
-  .replace(/window\.KKV\s*=\s*'[^']*'/g, "window.KKV='V'")
+  // The page declares its build key as window.KKV="..."; the older lab page used single quotes. Both
+  // spellings are the same variable, so both are blanked here and stamped below: a page that keeps a
+  // hand-typed KKV while its script tags carry the generated hash asks for every bundle twice - once
+  // from the preload list (which builds its URLs from KKV) and once from the tags - and the phone pays
+  // for both. One version, one fetch.
+  .replace(/window\.KKV\s*=\s*(['"])[^'"]*\1/g, (m, q) => "window.KKV=" + q + "V" + q)
   .replace(/(models-data\/[A-Za-z0-9_.-]+)\?v=[^"'&]*/g, "$1?v=V");
 const stamp = (hash, t) => norm(t)
-  .replace(/window\.KKV='V'/g, "window.KKV='" + hash + "'")
+  .replace(/window\.KKV=(['"])V\1/g, (m, q) => "window.KKV=" + q + hash + q)
   .replace(/(models-data\/[A-Za-z0-9_.-]+)\?v=V/g, "$1?v=" + hash);
 const versionHash = () => {
   const h = crypto.createHash("sha1");
