@@ -9,7 +9,15 @@ const $=id=>document.getElementById(id);
 (function(){const st=document.createElement('style');st.id='kksvcss';
  st.textContent='#kksvbar{position:fixed!important;left:8px!important;right:auto!important;top:56px!important;bottom:auto!important;width:auto!important;display:inline-flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important}'+
  '#kksvtoast{position:fixed!important;left:50%!important;top:112px!important;bottom:auto!important;transform:translateX(-50%)!important;display:flex!important;gap:6px!important;align-items:center!important}'+
- '#kksvlist{position:fixed!important;left:8px!important;right:8px!important;top:170px!important;bottom:auto!important;max-height:42vh!important;overflow:auto!important}';
+ '#kksvlist{position:fixed!important;left:8px!important;right:8px!important;top:170px!important;bottom:auto!important;max-height:42vh!important;overflow:auto!important}'+
+ /* the v2 shell hides every card the app drops straight into <body> (kk-start-3.js:66 and md-shell.js:53:
+    body>.ku-card{opacity:0;pointer-events:none}). The toast, the versions list and the restore prompt are
+    exactly that, so in v2 they were drawn at opacity 0 and could not be clicked - the restore prompt could
+    never be answered. An id beats that class rule at equal !important, so they come back. */
+ '#kksvtoast,#kksvlist,#kksvbar{opacity:1!important;pointer-events:auto!important}'+
+ /* under the app's two chrome rows (mode row to ~95, tool row to ~145 at 360x648), not on top of them */
+ '#kksvtoast{top:calc(172px + env(safe-area-inset-top))!important;background:#101a24!important;box-shadow:0 6px 24px #000a!important}'+
+ '#kksvlist{background:#0b1116!important}';
  document.head.appendChild(st)})();
 
 let db=null,ok=false,last='',saving=false,iv=null,gap=2500,lastT=0;
