@@ -7039,11 +7039,17 @@ function gridFillSel(){
   return 0;
  };
  const rec={verts:[],tris:[],polys:[],vmap:new Map(),skip:new Set()};
- let mesh=null,mat=0,made=0,odd=0;const quadKeys=[];
+ let mesh=null,mat=0,made=0,odd=0;const cellKeys=[],madeRings=[];
  rings.forEach(ring=>{
   const n=ring.length;
   if(n%2){odd++;return}
-  const k=n/2;
+  // a ring of n edges is the border of a p x q grid of quads when 2p+2q = n. p and q are the two
+  // spans: with p=q=1 a four-edge hole is one quad, with p=1 the grid is a single strip, and with both
+  // above one the grid has interior points that the Coons blend below places.
+  let p=Math.max(1,Math.round(n/4));
+  let q=n/2-p;
+  if(q<1){q=1;p=n/2-1}
+  if(p<1||q<1){odd++;return}
   const key=ring.slice().sort((a,b)=>a-b).join(',');
   for(let fi=0;fi<core.F.length;fi++){const lp=core.loopOf(fi);
    if(lp&&lp.length===n&&lp.slice().sort((a,b)=>a-b).join(',')===key)return}
@@ -7057,45 +7063,77 @@ function gridFillSel(){
   const li=new Map();let bad=false;
   ord.forEach(vi=>{const g=localIdx(m,vi);if(g<0)bad=true;li.set(vi,g)});
   if(bad)return;
-  /* two rails between the same two corners: the ring walked forward from ord[0] to ord[k], and the
-     same ring walked backward from ord[k] to ord[0]. One quad per pair of rail steps. A four-edge ring
-     has no room for that pair - both rails are the same three corners - so it is one quad. */
-  const quads=[];
-  if(n===4)quads.push(ord.slice());
-  else{
-   const railA=[],railB=[];
-   for(let i=0;i<=k;i++)railA.push(ord[i]);
-   railB.push(ord[0]);
-   for(let i=n-1;i>=k;i--)railB.push(ord[i]);
-   for(let i=0;i<k;i++){
-    const cell=[railA[i],railA[i+1],railB[i+1],railB[i]];
-    const poly=cell.filter((v,j)=>cell.indexOf(v)===j);
-    if(poly.length>=3)quads.push(poly);
-   }
-  }
-  quads.forEach(quad=>{
+  /* the ring split into the grid's four sides: p edges, q edges, p edges, q edges, walked the way the
+     ring already runs. Corners are ord[0], ord[p], ord[p+q] and ord[2p+q]. */
+  const C00=ord[0],C10=ord[p],C11=ord[p+q],C01=ord[2*p+q];
+  const sideA=i=>core.V[ord[i]].p.clone();                       // C00 -> C10, i edges
+  const sideB=j=>core.V[ord[p+j]].p.clone();                     // C10 -> C11, j edges
+  const sideC=i=>core.V[ord[p+q+(p-i)]].p.clone();               // C11 -> C01, backwards
+  const sideD=j=>core.V[ord[2*p+q+(q-j)]].p.clone();             // C01 -> C00, backwards
+  const W=k=>core.V[k].p;
+  const P00=W(C00),P10=W(C10),P11=W(C11),P01=W(C01);
+  // a Coons patch over the four sides: the surface that meets all four rims and is flat inside them
+  const coons=(u,v)=>{
+   const A=sideA(Math.round(u*p)),B=sideB(Math.round(v*q)),Cq=sideC(Math.round(u*p)),D=sideD(Math.round(v*q));
+   const out=new THREE.Vector3();
+   out.addScaledVector(A,1-v);out.addScaledVector(Cq,v);
+   out.addScaledVector(D,1-u);out.addScaledVector(B,u);
+   out.addScaledVector(P00,-(1-u)*(1-v));out.addScaledVector(P10,-u*(1-v));
+   out.addScaledVector(P11,-u*v);out.addScaledVector(P01,-(1-u)*v);
+   return out;
+  };
+  // the node at (i,j): a rim corner keeps the mesh's own vertex, an interior node is a new point
+  const norOf=(()=>{const v=core.V[C00];const r=v.refs.find(x=>x.m===m);
+   if(!r)return [0,1,0];
+   const A=m.geometry.attributes.normal;return A?[A.getX(r.gi),A.getY(r.gi),A.getZ(r.gi)]:[0,1,0]})();
+  const inv=new THREE.Matrix4().copy(m.matrixWorld).invert();
+  const nodeCache=new Map();
+  const node=(i,j)=>{
+   if(j===0)return li.get(ord[i]);
+   if(i===p)return li.get(ord[p+j]);
+   if(j===q)return li.get(ord[p+q+(p-i)]);
+   if(i===0)return li.get(ord[(2*p+q+(q-j))%n]);
+   const kk='n'+i+'_'+j;
+   if(nodeCache.has(kk))return nodeCache.get(kk);
+   const wp=coons(i/p,j/q);
+   const lp=wp.clone().applyMatrix4(inv);
+   const idx=rec.verts.length;
+   rec.verts.push({p:[lp.x,lp.y,lp.z],uv:[0,0],n:norOf});
+   nodeCache.set(kk,-1-idx);
+   return -1-idx;
+  };
+  for(let i=0;i<p;i++)for(let j=0;j<q;j++){
+   const cell=[node(i,j),node(i+1,j),node(i+1,j+1),node(i,j+1)];
+   const pts=cell.map(id=>id<0?new THREE.Vector3().fromArray(rec.verts[-1-id].p):new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position,id));
    const nrm=new THREE.Vector3();
-   for(let j=0;j<quad.length;j++){const A=core.V[quad[j]].p,B=core.V[quad[(j+1)%quad.length]].p;
+   for(let k=0;k<4;k++){const A=pts[k],B=pts[(k+1)%4];
     nrm.x+=(A.y-B.y)*(A.z+B.z);nrm.y+=(A.z-B.z)*(A.x+B.x);nrm.z+=(A.x-B.x)*(A.y+B.y)}
-   if(nrm.lengthSq()<1e-14)return;
+   if(nrm.lengthSq()<1e-18)continue;
    nrm.normalize();
-   rec.polys.push({v:quad.map(vi=>li.get(vi)),mat,top:0,nrm:[nrm.x,nrm.y,nrm.z]});
-   quadKeys.push(quad.slice().sort((a,b)=>a-b).join(','));
+   rec.polys.push({v:cell,mat,top:0,nrm:[nrm.x,nrm.y,nrm.z]});
+   // the cell's own corners in world space, so the new faces can be found again after the rebuild
+   cellKeys.push(pts.map(q=>{const w=q.clone().applyMatrix4(m.matrixWorld);
+    return [w.x,w.y,w.z].map(x=>Math.round(x*1e3)/1e3).join(',')}).sort().join('|'));
    made++;
-  });
+  }
+  madeRings.push({n,p,q,verts:(p-1)*(q-1)});
  });
  if(!made){if(window.alert)alert(odd?'الحلقة عدد أضلاعها فردي: الشبكة محتاجة عدد زوجي':'مفيش حلقة تتقفل');return false}
  writeBack(rec,mesh,[]);
  core=buildCore(core.meshes);paintBase();
- const want=new Set(quadKeys);
+ // the cells just written are the faces whose corner count matches a grid cell and whose corners all
+ // sit on this ring or inside it: select them by their own corner count and the ring's bounds
  selV.clear();selE.clear();selF.clear();
+ const want=new Set(cellKeys);
  for(let fi=0;fi<core.F.length;fi++){
   const lp=core.loopOf(fi);
-  if(lp&&lp.length>=3&&want.has(lp.slice().sort((a,b)=>a-b).join(',')))selF.add(fi);
+  if(!lp||lp.length!==4||!want.size)continue;
+  const k=lp.map(v=>[core.V[v].p.x,core.V[v].p.y,core.V[v].p.z].map(x=>Math.round(x*1e3)/1e3).join(',')).sort().join('|');
+  if(want.has(k))selF.add(fi);
  }
  setMode('f');paintSel();hud();
  if(obj)obj.userData.edited=true;
- window.__grid={rings:rings.length,quads:made,odd};
+ window.__grid={rings:rings.length,quads:made,cells:madeRings,newVerts:rec.verts.length,odd};
  return true;
 }
 
