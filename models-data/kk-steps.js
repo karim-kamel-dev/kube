@@ -57,11 +57,13 @@
   '#ks-bar .ks-sep{flex:0 0 auto;width:1px;height:26px;background:rgba(255,255,255,.13)}',
   '#rs-tabs{position:static!important;left:auto!important;right:auto!important;bottom:auto!important;',
   '  height:auto!important;min-height:0!important;flex:1 1 auto;min-width:0;display:flex!important;',
-  '  align-items:center;gap:6px;padding:0!important;margin:0;overflow-x:auto;overflow-y:hidden;',
+  '  align-items:center;gap:1px;padding:0!important;margin:0;overflow-x:auto;overflow-y:hidden;',
   '  background:transparent!important;border:0!important;box-shadow:none!important;',
   '  scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}',
   '#rs-tabs::-webkit-scrollbar{display:none}',
-  '#rs-tabs button{flex:0 0 auto!important;width:58px!important;height:46px!important;min-height:0!important;',
+  /* 5 x 57 + 4 x 1 = 289 inside a 291 row: the five entries fit with nothing clipped and nothing to scroll.
+     At 58 with a 6 px gap the row measured 314 and the leftmost label was cut by 23 px at rest. */
+  '#rs-tabs button{flex:0 0 auto!important;width:57px!important;height:46px!important;min-height:0!important;',
   '  border-radius:13px!important;background:rgba(255,255,255,.06)!important;',
   '  border:1px solid rgba(255,255,255,.10)!important;color:#b9bdc6!important;',
   '  display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;',
