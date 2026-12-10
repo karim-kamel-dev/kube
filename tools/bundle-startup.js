@@ -60,10 +60,9 @@ const LAZY = new Set([
 // Fetched by md-glb.js the first time a file is exported. Not in the runtime log because nothing exported.
 const ON_DEMAND = new Set(["md-fflate.js", "md-glbex.js", "md-objex.js", "md-plyex.js", "md-stlex.js", "md-usdzex.js"]);
 // Page tooling and the bundles themselves: entry points, not modules in the chain.
-const ENTRY = new Set(["kk-diag.js", "kk-shell3.js", "kk-steps.js", "kk-toolstrip.js", "kk-start-1.js", "kk-start-2.js", "kk-start-3.js"]);
+const ENTRY = new Set(["kk-diag.js", "kk-shell2.js", "kk-steps.js", "kk-toolstrip.js", "kk-start-1.js", "kk-start-2.js", "kk-start-3.js"]);
 const DELIBERATE = {
   "md-kw.js": "not loaded on purpose: it calls loadGz(), which is defined nowhere in the repo",
-  "kk-shell2.js": "the shell before kk-shell3.js, still named in the repo but no page loads it now",
 };
 function stop(lines) {
   lines.forEach((l) => console.error(l));
