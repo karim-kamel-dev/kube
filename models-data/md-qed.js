@@ -247,7 +247,7 @@ pd.innerHTML='<div style="display:flex;align-items:center;justify-content:space-
  +'<div style="display:flex;gap:3px;align-items:center">أداة الأسهم <button id="qgt" class="on">نقل</button><button id="qgr">تدوير</button><button id="qgs">تكبير</button></div>'
  +'<div style="display:flex;gap:3px;align-items:center">قيمة إنست/بيفل <input id="qam" type="range" min=".05" max=".45" step=".01" value=".15" style="width:90px;padding:0"></div>'
  +'<div style="display:flex;gap:3px;align-items:center">قسّم الفيس <button id="qs2">2×2</button><button id="qs3">3×3</button><button id="qs4">4×4</button></div>'
- +'<div style="display:flex;gap:3px;align-items:center">مجسم جديد <button id="qns">كورة</button><button id="qnc">أسطوانة</button><button id="qnb">مكعب</button></div>'
+ +'<div style="display:flex;gap:3px;align-items:center">مجسم جديد <button id="qns">كورة</button><button id="qnc">أسطوانة</button></div>'
  +'<div style="display:flex;gap:3px;align-items:center"><button id="qlc">✂ قطع حلقي (على الحافة المختارة)</button></div>'
  +'<button id="qdun">↩ تراجع</button>';
 pd.style.maxHeight='calc(100vh - 200px)';pd.style.overflowY='auto';pd.style.touchAction='pan-y';
@@ -271,7 +271,17 @@ function qUIv(){if(!sel||!sel.userData.qed)return;const qe=sel.userData.qed;$('q
 const _selQ=select;select=function(o){const pv=sel;_selQ(o);qUI();if(vmode!=='f'){if(pv&&pv!==sel&&pv.userData.qed)rebuild(pv);if(sel&&sel.userData.qed)rebuild(sel)}const md=$('mdit');if(md&&sel&&sel.userData.qed)md.style.display='none'};
 // save/load integration
 const _gd=window.geoDump;window.geoDump=o=>o.userData.qed?null:_gd(o);
-const _sl=window.shapeLoad;window.shapeLoad=function(i){if(i.shp==='مكعب شبكة'){addQBox(i.x,i.z,i.r,i.s,i.c,i.q)}else _sl(i)};
+// غرفة محفوظة فيها مكعب شبكة: السجل بيتخطى من غير ما يرمي استثناء ومن غير ما يسيب مكان فاضي، لأن الشكل
+// ده بقى مش موجود في الواجهة. الكورة والأسطوانة ليهم عملية shape جوه ops، والمكعب هو اللي مفيهوش.
+const _sl=window.shapeLoad;window.shapeLoad=function(i){
+ if(i.shp==='مكعب شبكة'){
+  const ops=i.q;
+  const isBox=!Array.isArray(ops)||!ops.some(o=>o&&o.t==='shape');
+  if(isBox){window.__kkSkippedShape=(window.__kkSkippedShape||0)+1;
+   try{console.warn('[kube] اتخطى مكعب شبكة محفوظ: الشكل ده اتشال من التطبيق')}catch(e){}
+   return null}
+  addQBox(i.x,i.z,i.r,i.s,i.c,ops);return null}
+ return _sl(i)};
 $('qdx').onclick=()=>{pd.style.display='none';qmode=false;$('qdpk').classList.remove('on')};
 const ob=document.createElement('button');ob.id='qdopen';ob.textContent='🔷 محرر الفيسات';ob.style.display='none';
 const dl=$('del');dl.parentNode.insertBefore(ob,dl);
@@ -295,7 +305,9 @@ function qSub(n){const G=sel;if(!G||!G.userData.qed)return;const qe=G.userData.q
 $('qlc').onclick=()=>{const G=sel;if(!G||!G.userData.qed)return;const qe=G.userData.qed;
  if(vmode!=='e'||new Set(qe.vsel.map(x=>x.join())).size!==2){alert('اختار حافة واحدة في نمط "حافة" الأول');return}
  qe.ops.push({t:'lc',pts:qe.vsel.map(x=>[x[0],x[1]])});qe.vsel=[];rebuild(G);qUIv()};
-$('qns').onclick=()=>addQShape('sph');$('qnc').onclick=()=>addQShape('cyl');$('qnb').onclick=()=>addQBox((((items.length)%5)-2)*.5,0,0,1.6,0x8a8f98);
+// المكعب اتشال من الواجهة (قرار المالك: ملوش لازمة). addQBox فاضل لأنه هو اللي بيبني الكورة والأسطوانة
+// كمان، اللي هما نفس نوع المجسم وبيتعاملوا مع نفس المحرر.
+$('qns').onclick=()=>addQShape('sph');$('qnc').onclick=()=>addQShape('cyl');
 $('qs2').onclick=()=>qSub(2);$('qs3').onclick=()=>qSub(3);$('qs4').onclick=()=>qSub(4);
 $('qdgp').onclick=()=>sel&&sel.userData.qed&&qGrid(sel,sel.userData.qed.lastF==null?4:sel.userData.qed.lastF,1);
 $('qdgm').onclick=()=>sel&&sel.userData.qed&&qGrid(sel,sel.userData.qed.lastF==null?4:sel.userData.qed.lastF,-1);
@@ -373,11 +385,10 @@ addEventListener('pointerdown',e=>{
  if(hit&&hit.face&&hit.faceIndex!=null){const qi=Math.floor(hit.faceIndex/2);const Q=quadsFromOps(qe.ops).filter(q=>q.alive);if(Q[qi])qe.lastF=Q[qi].f}
  e.stopPropagation();e.preventDefault()},true);
 // add to shapes list
-const sg=document.createElement('option');sg.value='q:box';sg.textContent='مكعب شبكة (محرر)';
-document.querySelectorAll('#cat optgroup').forEach(g=>{if(g.label==='أشكال نمذجة')g.appendChild(sg)});
-const _add2=$('add').onclick;const _addW=()=>{if((window.botApi?window.botApi.get():$('cat').value)==='q:box')addQBox();else _add2()};$('add').onclick=_addW;
+// مفيش بند «مكعب شبكة» في قائمة الإضافة ولا في #add بعد كده: الشكل اتشال، والقائمة دي بقت من غير
+// أي حاجة بتعمل addQBox من غير ops.
 // this is the last wrapper around #add (inline3 -> md-mdl -> here), so the action registers here
-if(window.kkAct)window.kkAct['#add']=_addW;
+if(window.kkAct)window.kkAct['#add']=$('add').onclick;
 window.qedReady=1;window.qedUIv=qUIv
 // ===== بانلات عايمة وقابلة للسحب =====
 const DP=['faces','fedit','qp','vp','kp','cp','lp','lsel','mdit','qed'],done=new Set();

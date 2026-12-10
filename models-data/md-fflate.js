@@ -1,3 +1,5 @@
+// @ts-nocheck -- vendored fflate build: third-party code the app never edits. Its `var` reuse and
+// typed-array unions are the library's own style, and rewriting them risks the deflate path.
 // fflate, vendored because three.js USDZExporter imports it and the app must export offline.
 //
 // Source (unmodified logic): three.js r160 / 0.160.1

@@ -41,7 +41,7 @@ document.addEventListener('pointerdown',function(e){
   }catch(x){return}
   if(!open.length)return;
   const t=e.target;
-  for(const p of open){if(p.contains(t))return}
+  for(const p of open){if(p.contains(/** @type {Node} */(t)))return}
   let a=t;while(a&&a!==document.body){if(a.tagName==='BUTTON')return;a=a.parentElement}
   open.forEach(p=>{const x=[...p.querySelectorAll('button')].find(b=>b.textContent.trim()==='×');if(x)x.click();else p.style.display='none'});
 },true);

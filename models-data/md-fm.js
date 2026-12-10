@@ -51,7 +51,7 @@ function regImage(k,img){const SZ=512,c=document.createElement('canvas');c.width
  const s=Math.max(SZ/img.width,SZ/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(SZ-w)/2,(SZ-h)/2,w,h);
  mtCache[k]={c,h:null};if(!mtG.find(g=>g.k===k))mtG.push({k,n:'صورتي '+(++utN),t:1,ro:.7,me:0,bp:0,cat:'أخرى',col:()=>[200,200,200],h:null});
  const o=document.createElement('canvas');o.width=o.height=256;o.getContext('2d').drawImage(c,0,0,256,256);UT[k]=o.toDataURL('image/jpeg',.82)}
-function upload(file,done){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k='u'+Date.now().toString(36)+(utN+1);regImage(k,im);done&&done(k)};im.src=fr.result};fr.readAsDataURL(file)}
+function upload(file,done){const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k='u'+Date.now().toString(36)+(utN+1);regImage(k,im);done&&done(k)};im.src=/** @type {string} */(fr.result)};fr.readAsDataURL(file)}
 const _js=JSON.stringify;JSON.stringify=function(v,...a){if(v&&typeof v==='object'&&Array.isArray(v.items)&&v.W!==undefined&&!v.UT&&Object.keys(UT).length){try{v.UT=Object.assign({},UT)}catch(e){}}return _js.call(this,v,...a)};
 const _lr=window.loadRoom;window.loadRoom=function(d){if(d&&d.UT&&!window.__opsClone){Object.keys(d.UT).forEach(k=>{if(mtCache[k])return;const im=new Image();im.onload=()=>{regImage(k,im);UT[k]=d.UT[k]};im.src=d.UT[k]})}return _lr(d)};
 // ---------- بانل ----------

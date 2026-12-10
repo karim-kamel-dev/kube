@@ -3,7 +3,7 @@
 if(window.navApi||typeof cam==='undefined'||typeof THREE==='undefined')return;
 const W=80,C=W/2,R=29,NS='http://www.w3.org/2000/svg';
 const el=document.createElement('div');el.id='rs-nav';
-const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+W);svg.setAttribute('width',W);svg.setAttribute('height',W);el.appendChild(svg);
+const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+W);svg.setAttribute('width',String(W));svg.setAttribute('height',String(W));el.appendChild(svg);
 const AX=[{k:'X',v:new THREE.Vector3(1,0,0),c:'#e05a5a',n:'X'},{k:'Y',v:new THREE.Vector3(0,1,0),c:'#7ec24a',n:'Y'},{k:'Z',v:new THREE.Vector3(0,0,1),c:'#5b9bf0',n:'Z'}];
 const items=[];
 function snap(d){
@@ -17,7 +17,7 @@ function snap(d){
 AX.forEach(a=>{[1,-1].forEach(s=>{
  const g=document.createElementNS(NS,'g');g.style.cursor='pointer';
  const ln=document.createElementNS(NS,'line');ln.setAttribute('stroke',a.c);ln.setAttribute('stroke-width','2');ln.setAttribute('stroke-linecap','round');
- const ci=document.createElementNS(NS,'circle');ci.setAttribute('r',s>0?8.5:7);ci.setAttribute('fill',s>0?a.c:'none');ci.setAttribute('stroke',a.c);ci.setAttribute('stroke-width','2');
+ const ci=document.createElementNS(NS,'circle');ci.setAttribute('r',String(s>0?8.5:7));ci.setAttribute('fill',s>0?a.c:'none');ci.setAttribute('stroke',a.c);ci.setAttribute('stroke-width','2');
  const tx=document.createElementNS(NS,'text');tx.textContent=s>0?a.n:'';tx.setAttribute('text-anchor','middle');tx.setAttribute('dominant-baseline','central');tx.setAttribute('font-size','10.5');tx.setAttribute('font-weight','700');tx.setAttribute('fill','#0b0c0e');tx.style.pointerEvents='none';
  const ht=document.createElementNS(NS,'circle');ht.setAttribute('r','15');ht.setAttribute('fill','rgba(0,0,0,0)');
  g.append(ln,ci,tx,ht);svg.appendChild(g);

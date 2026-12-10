@@ -72,18 +72,18 @@ function buildSide(){
  const btns=[...k.querySelectorAll(':scope>button')];if(!btns.length)return false;
  const name=k.querySelector(':scope>b');
  const hd=document.createElement('div');hd.className='kk-sh';
- const col=document.createElement('button');col.className='kk-col';col.dataset.noTr=1;col.title='طي / فتح';col.innerHTML=I.chevD;
+ const col=document.createElement('button');col.className='kk-col';col.dataset.noTr='1';col.title='طي / فتح';col.innerHTML=I.chevD;
  col.onclick=e=>{e.stopPropagation();cfg.min=!cfg.min;save();paintSide()};
  hd.appendChild(col);
  if(name)hd.appendChild(name);
- const cl=document.createElement('button');cl.className='kk-cl';cl.dataset.noTr=1;cl.title='إغلاق';cl.innerHTML=I.x;
+ const cl=document.createElement('button');cl.className='kk-cl';cl.dataset.noTr='1';cl.title='إغلاق';cl.innerHTML=I.x;
  cl.onclick=e=>{e.stopPropagation();closeSide()};
  hd.appendChild(cl);
  const body=document.createElement('div');body.className='kk-sb';
  const AR={'⟲':'لف شمال','⟳':'لف يمين','＋':'كبّر','－':'صغّر','🎨':'لون','🗑':'حذف','↶':'تراجع','↷':'إعادة'};
  btns.forEach(b=>{body.appendChild(b)});
  setLabels();
- k.appendChild(hd);k.appendChild(body);k.dataset.kk=1;
+ k.appendChild(hd);k.appendChild(body);k.dataset.kk='1';
  paintSide();return true;
 }
 function paintSide(){
@@ -111,7 +111,7 @@ function tlInject(){
  bar.classList.add('kk-tl');
  const top=bar.firstElementChild;if(!top||top.nodeType!==1)return;
  if(!top.querySelector('.kk-tlb')){
-  const cb=document.createElement('button');cb.className='kk-tlb';cb.dataset.noTr=1;cb.title='طي / توسيع التايم لاين';
+  const cb=document.createElement('button');cb.className='kk-tlb';cb.dataset.noTr='1';cb.title='طي / توسيع التايم لاين';
   cb.innerHTML=cfg.tlmin?I.chevU:I.chevD;
   cb.onclick=()=>{cfg.tlmin=!cfg.tlmin;save();applyTl();cb.innerHTML=cfg.tlmin?I.chevU:I.chevD};
   top.insertBefore(cb,top.firstChild);

@@ -37,10 +37,10 @@ function build(){
  if(document.getElementById('kk-xf'))return true;
  bar=document.createElement('div');bar.id='kk-xf';
  [['move','نقل بالسحب',IC.move],['rot','تدوير',IC.rot],['scl','تحجيم',IC.scl]].forEach(([m,t,i])=>{
-  const b=document.createElement('button');b.dataset.m=m;b.innerHTML=i;b.title=t;b.dataset.noTr=1;b.onclick=()=>{mode=m;save();paint()};bar.appendChild(b)});
+  const b=document.createElement('button');b.dataset.m=m;b.innerHTML=i;b.title=t;b.dataset.noTr='1';b.onclick=()=>{mode=m;save();paint()};bar.appendChild(b)});
  const sep=document.createElement('div');sep.className='sep';bar.appendChild(sep);
- const sb=document.createElement('button');sb.id='kk-snap';sb.innerHTML=IC.snap;sb.title='سناب (شبكة 25سم · 15° · 0.1)';sb.dataset.noTr=1;sb.onclick=()=>{snapOn=!snapOn;save();paint()};bar.appendChild(sb);
- const mb=document.createElement('div');mb.id='kk-mesh';mb.innerHTML=IC.warn+'<span id="kk-mt">ميش</span>';mb.dataset.noTr=1;mb.title='وضع تعديل الميش شغال';top.appendChild(mb);
+ const sb=document.createElement('button');sb.id='kk-snap';sb.innerHTML=IC.snap;sb.title='سناب (شبكة 25سم · 15° · 0.1)';sb.dataset.noTr='1';sb.onclick=()=>{snapOn=!snapOn;save();paint()};bar.appendChild(sb);
+ const mb=document.createElement('div');mb.id='kk-mesh';mb.innerHTML=IC.warn+'<span id="kk-mt">ميش</span>';mb.dataset.noTr='1';mb.title='وضع تعديل الميش شغال';top.appendChild(mb);
  top.appendChild(bar);pillTitle();paint();return true}
 function paint(){
  if(bar)[...bar.querySelectorAll('button[data-m]')].forEach(b=>b.classList.toggle('on',b.dataset.m===mode));

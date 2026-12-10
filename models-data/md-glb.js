@@ -198,8 +198,8 @@ async function exportUSDZ(){
 // ---------- الأزرار: كلها جنب زرار GLB بنفس الشكل ----------
 const dl=$('del');
 [['📦 OBJ',exportOBJ],['📦 STL',exportSTL],['📦 GLTF',exportGLTF],['📦 PLY',exportPLY],['📦 USDZ',exportUSDZ]].forEach(([label,fn])=>{
- const bt=document.createElement('button');bt.textContent=label;
- bt.onclick=async()=>{if(bt.disabled)return;bt.disabled=true;try{await fn()}catch(e){note('فشل التصدير: '+(e&&e.message||e))}finally{bt.disabled=false}};
+ const bt=document.createElement('button');bt.textContent=String(label);
+ bt.onclick=async()=>{if(bt.disabled)return;bt.disabled=true;try{await /** @type {Function} */(fn)()}catch(e){note('فشل التصدير: '+(e&&e.message||e))}finally{bt.disabled=false}};
  dl.parentNode.insertBefore(bt,dl);
 });
 const b=document.createElement('button');b.textContent='📦 GLB';dl.parentNode.insertBefore(b,dl);

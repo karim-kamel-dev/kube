@@ -26,12 +26,90 @@ const ORDER = [
   "md-ops", "md-qx", "md-fm", "md-lim", "md-ak", "md-gi", "md-sv", "md-savegeo",
   "md-glb", "md-st", "md-pm", "md-fx", "md-cam", "md-tl", "md-pa",
   "md-sp", "md-car", "md-seat", "md-ui", "md-i18n-d1", "md-shell", "md-shell3", "md-perf",
+  // libraries that were in the repo and in nobody's chain: md-mods is the modifier stack engine
+  // (window.Mods) and md-ccsurf is the Catmull-Clark evaluator (window.CC) that feeds it. Both are
+  // plain functions with no DOM and no THREE, so inlining them costs one parse and nothing else.
+  "md-mods", "md-ccsurf", "md-modpanel",
 ];
 const MEMBERS = new Set(ORDER.map((n) => n + ".js"));
+
+// A module file that nothing loads is the fault that cost days: it sits in the repo, it never runs, and
+// nothing anywhere says so. Before writing anything, walk models-data and refuse the build while a
+// module-shaped file is in nobody's hands - not the startup chain, not a lazy loader, not a data pack.
+// Files that are loaded on demand by name count as loaded; the ones that are neither are the fault.
+// md-w* are the WG[] blobs: unreferenced data, left in the repo untouched on the owner's instruction.
+// They are data, not modules, so they are not a reason to refuse a build.
+const DATA_PACK = [/^md-[ktnow]\d-\d+\.js$/, /^md-\d+\.js$/, /^md-w\d+\.js$/, /^cpd-.+-\d+\.js$/, /^pmd-.+-\d+\.js$/,
+  /^md-a\d+-\d+\.js$/, /^md-p\d+-\d+\.js$/, /^md-c\d\.js$/, /^md-t\d+-\d+\.js$/];
+// ORDER is the one list that decides what loads. Everything else on disk has to be filed under exactly
+// one heading below, so a module can never move between "bundled" and "fetched by name" without a line
+// in this file changing. Before this, a module's own hand-written loader line counted as "referenced"
+// and the build stayed quiet while ORDER no longer bundled it - the same module then loaded twice or
+// from the network instead, decided by a tail nobody read.
+//
+// Loaded on demand by the page or by another module, measured in the network log of the real page
+// (31 files requested at runtime, these 25 of them md-* modules that are not in ORDER).
+const LAZY = new Set([
+  "md-cache.js", "md-cine.js", "md-cmove.js", "md-decal.js", "md-edit.js", "md-follow.js", "md-gizmo.js",
+  "md-glass.js", "md-hit.js", "md-i18n-d2.js", "md-i18n.js", "md-icons.js", "md-meas.js", "md-nav.js",
+  "md-outl.js", "md-pie.js", "md-rig.js", "md-save.js", "md-side.js", "md-skin.js", "md-small.js",
+  "md-thumbs.js", "md-vmode.js", "md-wx.js", "md-xform.js",
+]);
+// Fetched by md-glb.js the first time a file is exported. Not in the runtime log because nothing exported.
+const ON_DEMAND = new Set(["md-fflate.js", "md-glbex.js", "md-objex.js", "md-plyex.js", "md-stlex.js", "md-usdzex.js"]);
+// Page tooling and the bundles themselves: entry points, not modules in the chain.
+const ENTRY = new Set(["kk-diag.js", "kk-steps.js", "kk-toolstrip.js", "kk-start-1.js", "kk-start-2.js", "kk-start-3.js"]);
+const DELIBERATE = {
+  "md-kw.js": "not loaded on purpose: it calls loadGz(), which is defined nowhere in the repo",
+};
+function stop(lines) {
+  lines.forEach((l) => console.error(l));
+  process.exit(3);
+}
+function auditDisk() {
+  const dir = path.join(ROOT, "models-data");
+  const all = fs.readdirSync(dir).filter((f) => f.endsWith(".js"));
+  const corpus = [];
+  all.forEach((f) => { try { corpus.push(fs.readFileSync(path.join(dir, f), "utf8")); } catch (e) {} });
+  PAGES_ALL.forEach((f) => { try { corpus.push(fs.readFileSync(f, "utf8")); } catch (e) {} });
+  const text = corpus.join("\n");
+  const referenced = (f) => text.split(f).length > 1;
+  const unknown = [], missing = [], both = [];
+  all.forEach((f) => {
+    const inOrder = MEMBERS.has(f);
+    const lazy = LAZY.has(f), onDemand = ON_DEMAND.has(f);
+    if (inOrder && (lazy || onDemand)) { both.push(f); return; }
+    if (inOrder || f in DELIBERATE || ENTRY.has(f)) return;
+    if (DATA_PACK.some((re) => re.test(f))) return;
+    if (lazy || onDemand) { if (!referenced(f)) missing.push(f); return; }
+    unknown.push(f);
+  });
+  if (both.length) stop(["refusing to build: filed as both bundled and loaded by name: " + both.sort().join(", ")]);
+  if (unknown.length) stop([
+    "refusing to build: " + unknown.length + " module file(s) are in nobody's list:",
+    ...unknown.sort().map((f) => "  models-data/" + f),
+    "Put it in ORDER to bundle it, or in LAZY / ON_DEMAND / DATA_PACK / DELIBERATE in this file with a reason.",
+  ]);
+  if (missing.length) stop([
+    "refusing to build: filed as loaded by name, but nothing in the repo names them:",
+    ...missing.sort().map((f) => "  models-data/" + f),
+  ]);
+  console.log("load list: " + MEMBERS.size + " bundled from ORDER, " + LAZY.size + " loaded by name, " +
+    ON_DEMAND.size + " fetched on export");
+  Object.keys(DELIBERATE).forEach((f) => console.log("skipped: " + f + " - " + DELIBERATE[f]));
+}
+const PAGES_ALL = [path.join(ROOT, "ready-room-v2.html"), path.join(ROOT, "ready-room-lab.html")];
+auditDisk();
 
 // Three files, not one: each part can download while the previous one is still
 // executing, so the CPU work overlaps the network instead of waiting for the
 // whole chain to arrive. Split by size, at module boundaries.
+// The part boundaries are the only other names in this file, and they are names inside ORDER, so a
+// module added or removed from ORDER moves nothing else. A boundary that is not in ORDER would slice
+// at -1 and silently drop a part, so it stops the build instead.
+["md-fx", "md-ui"].forEach((m) => {
+  if (!ORDER.includes(m)) stop(["refusing to build: part boundary " + m + " is not in ORDER"]);
+});
 const PARTS = [
   ORDER.slice(0, ORDER.indexOf("md-fx") + 1),   // md-mdl .. md-fx
   ORDER.slice(ORDER.indexOf("md-fx") + 1, ORDER.indexOf("md-ui") + 1), // md-cam .. md-ui
@@ -57,22 +135,93 @@ function stripLoader(src, name, file) {
   return src;
 }
 
+// The census goes at the end of the last part. Every module above pushed its own name as it ran, so the
+// page can compare what ran against what was built and say out loud when the two differ. This is the
+// replacement for "one hand-maintained tail decides what loads, and a miss is silent": a miss now shows
+// as a red line on the phone and an error in the console, and the two libraries that feed the modifier
+// stack are checked by name because a library with no caller looks exactly like a missing one.
+function census() {
+  const names = JSON.stringify(ORDER);
+  return [
+    "",
+    "/* ==== generated by tools/bundle-startup.js: the module census ==== */",
+    "window.__kkModExpect=" + names + ";",
+    "(function(){",
+    " var EXPECT=window.__kkModExpect||[];",
+    " var LIB=[['Mods','md-mods.js'],['CC','md-ccsurf.js']];",
+    " function audit(){",
+    "  var ran=window.__kkMod||[];",
+    "  var missing=EXPECT.filter(function(n){return ran.indexOf(n)<0});",
+    "  var libs=LIB.filter(function(p){return !window[p[0]]}).map(function(p){return p[1]});",
+    "  window.__kkModAudit={ok:!missing.length&&!libs.length,ran:ran.slice(),missing:missing,libs:libs};",
+    "  if(!missing.length&&!libs.length)return true;",
+    "  var msg='موديولات مش محمّلة: '+missing.concat(libs).join(', ');",
+    "  try{console.error('[kube] '+msg)}catch(e){}",
+    "  try{var d=document.getElementById('kkModBadge');",
+    "   if(!d){d=document.createElement('div');d.id='kkModBadge';",
+    "    d.style.cssText='position:fixed;left:8px;right:8px;top:calc(150px + env(safe-area-inset-top));z-index:99999;background:#7a1010;color:#fff;border-radius:10px;padding:8px 10px;font:12px/1.5 system-ui;pointer-events:none;box-shadow:0 6px 20px #000a';",
+    "    document.body.appendChild(d)}",
+    "   d.textContent=msg;",
+    "  }catch(e){}",
+    "  return false;",
+    " }",
+    " window.__kkModAuditNow=audit;",
+    " setTimeout(audit,1200);setTimeout(audit,4000);setTimeout(audit,9000);",
+    " if(document.readyState==='complete')setTimeout(audit,800);",
+    " else try{window.addEventListener('load',function(){setTimeout(audit,800)})}catch(e){}",
+    "})();",
+    ";",
+    "",
+  ].join("\n");
+}
+
+// Every page must list exactly the parts ORDER produces: no more (a part that does not exist is a 404)
+// and no fewer (a part left out is a chain that stops halfway). This is what makes the page's script
+// tags a checked consequence of ORDER instead of a second hand-written list that can drift.
+function auditPages() {
+  PAGES_ALL.forEach((f) => {
+    let t = "";
+    try { t = fs.readFileSync(f, "utf8"); } catch (e) { return; }
+    const listed = new Set((t.match(/kk-start-\d+\.js/g) || []).map((s) => s.replace(/\.js$/, "")));
+    const want = new Set(PARTS.map((_, i) => "kk-start-" + (i + 1)));
+    const extra = [...listed].filter((n) => !want.has(n));
+    const absent = [...want].filter((n) => !listed.has(n));
+    if (extra.length || absent.length) {
+      stop(["refusing to build: " + path.basename(f) + " does not list the parts ORDER produces.",
+        "  missing from the page: " + (absent.join(", ") || "none"),
+        "  listed but not built: " + (extra.join(", ") || "none")]);
+    }
+  });
+}
+auditPages();
+
 const bundles = PARTS.map((names, idx) => {
   const parts = [];
   let bytes = 0;
   for (const name of names) {
     const file = path.join(ROOT, "models-data", name + ".js");
+    // a module the ORDER names but the disk does not have is the loudest failure there is: stop here and
+    // say which file is missing, instead of writing a bundle that silently runs without it
+    if (!fs.existsSync(file)) {
+      console.error("stop: the load order names models-data/" + name + ".js and it is not on disk.\n" +
+        "The bundle was not written. Restore the file, or remove it from ORDER if it is gone for good.");
+      process.exit(3);
+    }
     let src = fs.readFileSync(file, "utf8");
     for (const m of MEMBERS) if (m !== name + ".js" && src.includes("models-data/" + m)) src = stripLoader(src, m, name + ".js");
     bytes += src.length;
-    parts.push("/* ==== models-data/" + name + ".js ==== */\n" + src.replace(/\s*$/, "") + "\n;\n");
+    parts.push("/* ==== models-data/" + name + ".js ==== */\n" + src.replace(/\s*$/, "") + "\n;\n" +
+      // the census: every bundled module says so after it runs, so a module that throws halfway or is
+      // dropped from the chain is visible instead of absent-and-silent
+      "try{(window.__kkMod=window.__kkMod||[]).push(\"" + name + "\")}catch(e){}\n");
   }
   const header =
     "/* kk-start-" + (idx + 1) + ".js - generated by tools/bundle-startup.js, do not edit by hand.\n" +
     "   Part " + (idx + 1) + " of " + PARTS.length + ", " + names.length + " md-* modules: " + names[0] + " .. " + names[names.length - 1] + ".\n" +
     "   Each module also exists on its own under models-data/; this file is the\n" +
     "   concatenation, with the next-module loaders stripped. */\n";
-  return { idx, out: header + parts.join(""), bytes, names };
+  const tail = idx === PARTS.length - 1 ? census() : "";
+  return { idx, out: header + parts.join("") + tail, bytes, names };
 });
 
 // one generated version for both pages and for every module URL: a short hash of the three bundles plus
@@ -148,6 +297,16 @@ if (!process.argv.includes("--force")) {
     process.exit(2);
   }
 }
+// A bundled module must never also be fetched by name: that is the duplicate that made "which copy ran"
+// a question. Every module header comment carries its path, so the check skips those lines.
+bundles.forEach((b) => {
+  const dup = [];
+  b.out.split("\n").forEach((line) => {
+    if (/^\/\* ==== models-data\//.test(line.trim())) return;
+    MEMBERS.forEach((m) => { if (line.indexOf("models-data/" + m) >= 0) dup.push("kk-start-" + (b.idx + 1) + ".js still fetches " + m); });
+  });
+  if (dup.length) stop(["refusing to write: a bundled module is also loaded by name:", ...dup.slice(0, 10)]);
+});
 bundles.forEach((b) => fs.writeFileSync(OUTS[b.idx], b.out));
 PAGES.forEach((f) => { let t = ""; try { t = fs.readFileSync(f, "utf8"); } catch (e) { return; } const n = stamp(HASHV, t); if (n !== t) fs.writeFileSync(f, n); });
 console.log("wrote " + bundles.length + " bundles: " + bundles.map((b) => "kk-start-" + (b.idx + 1) + ".js " + b.out.length + "B/" + b.names.length + " files").join(", ") + " v=" + HASHV);

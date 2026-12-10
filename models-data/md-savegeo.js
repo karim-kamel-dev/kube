@@ -6,6 +6,54 @@ if(window.__kkSaveGeo)return;window.__kkSaveGeo=1;
 const ms=o=>{const a=[];try{o.traverse(x=>{if(x.isMesh&&!x.userData.shadow&&x.geometry)a.push(x)})}catch(e){}return a};
 const round=a=>{const b=new Float64Array(a.length);for(let i=0;i<a.length;i++)b[i]=Math.round(a[i]*1e5)/1e5;return Array.from(b)};
 let done=false;
+/* The registry these five fields register into. It was referenced on every line below and defined
+   nowhere in the repo, so reg() returned on its first line every time and not one of the five ever
+   reached a save file. It lives here, next to its only users. */
+const FIELDS=[];
+window.sceneField=function(key,h){
+ if(!key||!h)return;
+ if(FIELDS.some(f=>f.key===key))return;
+ FIELDS.push({key:key,save:h.save,load:h.load});
+};
+window.kkSceneFields=()=>FIELDS.map(f=>f.key);
+/* Save side: items[i].ext.<key>, which is the shape this file was written for. A field is written only
+   when its save() returns something, so an object with no edit geometry costs nothing, and a save from
+   before this existed has no ext at all and loads exactly as it did. */
+const _js=JSON.stringify;
+JSON.stringify=function(v,...a){
+ if(v&&typeof v==='object'&&Array.isArray(v.items)&&v.W!==undefined&&!window.__opsClone){
+  try{
+   let k=0;
+   v.items.forEach(it=>{
+    if(!it||it.pk||it.ck)return;
+    const o=items[k++];if(!o)return;
+    let ext=null;
+    FIELDS.forEach(f=>{try{const val=f.save(o);if(val!==undefined)(ext||(ext={}))[f.key]=val}catch(e){}});
+    if(ext)it.ext=Object.assign(it.ext||{},ext);
+   });
+  }catch(e){}
+ }
+ return _js.call(this,v,...a);
+};
+const _lr=window.loadRoom;
+window.loadRoom=function(d){
+ const r=_lr.apply(this,arguments);
+ try{
+  if(d&&Array.isArray(d.items)){
+   let k=0;
+   d.items.forEach(it=>{
+    if(!it||it.pk||it.ck)return;
+    const o=items[k++];if(!o||!it.ext)return;
+    FIELDS.forEach(f=>{
+     const val=it.ext[f.key];
+     if(val===undefined||typeof f.load!=='function')return;
+     try{f.load(o,val)}catch(e){}
+    });
+   });
+  }
+ }catch(e){}
+ return r;
+};
 function reg(){
 if(done||typeof window.sceneField!=='function')return;done=true;
 window.sceneField('grp',{

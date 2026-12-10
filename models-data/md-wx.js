@@ -205,7 +205,7 @@ function build(){pd.innerHTML='';
  el('b',0,'💨 هوا');
  sld('قوة',()=>WX.wind.k,v=>WX.wind.k=v,0,1,.02);
  sld('اتجاه',()=>WX.wind.dir,v=>WX.wind.dir=v,0,359,1);
- const ar=el('div','display:flex;gap:4px');[['⬅',270],['⬆',0],['➡',90],['⬇',180]].forEach(([s,d])=>{const b=el('button','flex:1;padding:4px',s,ar);b.onclick=()=>{WX.wind.dir=d;build()}});
+ const ar=el('div','display:flex;gap:4px');[['⬅',270],['⬆',0],['➡',90],['⬇',180]].forEach(([s,d])=>{const b=el('button','flex:1;padding:4px',s,ar);b.onclick=()=>{WX.wind.dir=+d;build()}});
  el('div','font-size:11px;color:#9ab','الهوا بيحرّك المطر والتلج وكل اللي تحت:');
  const pr=el('div','display:grid;grid-template-columns:1fr 1fr;gap:4px');
  [['📄 ورق','paper'],['🍂 ورق شجر','leaf'],['🛍 أكياس نايلون','bag'],['💇 شعر الشخصيات','hair']].forEach(([l,k])=>{const b=el('button','padding:6px;font-size:12px',l,pr);b.style.background=WX.props[k]?'#2b6a3a':'';b.onclick=()=>{WX.props[k]=WX.props[k]?0:1;if(!WX.props[k]&&k!=='hair')MESH[k].visible=false;build()}});

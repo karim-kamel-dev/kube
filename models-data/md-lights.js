@@ -47,7 +47,7 @@ function render(){pd.innerHTML='';
  {const pl=o.userData.pl;const cur=()=>Math.round((o.userData.base!=null?o.userData.base:pl.intensity)*10)/10;
   const si=slider('الشدة',cur,v=>{pl.intensity=v;o.userData.base=v;o.userData.last=v},0,8,.1);
   if(si){const iv=setInterval(()=>{if(pd.style.display!=='flex'||!si.isConnected){clearInterval(iv);return}
-   if(document.activeElement!==si){const v=cur();if(+si.value!==v)si.value=v}},400)}}
+   if(document.activeElement!==si){const v=cur();if(+si.value!==v)si.value=String(v)}},400)}}
  slider('رعشة',()=>lk.f,v=>lk.f=v,0,1,.05);
  {const HH=()=>(window.RH?RH():0),WW=()=>(window.RW?RW():0)/2,LL=()=>(window.RL?RL():0)/2;let ys;const sy=(y)=>{o.position.y=o.userData.y=y;if(ys&&ys.value!=y)ys.value=y};
   slider('↔ يمين/شمال',()=>o.position.x,v=>{o.position.x=v},-WW(),WW(),.05);
@@ -56,7 +56,7 @@ function render(){pd.innerHTML='';
   const lb=document.createElement('button');lb.textContent='⬇ نزّلها لنص الارتفاع';lb.onclick=()=>{sy(Math.min(1,HH()/2));render()};pd.appendChild(lb)}
  if(o.userData.pl.isSpotLight){const sp=o.userData.pl;slider('زاوية',()=>lk.a,v=>{lk.a=v;sp.angle=v*Math.PI/180},8,80,1);slider('نعومة الحواف',()=>lk.p,v=>{lk.p=v;sp.penumbra=v},0,1,.05);
   const n=document.createElement('div');n.style.cssText='font-size:11px;color:#9ab';n.textContent='لف الكشاف بزرار الدوران ⟳ عشان يتحرك اتجاهه.';pd.appendChild(n)}
- const c=document.createElement('div');c.style.cssText='display:flex;flex-wrap:wrap;gap:3px';COL.forEach(([n,hx])=>{const b=document.createElement('button');b.textContent=n;b.style.cssText='font-size:11px;padding:3px 6px;border-bottom:3px solid #'+hx.toString(16).padStart(6,'0');b.onclick=()=>recolor(o,hx);c.appendChild(b)});pd.appendChild(c)}
+ const c=document.createElement('div');c.style.cssText='display:flex;flex-wrap:wrap;gap:3px';COL.forEach(([n,hx])=>{const b=document.createElement('button');b.textContent=String(n);b.style.cssText='font-size:11px;padding:3px 6px;border-bottom:3px solid #'+hx.toString(16).padStart(6,'0');b.onclick=()=>recolor(o,hx);c.appendChild(b)});pd.appendChild(c)}
 const b=document.createElement('button');b.id='lkopen';b.textContent='💡 مصابيح';const dl=$('del');dl.parentNode.insertBefore(b,dl);
 const actP=()=>{if(pd.style.display==='flex')pd.style.display='none';else{render();pd.style.display='flex'}};
 if(window.kkAct)window.kkAct['#lkopen']=actP;b.onclick=actP;

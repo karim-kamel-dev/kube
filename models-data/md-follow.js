@@ -16,7 +16,7 @@ function drive(){let ac=F.on?null:autoCar();if(ac){if(F.car!==ac||!wasAuto){F.ca
  if(lastPos&&dt>0){const s=Math.hypot(p.x-lastPos.x,p.z-lastPos.z)/dt;spd+=(Math.min(s,60)-spd)*Math.min(1,dt*6)}if(!lastPos)lastPos=new V3();lastPos.copy(p);
  if(snap){yawS=h;snap=0}else if(dt>0){let d=h-yawS;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;yawS+=d*(1-Math.exp(-dt/Math.max(.02,F.lag)))}
  const [m,sd]=curMode();let o;
- if(m==='chase')o=new V3(0,F.h,-F.dist);else if(m==='front')o=new V3(0,F.h*.6,F.dist);else if(m==='side')o=new V3(sd*F.dist,F.h*.55,0);else o=new V3(0,F.dist*1.5,-F.dist*.25);
+ if(m==='chase')o=new V3(0,F.h,-F.dist);else if(m==='front')o=new V3(0,F.h*.6,F.dist);else if(m==='side')o=new V3(+sd*F.dist,F.h*.55,0);else o=new V3(0,F.dist*1.5,-F.dist*.25);
  const R=new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),yawS);o.applyQuaternion(R);
  const cp=new V3(p.x+o.x,Math.max(.25,p.y+o.y),p.z+o.z);const la=new V3(p.x,p.y+.7,p.z).add(new V3(0,0,F.look*(m==='chase'?2:0)).applyQuaternion(R));
  if(F.shake){simT+=dt;const a=F.amp*(.25+Math.min(1,spd/12)*.75),s=simT;cp.x+=a*.03*(Math.sin(s*23)+Math.sin(s*37+1));cp.y+=a*.035*(Math.sin(s*29+2)+Math.sin(s*17));cp.z+=a*.02*Math.sin(s*31+3)}

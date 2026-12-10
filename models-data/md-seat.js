@@ -32,7 +32,7 @@ function seatUpdate(chG){const u=chG.userData,s=u.seat;if(!s)return;const car=s.
  const fy=d.R*.85,fz=d.hz+.4;
  ['l','r'].forEach(t=>{const fx=d.hx+(t==='l'?.2:-.2);ik(B['thigh_'+t],B['calf_'+t],B['foot_'+t],L(fx,fy,fz),L(fx,d.hy+.6,fz-.2))});
  prop.updateMatrixWorld(true);const sw=prop.userData.sw;
- [['l',1],['r',-1]].forEach(([t,sg])=>{const a=sg*Math.PI/2.4;const P=sw.localToWorld(new V(Math.sin(a)*.2,Math.cos(a)*.2,0));ik(B['upperarm_'+t],B['lowerarm_'+t],B['hand_'+t],P,P.clone().add(new V(0,-.5,0)).addScaledVector(new V(sg*.4,0,0).transformDirection(car.matrixWorld),1))})}
+ [['l',1],['r',-1]].forEach(([t,sg])=>{const a=+sg*Math.PI/2.4;const P=sw.localToWorld(new V(Math.sin(a)*.2,Math.cos(a)*.2,0));ik(B['upperarm_'+t],B['lowerarm_'+t],B['hand_'+t],P,P.clone().add(new V(0,-.5,0)).addScaledVector(new V(+sg*.4,0,0).transformDirection(car.matrixWorld),1))})}
 window.seatUpdate=seatUpdate;
 (function lp(){requestAnimationFrame(lp);for(let i=0;i<items.length;i++){const o=items[i];if(o.userData.seat){try{seatUpdate(o)}catch(e){}}}})();
 // ---------- واجهة ----------

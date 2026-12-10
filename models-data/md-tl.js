@@ -12,7 +12,7 @@ const keyMax=()=>{let m=0;try{m=Math.max(m,kfDur())}catch(e){}items.forEach(o=>{
 const END=()=>TL.e!=null?TL.e:Math.max(5,keyMax());
 const RNG=()=>Math.max(10,Math.ceil(Math.max(END(),keyMax())*1.15));
 function rows(){const r=[{id:'cam',lab:'🎥',keys:KF,cam:1}];const seen=new Set();
- const add=o=>{if(!o||seen.has(o))return;const a=o.userData.ak;if(a&&a.length&&r.length<5){seen.add(o);r.push({id:o.id,lab:o.userData.light?'💡':(o.userData.ch?'🧍':'◆'),keys:a,obj:o})}};
+ const add=o=>{if(!o||seen.has(o))return;const a=o.userData.ak;if(a&&a.length&&r.length<5){seen.add(o);r.push({id:o.id,lab:o.userData.light?'💡':(o.userData.ch?'🧍':'◆'),keys:a,obj:o,cam:0})}};
  add(sel);items.forEach(add);return r}
 let W=300,RG=10,P=null,els={};
 const x2t=x=>Math.round(((x-LBL)/Math.max(50,W-LBL)*RG)*10)/10,t2x=t=>LBL+t/RG*(W-LBL);
@@ -39,7 +39,7 @@ function build(){NS.innerHTML='';W=NS.clientWidth||innerWidth;RG=RNG();const E=E
  const rs=rows();rs.forEach(rw=>{const row=mk('div','position:relative;height:26px;margin-top:2px;background:#161c28;border-radius:4px');
   row.appendChild(mk('div','position:absolute;left:2px;top:3px;width:'+(LBL-6)+'px;font-size:15px;text-align:center',rw.lab));
   rw.keys.forEach((k,i)=>{const on=TL.sel&&TL.sel.k===k;const d=mk('div','position:absolute;left:'+(t2x(k.t)-9)+'px;top:3px;width:18px;height:20px;line-height:20px;text-align:center;font-size:17px;color:'+(on?'#ffd23a':'#6cf')+';cursor:grab;touch-action:none',on?'◆':'◇');
-   d.onpointerdown=e=>{e.stopPropagation();TL.sel={k,rw};P={k:'key',key:k,rw,moved:0};d.setPointerCapture(e.pointerId);if(rw.obj&&sel!==rw.obj)try{select(rw.obj)}catch(_){}build2(d)};
+   d.onpointerdown=e=>{e.stopPropagation();TL.sel={k,rw};P={k:'key',key:k,rw,moved:0};d.setPointerCapture(e.pointerId);if(rw.obj&&sel!==rw.obj)try{/** @type {any} */(select).apply(null,[rw.obj])}catch(_){}build2()};
    d.onpointermove=e=>{if(!P||P.key!==k)return;const t=Math.max(0,x2t(e.clientX-NS.getBoundingClientRect().left));if(t!==k.t){k.t=t;P.moved=1;d.style.left=(t2x(t)-9)+'px';setT(t);tick()}};
    d.onpointerup=d.onpointercancel=()=>{if(P&&P.moved){rw.keys.sort((a,b)=>a.t-b.t);if(rw.cam)try{kfRender()}catch(_){}}P=null;build()};
    row.appendChild(d)});box.appendChild(row)});

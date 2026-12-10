@@ -64,10 +64,10 @@ function doText(n){
 function doEl(e){if(e.nodeType!==1)return;for(const a of ATT){const v=e.getAttribute(a);if(v==null)continue;let o=AO.get(e);if(!o){o={};AO.set(e,o)}
   if(o[a]&&o[a].t===v)continue;if(!AR.test(v))continue;const t=tr(v);o[a]={o:v,t};if(t!==v)e.setAttribute(a,t)}}
 function walk(root){if(!root)return;if(root.nodeType===3){doText(root);return}if(root.nodeType!==1)return;doEl(root);
- const w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.nodeType===3)doText(n);else doEl(n)}}
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(n.nodeType===3)doText(n);else doEl(n)}}
 function revert(){ // re-apply for current language from originals
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);let n;
- while(n=w.nextNode()){if(n.nodeType===3){if(TO.has(n)){const o=TO.get(n),t=tr(o);LAST.set(n,t);if(n.data!==t)n.data=t}}
+ while((n=w.nextNode())){if(n.nodeType===3){if(TO.has(n)){const o=TO.get(n),t=tr(o);LAST.set(n,t);if(n.data!==t)n.data=t}}
   else{const o=AO.get(n);if(o)for(const a in o){const t=tr(o[a].o);o[a].t=t;n.setAttribute(a,t)}}}}
 const mo=new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')doText(m.target);else if(m.type==='attributes'){const o=AO.get(m.target);const v=m.target.getAttribute(m.attributeName);if(!(o&&o[m.attributeName]&&o[m.attributeName].t===v))doEl(m.target)}else m.addedNodes.forEach(walk)}});
 function apply(){const h=document.documentElement;h.lang=BCP[cur];h.dir=cur==='ar'?'rtl':'ltr';
@@ -78,7 +78,7 @@ function set(l){if(!CODES.includes(l))return;cur=l;chosen=true;try{localStorage.
 const t0=document.title;
 window.kuT={LANGS,cur:()=>cur,set,tr,detect,chosen:()=>chosen,
  add(o){for(const l in o){if(!D[l])continue;for(const k in o[l])if(D[l][k]==null)D[l][k]=o[l][k];delete rx[l]}revert()},
- orig(el){let s='';const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())s+=TO.has(n)?TO.get(n):n.data;return s}};
+ orig(el){let s='';const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))s+=TO.has(n)?TO.get(n):n.data;return s}};
 function start(){document.documentElement.dir=cur==='ar'?'rtl':'ltr';mo.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATT});walk(document.body);apply();try{document.title=tr(t0)}catch(e){}}
 if(document.body)start();else addEventListener('DOMContentLoaded',start);
 })();

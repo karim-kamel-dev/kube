@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "strict": false,
+    "types": []
+  },
+  "include": ["models-data/*.js", "tools/*.js", "tools/*.d.ts"],
+  "exclude": ["node_modules", "models-data/kk-start-1.js", "models-data/kk-start-2.js", "models-data/kk-start-3.js"]
+}

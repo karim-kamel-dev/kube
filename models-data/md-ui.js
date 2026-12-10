@@ -1,6 +1,6 @@
 (function(){
 if(window.kuApi)return;
-const LS='kk_ui',SW=[['أزرق',220,100],['سماوي',187,90],['أخضر',145,70],['أصفر',45,95],['برتقالي',22,95],['أحمر',355,85],['وردي',322,80],['بنفسجي',268,80]];
+const LS='kk_ui',SW=/** @type {Array<[string,number,number]>} */([['أزرق',220,100],['سماوي',187,90],['أخضر',145,70],['أصفر',45,95],['برتقالي',22,95],['أحمر',355,85],['وردي',322,80],['بنفسجي',268,80]]);
 let st={mode:'A',sw:0,L:60,grad:false,selbar:true,icons:false,small:false,rec:[]};
 try{Object.assign(st,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
@@ -110,7 +110,7 @@ function tbtn(t,p){const b=$('button',0,p,`<i>${t[0]}</i><span class="kl">${t[1]
 function showGrid(g,btn){const was=btn&&btn.classList.contains('cur');close();if(was)return;grid.innerHTML='';if(st.mode==='A')$('h4',0,grid,g[2]);(g[0]==='edit'?EDIT.map(x=>['','','']).length&&g[3]:g[3]).forEach(t=>tbtn(t,grid));grid.classList.add('show');if(btn)btn.classList.add('cur','on')}
 const GE=['edit','✏️','تعديل',EDIT];
 function build(){dock.innerHTML='';tabs.innerHTML='';rail.innerHTML='';
-[['➕','إضافة',()=>G[0]],['✏️','تعديل',()=>GE],['🎞','حركة',()=>G[1]]].forEach(([i,l,f])=>{const b=$('button',0,dock,`<i>${i}</i><span>${l}</span>`);b.onclick=()=>showGrid(f(),b)});
+[['➕','إضافة',()=>G[0]],['✏️','تعديل',()=>GE],['🎞','حركة',()=>G[1]]].forEach(([i,l,f])=>{const b=$('button',0,dock,`<i>${i}</i><span>${l}</span>`);b.onclick=()=>showGrid(/** @type {any} */(f)(),b)});
 const mb=$('button',0,dock,'<i>☰</i><span>المزيد</span>');mb.onclick=()=>{const w=sheet.classList.contains('show');close();if(!w){mk();sheet.classList.add('show');mb.classList.add('cur','on')}};
 G.forEach(g=>{const b=$('button',0,tabs,`<i>${g[1]}</i><span>${g[2]}</span>`);b.onclick=()=>showGrid(g,b);const r=$('button',0,rail,g[1]);r.title=g[2];r.onclick=()=>showGrid(g,r)});
 const p=$('button','plus',rail,'＋');rail.insertBefore(p,rail.firstChild);p.onclick=()=>showGrid(G[0],p);
@@ -166,7 +166,7 @@ h.onpointermove=ev=>{if(!d)return;if(!e.classList.contains('ku-dragged')){e.clas
 h.onpointerup=()=>{d=false}}}
 return n}
 function tick(){const t=cur();kbar.style.display=(t&&st.selbar)?'flex':'none';if(t)sname.textContent=(t.userData&&(t.userData.name||t.userData.label))||t.name||'عنصر محدد';
-const tl=find('~تايم لاين');if(tl&&!tl.dataset.ku){tl.dataset.ku=1;tl.style.display='none'}
+const tl=find('~تايم لاين');if(tl&&!tl.dataset.ku){tl.dataset.ku='1';tl.style.display='none'}
 const cn=cards();if(cn>(window.__kuCn|0)){grid.classList.remove('show');sheet.classList.remove('show')}window.__kuCn=cn}
 if(document.getElementById('W'))mkRoom();else setTimeout(mkRoom,1500);
 build();paint();setInterval(tick,300);
