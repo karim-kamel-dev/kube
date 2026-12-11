@@ -22,7 +22,7 @@ function uiWrap(){
   UIW.style.cssText='position:fixed;top:0;left:0;z-index:70;pointer-events:none';
   document.body.appendChild(UIW);
   if(!document.getElementById('ui-scale-css')){const st=document.createElement('style');st.id='ui-scale-css';
-   st.textContent='#ui-scale>#rs,#ui-scale>#ku{pointer-events:none}#ui-scale>#rs *,#ui-scale>#ku *{pointer-events:auto}'+
+   st.textContent='#ui-scale>*{pointer-events:auto}#ui-scale>#rs,#ui-scale>#ku{pointer-events:none}#ui-scale>#rs *,#ui-scale>#ku *{pointer-events:auto}'+
    '#ui-scale #rs-modes,#ui-scale #rs-tabs,#ui-scale #rs-vm{scroll-snap-type:x proximity;scrollbar-width:none}'+
    '#ui-scale #rs-modes>*,#ui-scale #rs-tabs>*,#ui-scale #rs-vm>*{scroll-snap-align:start}'+
    '#rs-tabs[data-icononly] button span{display:none}#rs-tabs[data-icononly] button{font-size:20px;gap:0}'+
@@ -48,8 +48,8 @@ function fitStrip(e){
   bs.forEach((b,k)=>{b.style.paddingInline=Math.max(0,bp[k]-i*3)+'px'})}
  // وبعد كده نصغّر خط الأزرار نص نقطة كل خطوة: الشريط على ١٣٠٪ لسه مقروء، وبيدخل كله
  const fs=bs.map(b=>parseFloat(getComputedStyle(b).fontSize)||11);
- for(let i=1;i<=3&&e.scrollWidth>e.clientWidth-3;i++){
-  bs.forEach((b,k)=>{b.style.fontSize=Math.max(8,fs[k]-i*0.5)+'px'})}
+ for(let i=1;i<=5&&e.scrollWidth>e.clientWidth-3;i++){
+  bs.forEach((b,k)=>{b.style.fontSize=Math.max(9,fs[k]-i*0.5)+'px'})}
  if(e.scrollWidth>e.clientWidth-3)e.style.overflowX='auto';
 }
 function applyUIScale(){
@@ -60,6 +60,8 @@ function applyUIScale(){
  w.style.width=v===1?'100%':(100/v)+'%';w.style.height=v===1?'100%':(100/v)+'%';
  w.style.transformOrigin=rtl?'top right':'top left';
  w.style.transform=v===1?'':'scale('+v+')';
+ // الشرايط اللي بتتحرك بالجافاسكريبت بتحسب مكانها من الشاشة، فلازم تتظبط تاني بعد أي تغيير مقياس
+ try{window.dispatchEvent(new Event('resize'))}catch(e){}
  // فوق ١٢٠٪ شريط التابات أيقونات بس (قرار كريم): التنقّل الأساسي يفضل ظاهر كله من غير سحب
  const tb=document.getElementById('rs-tabs');
  if(tb){if(v>1.2){tb.setAttribute('data-icononly','1');tb.style.gap='0px';tb.style.paddingInline='2px';
@@ -72,6 +74,9 @@ function applyUIScale(){
   else e.style.maskImage=''});
  // الإخفاء/التكبير بيغيّر المقاس بعد ما الشرايط تتملي، فإعادة الضبط بتتعاد بعد لحظة
  clearTimeout(window.__uiFitT);window.__uiFitT=setTimeout(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))},220);
+ // الخطوط بتوصل بعد أول رسم فالعرض الحقيقي بيزيد: إعادة ضبط بعد ما تحمّل
+ try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))});}catch(e){}
+ clearTimeout(window.__uiFitT2);window.__uiFitT2=setTimeout(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))},1400);
  UI_FIT.forEach(id=>{const e=document.getElementById(id);if(!e)return;fitStrip(e);
   // تلاشي خفيف على الحواف لما في محتوى زيادة، بدل القطع الحاد
   if(e.scrollWidth>e.clientWidth+1)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
