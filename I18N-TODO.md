@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 270 of 1593 Arabic strings have no English entry yet.
+Generated from the source modules. 217 of 1593 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -104,94 +104,32 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - <b>المعدّلات</b><button id="modx" class="px">×</button></div>
 - <div id="modempty" style="font-size:11px;color:#9ab">اختار مجسم الأول</div>
 
-## md-ops.js (6)
+## md-ops.js (1)
 
--  | تراجع: 
--  | منسوخ: 
-- اتنسخ 
-- صف: 
-- م على 
 - محدد: 
 
 ## md-pa.js (1)
 
 - المحدد هو اللي بيمشي على المسار (الكاميرا ثابتة). 
 
-## md-perf.js (5)
+## md-qed.js (2)
 
-- ) - ناقص: 
-- تعذر ربط السحب: 
-- تعذر لف دالة الرسم: 
-- حلقة الرسم مش مربوطة (
-- مفيش كانفس لربط السحب
-
-## md-pm.js (1)
-
-- 🏺 واقعي
-
-## md-qed.js (5)
-
--  مختار
 - <button id="qdun">↩ تراجع</button>
-- [kube] اتخطى مكعب شبكة محفوظ: الشكل ده اتشال من التطبيق
 - اختار حافة واحدة في نمط "حافة" الأول
-- 🔷 محرر الفيسات
 
-## md-qx.js (10)
+## md-qx.js (1)
 
--  / ضلوع مختارة: 
--  حافة
--  رأس
--  مجسمات
--  — فيسات مختارة: 
-- اتحدد 
-- اتدمج 
-- اتضم 
-- الجهة: 
 - شغالة على: 
-
-## md-render.js (12)
-
-- استوديو بني
-- استوديو صغير
-- بدون
-- رينهارد
-- سطر المقاس مش مفهوم
-- سينيون
-- شدة 
-- صيغة HDR مش مدعومة
-- محايد
-- مخزن فاضي
-- مش ملف HDR
-- مفيش رندرر
 
 ## md-rig.js (1)
 
 - مش لاقي أجزاء الجسم (دراع/رجل) 
 
-## md-save.js (22)
+## md-save.js (4)
 
--  · جلسة قبلها
--  بايت
--  كيلو
--  كيلو)
--  كيلو) — الأفضل تشاركه كملف
--  مش هيتحفظ — الموديلات المستوردة مش بتدخل الحفظ ولا الشير
--  من الجلسة دي + 
--  من اللي قبلها)</b>
--  موديل مستورد مش في الحفظ (
--  — ابقى استوردهم تاني بعد الفتح
--  — ترجعه؟
--  — ناقصها 
-- ) — المشهد الحالي زي ما هو
 - <b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة (آخر 
 - <div style="color:#8fa3bd">مفيش نسخ لسه — أول تعديل بيتحفظ لوحده.</div>
 - <span id="kksvnote" style="display:inline-block;margin:0 4px">💾 لسه</span>
-- ، 
-- مش عرفت أرجّع النسخة: 
-- مش عرفت أعمل اللينك: 
-- ✅ رجعت نسخة 
-- 💾 الحفظ رجع شغال 
 - 💾 فيه شغل محفوظ تلقائياً من 
 
 ## md-seat.js (1)
