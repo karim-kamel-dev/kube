@@ -60,6 +60,10 @@ function applyUIScale(){
  // فوق ١٢٠٪ شريط التابات أيقونات بس (قرار كريم): التنقّل الأساسي يفضل ظاهر كله من غير سحب
  const tb=document.getElementById('rs-tabs');
  if(tb){if(v>1.2)tb.setAttribute('data-icononly','1');else tb.removeAttribute('data-icononly')}
+ // شرايط الشيت (chips) بتسحب أفقي كمان: نفس التلاشي على الحافة
+ document.querySelectorAll('#ui-scale .ks-chips').forEach(e=>{
+  if(e.scrollWidth>e.clientWidth+1)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
+  else e.style.maskImage=''});
  UI_FIT.forEach(id=>{const e=document.getElementById(id);if(!e)return;fitStrip(e);
   // تلاشي خفيف على الحواف لما في محتوى زيادة، بدل القطع الحاد
   if(e.scrollWidth>e.clientWidth+1)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
