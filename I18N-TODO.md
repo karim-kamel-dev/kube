@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 749 of 1567 Arabic strings have no English entry yet.
+Generated from the source modules. 707 of 1572 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -291,30 +291,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - اتطبقت على 
 - صورتي 
 
-## md-follow.js (22)
+## md-follow.js (1)
 
-- اختار العربية الأول
-- البعد
-- تتبع
-- شدة الاهتزاز
-- شمال العربية
-- نعومة اللف
-- يمين العربية
 - ↔ الجنب: 
-- ↔ جنب
-- ⏺ التتبع: شغال
-- ⏺ التتبع: مقفول
-- ✂ قطع هنا بالزاوية دي (عند رأس التشغيل)
-- ⬆ فوق
-- 🎯 خد العربية المحددة
-- 💨 تراب خلف العجل
-- 📳 اهتزاز (تقريبي)
-- 🔄 قدام
-- 🗑 امسح القطعات
-- 🚗 خلف
-- 🛣 العربية على الأرض
-- 🤖 تلقائي مع مسار العربية: شغال
-- 🤖 تلقائي مع مسار العربية: مقفول
 
 ## md-gizmo.js (2)
 
@@ -325,7 +304,7 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - اتعلمت عربية: 
 
-## md-glb.js (20)
+## md-glb.js (9)
 
 -  اتحمل بس مش موجود
 -  عنصر (
@@ -334,18 +313,7 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 -  عنصر · PLY (
 -  عنصر · STL (
 -  عنصر · USDZ (
--  ما اتصدّرش (مصابيح/فيديو)
--  مش وصل
--  ملفات (
-- md-glbex.js اتحمل بس GLTFExporter مش موجود
-- md-glbex.js مش وصل
 - اتصدّر 
-- بيجهّز GLB…
-- بيجهّز GLTF…
-- بيجهّز OBJ…
-- بيجهّز PLY…
-- بيجهّز STL…
-- بيجهّز USDZ…
 - فشل التصدير: 
 
 ## md-hit.js (1)
@@ -519,16 +487,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - مش ملف HDR
 - مفيش رندرر
 
-## md-rig.js (8)
+## md-rig.js (1)
 
-- الشخصية دي فيها عضم أصلاً
-- العرض/الطول مش شبه T-pose (دراعين أفقيين)، النتيجة ممكن تبوظ
-- الكراكتر مالوش هيكل عضم
-- ده مش مجسم ثابت
-- لسه بتتحمّل
-- مجسم فاضي
 - مش لاقي أجزاء الجسم (دراع/رجل) 
-- مش لاقي أطراف الإيدين
 
 ## md-save.js (48)
 
@@ -581,12 +542,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🔗 اللينك (
 - 🕘 النسخ (
 
-## md-seat.js (4)
+## md-seat.js (1)
 
 - الشخصية: 
-- مفيش عربية في المشهد. ضيف واحدة من 🚗 عربيات
-- 🚘 ركّب في عربية
-- 🚪 نزّله من العربية
 
 ## md-shell.js (78)
 
