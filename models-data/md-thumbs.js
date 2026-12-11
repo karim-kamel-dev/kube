@@ -16,7 +16,7 @@ async function make(e){
  if(e.kind==='p'){const ab=await dressedBuf(e.i);return await new Promise((ok,no)=>new GLTFLoader().parse(ab,'',gl=>{const o=gl.scene;o.traverse(m=>{if(m.isSkinnedMesh)m.frustumCulled=false});const u=shoot(o);o.traverse(m=>{if(m.isMesh){m.geometry.dispose();const mt=m.material;(Array.isArray(mt)?mt:[mt]).forEach(x=>{for(const k in x)if(x[k]&&x[k].isTexture)x[k].dispose();x.dispose()})}});ok(u)},no))}
  return null}
 // ---- واجهة
-const pd=document.createElement('div');pd.style.cssText='display:none;position:fixed;left:8px;right:8px;top:60px;bottom:90px;z-index:7;background:#161b24f2;border:1px solid #2a3550;border-radius:12px;padding:8px;flex-direction:column;gap:6px;color:#dde;font-size:13px';
+const pd=document.createElement('div');pd.style.cssText='display:none;position:fixed;left:8px;right:8px;top:calc(100px + env(safe-area-inset-top));bottom:calc(62px + env(safe-area-inset-bottom));z-index:90;background:#161b24f2;border:1px solid #2a3550;border-radius:12px;padding:8px;flex-direction:column;gap:6px;color:#dde;font-size:13px';
 const hd=document.createElement('div');hd.style.cssText='display:flex;justify-content:space-between;align-items:center';hd.innerHTML='<b>🖼️ قايمة الشخصيات</b>';const st=document.createElement('span');st.style.cssText='font-size:11px;color:#9ab';hd.appendChild(st);pd.appendChild(hd);
 const gr=document.createElement('div');gr.style.cssText='overflow:auto;flex:1;display:flex;flex-direction:column;gap:6px';pd.appendChild(gr);
 const x=document.createElement('button');x.textContent='×';x.onclick=()=>pd.style.display='none';pd.appendChild(x);document.body.appendChild(pd);
@@ -32,5 +32,9 @@ async function fill(){if(busy)return;busy=true;const todo=entries().filter(e=>!c
 const bt=document.createElement('button');bt.textContent='🖼️ قايمة الشخصيات بالصور';const ref=document.getElementById('cpadd');ref.parentNode.parentNode.insertBefore(bt,ref.parentNode);
 bt.onclick=()=>{build();pd.style.display='flex';fill()};
 window.thumbsApi={entries,cache,fill,build,open:()=>bt.click()};
+/* الواجهة بتنادي الأدوات من كارت: kkAct['#target']. القايمة كانت متدفونة جوّه بانل الشخصيات
+   القديم اللي الواجهة مخبياه، فمفيش حاجة كانت تقدر تفتحها. */
+try{(window.kkAct=window.kkAct||{})['#thumbs']=function(){window.thumbsApi.open();return true}}catch(e){}
+
 })();
 ;(function(){var s=document.createElement("script");s.src="models-data/md-small.js";document.body.appendChild(s)})();
