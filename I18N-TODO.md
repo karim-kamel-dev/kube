@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 319 of 1591 Arabic strings have no English entry yet.
+Generated from the source modules. 270 of 1593 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -27,52 +27,34 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - ☀ بدون تظليل: 
 
-## md-edit.js (10)
+## md-edit.js (3)
 
 - s العرض field and the bar
 - حد 
 - حر
-- نعّم للمحدد · 
-- نقطة
-- نورمال حاد
-- نورمال حاد 
-- وجوه
-- وصل
-- ✕ خروج
 
 ## md-env.js (1)
 
 - الساعة 
 
-## md-fm.js (3)
+## md-fm.js (1)
 
--  فيس
-- اتطبقت على 
 - صورتي 
 
 ## md-follow.js (1)
 
 - ↔ الجنب: 
 
-## md-gizmo.js (2)
+## md-gizmo.js (1)
 
-- الأداة: 
 - المحور: 
 
 ## md-glass.js (1)
 
 - اتعلمت عربية: 
 
-## md-glb.js (9)
+## md-glb.js (1)
 
--  اتحمل بس مش موجود
--  عنصر (
--  عنصر · GLTF+BIN · 
--  عنصر · OBJ+MTL · 
--  عنصر · PLY (
--  عنصر · STL (
--  عنصر · USDZ (
-- اتصدّر 
 - فشل التصدير: 
 
 ## md-hit.js (1)
@@ -93,29 +75,16 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 👥 Woman 56 أ
 - 👥 Woman 56 ب
 
-## md-kw.js (4)
+## md-layers.js (1)
 
-- بيحمّل كريم…
-- ملفات md-a2 ناقصة
-- ملفات md-k0 ناقصة
-- 🧍 كريم ✔
-
-## md-layers.js (2)
-
-- طبقة 
 - عنصر 
 
-## md-lim.js (5)
+## md-lim.js (1)
 
--  (تقدير) · المستخدم: 
--  · حد المصابيح 
--  كشاف بس بيعملوا ظل في المستوى ده)
-- الجهاز: 
 - ظل الكشاف (أول 
 
-## md-lit.js (2)
+## md-lit.js (1)
 
-- الحد الأقصى 
 - مصادر الضوء: 
 
 ## md-mat.js (1)
@@ -126,41 +95,17 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - <button id="mxrs">استعادة الشكل الأصلي</button>
 
-## md-meas.js (2)
+## md-meas.js (1)
 
--  · ارتفاع 
 -  م</b> <span style="color:#8b8d96;font-size:11px">أفقي 
 
-## md-modpanel.js (19)
+## md-modpanel.js (2)
 
 - <b>المعدّلات</b><button id="modx" class="px">×</button></div>
 - <div id="modempty" style="font-size:11px;color:#9ab">اختار مجسم الأول</div>
-- [kube] إضافة معدّل فشلت:
-- [kube] معدّل فشل:
-- أفقي
-- الإزاحة
-- الزاوية
-- السماكة
-- العدد
-- المحور
-- المستوى
-- امسح
-- تسميك
-- رأسي
-- طلع
-- عمقي
-- مرايا
-- مصفوفة
-- نزّل
 
-## md-mods.js (2)
+## md-ops.js (6)
 
-- » مش مبني في المحرك — مفيش تغيير في الشبكة
-- المعدّل «
-
-## md-ops.js (7)
-
--  | إعادة: 
 -  | تراجع: 
 -  | منسوخ: 
 - اتنسخ 
