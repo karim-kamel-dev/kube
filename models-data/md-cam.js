@@ -25,30 +25,32 @@ function offs(t){const P=PRE[FC.pre];const o={x:0,y:0,z:0,yaw:0,pit:0,roll:0};if
 function walls(){try{if($('rshp').value!=='box'){faceMesh.forEach(m=>m.visible=true);return}
  faceMesh.forEach((m,i)=>{const n=new THREE.Vector3(0,0,1).applyEuler(m.rotation);const toCam=cam.position.clone().sub(m.position);if(i<4||i==5)m.visible=n.dot(toCam)>0;else m.visible=true})}catch(e){}}
 const _u=window.updCam;
-let lastApp=null;
-window.updCam=function(){_u();if(!FC.on){lastApp=null;if(fov0!==null){cam.fov=fov0;fov0=null;cam.updateProjectionMatrix()}return}
+window.updCam=function(){_u();if(!FC.on){if(fov0!==null){cam.fov=fov0;fov0=null;cam.updateProjectionMatrix()}return}
  if(fov0===null)fov0=cam.fov;
- // حركة الإيد: لو المستخدم حرّك الكاميرا بنفسه، التغيير بيتضاف للأساس بدل ما يترجع كل فريم
- if(lastApp){const dx=cam.position.x-lastApp.x,dy=cam.position.y-lastApp.y,dz=cam.position.z-lastApp.z;
-  if(Math.abs(dx)+Math.abs(dy)+Math.abs(dz)>1e-4){FC.x+=dx;FC.y+=dy;FC.z+=dz;FC.lim=null}
-  const dyaw=cam.rotation.y-lastApp.yaw,dpit=cam.rotation.x-lastApp.pit;
-  if(Math.abs(dyaw)>1e-5)FC.yaw+=dyaw;if(Math.abs(dpit)>1e-5)FC.pit+=dpit}
+ /* A hand-motion absorb block lived here: it compared cam.position with the position it had written last
+    frame and added the difference to FC, so that dragging on the canvas while the free camera was on would
+    move it too. The page rewrote cam from the orbit state (tgt/dist/yaw/pit) on every frame before this ran,
+    so that difference was the orbit and not the hand: each slider value was folded away one frame after it
+    was set, and the whole panel looked dead. The page now leaves the camera to us while FC.on, so there is
+    nothing to absorb - and the panel's own note says the canvas does not move the free camera anyway. */
  const t=(performance.now()-FC.t0)/1000,o=offs(t);
  cam.position.set(FC.x+o.x,FC.y+o.y,FC.z+o.z);cam.rotation.order='YXZ';cam.rotation.set(FC.pit+o.pit,FC.yaw+o.yaw,FC.roll+o.roll);
- lastApp={x:cam.position.x,y:cam.position.y,z:cam.position.z,yaw:cam.rotation.y,pit:cam.rotation.x};
  if(Math.abs(cam.fov-FC.fov)>.01){cam.fov=FC.fov;cam.updateProjectionMatrix()}walls()};
 function grab(){const d=new THREE.Vector3();cam.getWorldDirection(d);FC.x=cam.position.x;FC.y=cam.position.y;FC.z=cam.position.z;FC.yaw=Math.atan2(-d.x,-d.z);FC.pit=Math.asin(Math.max(-1,Math.min(1,d.y)));FC.roll=0;FC.fov=fov0!==null?fov0:cam.fov}
 // ---- واجهة ----
 const pd=document.createElement('div');pd.style.cssText='display:none;position:fixed;top:110px;left:12px;z-index:8;background:#161b24ee;border:1px solid #2a3550;border-radius:10px;padding:8px;flex-direction:column;gap:5px;color:#dde;font-size:13px;width:235px;max-height:72vh;overflow-y:auto';document.body.appendChild(pd);
 let dr=null;
 function row(l,el){const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:4px;justify-content:space-between';const s=document.createElement('span');s.textContent=l;r.append(s,el);pd.appendChild(r)}
-function sl(l,get,set,mn,mx,st,sh){const i=document.createElement('input');i.type='range';i.min=mn;i.max=mx;i.step=st;i.value=get();i.style.width='120px';i.oninput=()=>{set(+i.value)};row(l,i);return i}
+// touching any slider is the user saying "move the camera": take the camera from where it is and turn the free
+// camera on, instead of writing a value into a state that the page ignores while the panel reads "off"
+function ensureOn(){if(FC.on)return;grab();FC.on=1;FC.t0=performance.now();FC.lim=null;FC.d=0;const b=pd.querySelector('[data-fcon]');if(b){b.textContent='🎥 شغالة';b.style.background='#2b6a3a'}}
+function sl(l,get,set,mn,mx,st,sh){const i=document.createElement('input');i.type='range';i.min=mn;i.max=mx;i.step=st;i.value=get();i.style.width='120px';i.oninput=()=>{ensureOn();set(+i.value)};row(l,i);return i}
 function build(){pd.innerHTML='';
  const h=document.createElement('div');h.textContent='⠿ اسحب من هنا';h.style.cssText='background:#2a3550;border-radius:6px;text-align:center;padding:6px;font-size:11px;color:#9ab;touch-action:none;cursor:grab';
  h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
  h.onpointermove=e=>{if(!dr)return;pd.style.left=Math.max(0,e.clientX-dr.dx)+'px';pd.style.top=Math.max(0,e.clientY-dr.dy)+'px'};h.onpointerup=()=>{dr=null};pd.appendChild(h);
  const top=document.createElement('div');top.style.cssText='display:flex;gap:4px';
- const on=document.createElement('button');on.textContent=FC.on?'🎥 شغالة':'🎥 مقفولة';on.style.flex='1';on.style.background=FC.on?'#2b6a3a':'';on.onclick=()=>{if(!FC.on)grab();FC.on=FC.on?0:1;FC.t0=performance.now();FC.lim=null;FC.d=0;build()};
+ const on=document.createElement('button');on.dataset.fcon='1';on.textContent=FC.on?'🎥 شغالة':'🎥 مقفولة';on.style.flex='1';on.style.background=FC.on?'#2b6a3a':'';on.onclick=()=>{if(!FC.on)grab();FC.on=FC.on?0:1;FC.t0=performance.now();FC.lim=null;FC.d=0;build()};
  const gb=document.createElement('button');gb.textContent='📍 من الشاشة';gb.onclick=()=>{if(FC.on){const was=FC.on;FC.on=0;_u();grab();FC.on=was}else grab();build()};
  const x=document.createElement('button');x.textContent='×';x.onclick=()=>{pd.style.display='none'};top.append(on,gb,x);pd.appendChild(top);
  const W=()=>Math.max((window.RW?RW():0),(window.RL?RL():0))*1.2+2;
