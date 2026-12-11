@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 630 of 1587 Arabic strings have no English entry yet.
+Generated from the source modules. 604 of 1591 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -433,44 +433,18 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - اختار حافة واحدة في نمط "حافة" الأول
 - 🔷 محرر الفيسات
 
-## md-qx.js (36)
+## md-qx.js (10)
 
 -  / ضلوع مختارة: 
 -  حافة
 -  رأس
 -  مجسمات
 -  — فيسات مختارة: 
-- <b>🔷 مودلينج+</b>
 - اتحدد 
 - اتدمج 
 - اتضم 
-- اختار حافة الأول (نمط حافة)
-- اختار رأسين أو أكتر (نمط رأس/حافة)
-- اختار مجسمين شبكة (☑ اختيار متعدد)
-- اضم شبكتين في واحدة: محتاج مجسمين «شكل» بالاختيار المتعدد
-- اعكس X
-- اعكس Y
-- اعكس Z
 - الجهة: 
-- الجهة: +
-- تثبيت على الشبكة: للنقل بالأسهم وللمجسمات على الأرض
-- حلقة الضلوع: محتاجة ضلع مختار (نمط ضلع)
-- زوّد صف فيسات من الفيس المختار
-- سحب بالراحة: اللي حوالين المختار بيتسحب معاه، والتأثير بيقل بالبعد
 - شغالة على: 
-- صف جنب ←
-- صف فوق ↑
-- قطّع بمستوى على محور (بيقسم كل فيس بيعدّي عليه)
-- لمّ القريب من بعضه
-- لمّ المختار في نقطة
-- لمّ رؤوس: رأسين أو أكتر
-- مفيش مجسم «شكل» مختار، فكل اللوحة مقفولة. اختار شكل من إضافة > أشكال.
-- نعّم: كل ضغطة بتنعّم وتضاعف الفيسات ×4
-- ⊕ اضم المحدد
-- ▭ شريط عرضي
-- ◠ نعّم
-- ⭕ حلقة الضلوع
-- 🔷 مودلينج+
 
 ## md-render.js (12)
 
