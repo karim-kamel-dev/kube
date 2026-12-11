@@ -358,7 +358,7 @@ function restoreRough(){
 }
 function setRough(v){
   ROUGH=Math.max(0,Math.min(1,+v||0));
-  applyRough();poke();
+  applyRough();roughDone=ROUGH;poke();
 }
 
 /* ---------- اللوحة: في وضع «رندر» بس ---------- */
@@ -430,7 +430,7 @@ function markTone(){[].forEach.call(toneBox.children,function(b){b.classList.tog
 markTone();
 
 /* المساحة اللي فوق محتوى اللوحة: بتتحسب من تقاطع أي عنصر عايم مع أعلى اللوحة، مش رقم ثابت */
-var gapAt=0, softDone=-1, gapEl=panel.querySelector('#rr-gap');
+var gapAt=0, softDone=-1, roughDone=-1, gapEl=panel.querySelector('#rr-gap');
 function setGap(){
   var h=0;
   try{
@@ -486,12 +486,12 @@ function sync(){
     if(applied)damp(true);
     if(applied&&softDone!==SOFT){setSoft(SOFT);softDone=SOFT}
     if(!applied)load(LIST[0].id).then(function(){markRow();updateBlob()});
-    if(applied){updateBlob();applyRough()}
+    if(applied){updateBlob();if(roughDone!==ROUGH){applyRough();roughDone=ROUGH}}
     markRow();markTone();
     try{var R=getR();if(R&&Math.abs(R.toneMappingExposure-EXPO)>.01)R.toneMappingExposure=EXPO}catch(e){}
   }else{
     if(blob)blob.visible=false;
-    restoreRough();
+    restoreRough();roughDone=-1;
   }
 }
 setInterval(sync,500);
