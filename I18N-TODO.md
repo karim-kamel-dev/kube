@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Arabic UI strings with no English entry yet: 13 of 1382.
+Arabic UI strings with no English entry yet: 13 of 1381.
 Code contexts (SVG icon regexes, markup, dictionary sources) are excluded.
 
 ## md-edit.js (1)
