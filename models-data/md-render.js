@@ -196,7 +196,7 @@ function setSoft(v){
   try{
     var R=getR();
     if(!prevShadow)prevShadow={type:R.shadowMap.type,radius:sun.shadow.radius,size:sun.shadow.mapSize.x};
-    R.shadowMap.type=THREE.PCFShadowMap;
+    R.shadowMap.type=(THREE.PCFSoftShadowMap!==undefined)?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
     sun.shadow.radius=SOFT;
     if(sun.shadow.mapSize.x!==1024){sun.shadow.mapSize.set(1024,1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
     sun.shadow.needsUpdate=true;
@@ -218,6 +218,147 @@ function setTone(name){
   R.toneMapping=THREE[k];TONE=name;
   try{S.traverse(function(o){if(o.material)[].concat(o.material).forEach(function(m){if(m)m.needsUpdate=true})})}catch(e){}
   poke();
+}
+
+/* ---------- المرحلة 2: ظل التلامس وتفاوت الخشونة ---------- */
+/* ظل تلامس مرسوم: مستطيل بتدرّج دائري تحت حدود المشهد، بيدّي الإحساس إن الجسم قاعد على سطح.
+   مش SSAO ولا GTAO: ده تظليل مرسوم، تكلفته صفر تقريبًا على الموبايل. */
+var CONTACT=0.55, ROUGH=0.35, blob=null, blobTex=null, roughTex=null;
+
+function blobTexture(){
+  if(blobTex)return blobTex;
+  var c=document.createElement('canvas');c.width=c.height=256;
+  var g=c.getContext('2d');
+  var rad=g.createRadialGradient(128,128,4,128,128,126);
+  rad.addColorStop(0,'rgba(0,0,0,0.92)');
+  rad.addColorStop(0.35,'rgba(0,0,0,0.52)');
+  rad.addColorStop(0.7,'rgba(0,0,0,0.15)');
+  rad.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=rad;g.fillRect(0,0,256,256);
+  blobTex=new THREE.CanvasTexture(c);
+  return blobTex;
+}
+function ensureBlob(){
+  if(blob)return blob;
+  var m=new THREE.MeshBasicMaterial({map:blobTexture(),transparent:true,opacity:CONTACT,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+  blob=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m);
+  blob.rotation.x=-Math.PI/2;
+  blob.renderOrder=-1;
+  blob.name='__rrContact';
+  blob.userData.rrSkip=true;
+  try{S.add(blob)}catch(e){}
+  return blob;
+}
+function boxOf(o){
+  var b=new THREE.Box3();
+  try{o.geometry.computeBoundingBox();b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)}catch(e){return null}
+  return b.isEmpty()?null:b;
+}
+function sceneBox(){
+  var box=new THREE.Box3(),any=false;
+  try{
+    var sel=null;
+    try{if(window.SEL&&window.SEL.isObject3D)sel=window.SEL}catch(e){}
+    if(sel){
+      var sb=boxOf(sel);
+      if(sb){box.union(sb);any=true}
+    }
+    if(!any)S.traverse(function(o){
+      if(!o.isMesh||o===blob)return;
+      if(o.userData&&o.userData.rrSkip)return;
+      if(o.visible===false)return;
+      var b=boxOf(o);if(b){box.union(b);any=true}
+    });
+  }catch(e){}
+  return any?box:null;
+}
+function updateBlob(){
+  if(!applied){if(blob)blob.visible=false;return null}
+  var b=ensureBlob();if(!b)return null;
+  var box=sceneBox();
+  if(!box){b.visible=false;return null}
+  var size=new THREE.Vector3(),ctr=new THREE.Vector3();
+  box.getSize(size);box.getCenter(ctr);
+  var r=Math.max(size.x,size.z)*0.72;
+  if(!isFinite(r)||r<=0)r=0.5;
+  b.visible=CONTACT>0.001;
+  b.position.set(ctr.x,box.min.y+Math.max(0.002,size.y*0.004),ctr.z);
+  b.scale.set(r*2.2,r*2.2,1);
+  b.material.opacity=CONTACT;
+  return b;
+}
+function setContact(v){
+  CONTACT=Math.max(0,Math.min(1,+v||0));
+  if(blob){blob.material.opacity=CONTACT;blob.visible=CONTACT>0.001}
+  updateBlob();poke();
+}
+
+/* خشونة متغيّرة: خريطة ضوضاء مولّدة هنا + فرق بسيط بين المواد، فالسطح ميبقاش لامع بالتساوي */
+function noiseTexture(){
+  if(roughTex)return roughTex;
+  var N=256,C=16,gw=Math.ceil(N/C)+1,G=[],seed=20261211;
+  function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}
+  for(var i=0;i<gw*gw;i++)G.push(rnd());
+  var c=document.createElement('canvas');c.width=c.height=N;
+  var g=c.getContext('2d'),img=g.createImageData(N,N);
+  for(var y=0;y<N;y++)for(var x=0;x<N;x++){
+    var fx=x/C,fy=y/C,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;
+    tx=tx*tx*(3-2*tx);ty=ty*ty*(3-2*ty);
+    var a=G[iy*gw+ix],b=G[iy*gw+ix+1],cc=G[(iy+1)*gw+ix],d=G[(iy+1)*gw+ix+1];
+    var v=(a*(1-tx)+b*tx)*(1-ty)+(cc*(1-tx)+d*tx)*ty;
+    var o=(y*N+x)*4,val=Math.round(128+v*127);
+    img.data[o]=img.data[o+1]=img.data[o+2]=val;img.data[o+3]=255;
+  }
+  g.putImageData(img,0,0);
+  roughTex=new THREE.CanvasTexture(c);
+  roughTex.wrapS=roughTex.wrapT=THREE.RepeatWrapping;
+  roughTex.repeat.set(4,4);
+  if(THREE.NoColorSpace!==undefined)roughTex.colorSpace=THREE.NoColorSpace;
+  return roughTex;
+}
+function roughMats(){
+  var out=[];
+  try{S.traverse(function(o){
+    if(!o.isMesh||o===blob)return;
+    if(o.userData&&o.userData.rrSkip)return;
+    var hasUV=!!(o.geometry&&o.geometry.attributes&&o.geometry.attributes.uv);
+    [].concat(o.material||[]).forEach(function(m){
+      if(m&&m.isMeshStandardMaterial&&hasUV&&out.indexOf(m)<0)out.push(m);
+    });
+  })}catch(e){}
+  return out;
+}
+function applyRough(){
+  if(!applied)return restoreRough();
+  var list=roughMats(),tex=ROUGH>0.001?noiseTexture():null;
+  list.forEach(function(m,i){
+    if(!m.userData.rrRough)m.userData.rrRough={rough:m.roughness,map:m.roughnessMap||null};
+    var base=m.userData.rrRough.rough;
+    if(tex){
+      if(!m.roughnessMap)m.roughnessMap=tex;
+      var j=(((i*37)%11)/11-0.5)*2; /* -1..1 ثابت لكل مادة */
+      m.roughness=Math.max(0.04,Math.min(1,base*(1+ROUGH*j*0.35)));
+    }else{
+      m.roughness=base;
+      if(m.userData.rrRough.map===null)m.roughnessMap=null;
+    }
+    m.needsUpdate=true;
+  });
+}
+function restoreRough(){
+  try{S.traverse(function(o){
+    if(!o.isMesh)return;
+    [].concat(o.material||[]).forEach(function(m){
+      var s=m&&m.userData&&m.userData.rrRough;
+      if(!s)return;
+      m.roughness=s.rough;m.roughnessMap=s.map;m.needsUpdate=true;
+      delete m.userData.rrRough;
+    });
+  })}catch(e){}
+}
+function setRough(v){
+  ROUGH=Math.max(0,Math.min(1,+v||0));
+  applyRough();poke();
 }
 
 /* ---------- اللوحة: في وضع «رندر» بس ---------- */
@@ -243,11 +384,14 @@ st.textContent=[
 document.head.appendChild(st);
 
 var panel=document.createElement('div');panel.id='rr-panel';
-panel.innerHTML='<div class="rr-h"><b>إضاءة الرندر</b><i id="rr-src" style="font-style:normal;opacity:.6">HDRI</i></div>'+
+panel.innerHTML='<div id="rr-gap" style="height:0;flex:none;pointer-events:none"></div>'+
+ '<div class="rr-h"><b>إضاءة الرندر</b><i id="rr-src" style="font-style:normal;opacity:.6">HDRI</i></div>'+
  '<div id="rr-row1"></div>'+
  '<label class="rr-sl"><span>شدة البيئة</span><input id="rr-int" type="range" min="0" max="3" step="0.05" value="1"><b class="rr-v" id="rr-int-v">1.00</b></label>'+
  '<label class="rr-sl"><span>التعريض</span><input id="rr-exp" type="range" min="0.2" max="3" step="0.05" value="0.9"><b class="rr-v" id="rr-exp-v">0.90</b></label>'+
  '<label class="rr-sl"><span>نعومة الشمس</span><input id="rr-soft" type="range" min="1" max="10" step="0.5" value="4"><b class="rr-v" id="rr-soft-v">4.0</b></label>'+
+ '<label class="rr-sl"><span>ظل التلامس</span><input id="rr-con" type="range" min="0" max="1" step="0.05" value="0.55"><b class="rr-v" id="rr-con-v">0.55</b></label>'+
+ '<label class="rr-sl"><span>تفاوت الخشونة</span><input id="rr-rough" type="range" min="0" max="1" step="0.05" value="0.35"><b class="rr-v" id="rr-rough-v">0.35</b></label>'+
  '<div id="rr-tone"></div>';
 document.body.appendChild(panel);
 /* inline, so no stylesheet of the app can put it back in the flow or under a chip */
@@ -273,6 +417,8 @@ function markRow(){
 panel.querySelector('#rr-int').oninput=function(){setIntensity(this.value);panel.querySelector('#rr-int-v').textContent=(+this.value).toFixed(2)};
 panel.querySelector('#rr-soft').oninput=function(){setSoft(this.value);panel.querySelector('#rr-soft-v').textContent=(+this.value).toFixed(1)};
 panel.querySelector('#rr-exp').oninput=function(){setExposure(this.value);panel.querySelector('#rr-exp-v').textContent=(+this.value).toFixed(2)};
+panel.querySelector('#rr-con').oninput=function(){setContact(this.value);panel.querySelector('#rr-con-v').textContent=(+this.value).toFixed(2)};
+panel.querySelector('#rr-rough').oninput=function(){setRough(this.value);panel.querySelector('#rr-rough-v').textContent=(+this.value).toFixed(2)};
 var toneBox=panel.querySelector('#rr-tone');
 TONES.forEach(function(t){
   if(THREE[t[0]+'ToneMapping']===undefined)return;
@@ -282,6 +428,26 @@ TONES.forEach(function(t){
 });
 function markTone(){[].forEach.call(toneBox.children,function(b){b.classList.toggle('on',b.dataset.k===TONE)})}
 markTone();
+
+/* المساحة اللي فوق محتوى اللوحة: بتتحسب من تقاطع أي عنصر عايم مع أعلى اللوحة، مش رقم ثابت */
+var gapAt=0, softDone=-1, gapEl=panel.querySelector('#rr-gap');
+function setGap(){
+  var h=0;
+  try{
+    var pr=panel.getBoundingClientRect();
+    [].forEach.call(document.body.children,function(el){
+      if(el===panel)return;
+      var cs=getComputedStyle(el);
+      if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden')return;
+      var r=el.getBoundingClientRect();
+      if(r.height<8||r.width<8||r.height>170)return;
+      var over=Math.min(pr.bottom,r.bottom)-Math.max(pr.top,r.top);
+      if(over>0)h=Math.max(h,Math.round(over));
+    });
+  }catch(e){}
+  if(gapEl)gapEl.style.height=h+'px';
+  return h;
+}
 
 /* اللوحة تظهر في «رندر» بس */
 function sync(){
@@ -297,40 +463,58 @@ function sync(){
   if(!want)restoreSoft();
 
   if(want){
-    /* مساحة فوق جوه اللوحة بقدر ارتفاع الشريحة العايمة، فمحتواها يبدأ تحتها */
-    if(!padSet){
-      try{
-        var xf=document.getElementById('kk-xf');
-        var h=xf?Math.round(xf.getBoundingClientRect().height):0;
-        if(h>0){pad=h+12;padSet=true}
-      }catch(e){}
-    }
-    /* التطبيق بيحط على اللوحة قواعد inline بـ!important، فبنكتب ours بنفس الأولوية وبعدها */
+    /* المساحة فوق جوه اللوحة = مقدار تقاطع أي عنصر عايم من التطبيق مع أعلى اللوحة، وصفر لو مفيش */
+    if(!gapAt||Date.now()-gapAt>2000){gapAt=Date.now();setGap()}
+    /* التطبيق بيحط قواعد inline بـ!important على عناصر غريبة، فبنكتب ours بنفس الأولوية وبعدها */
     try{
       panel.style.setProperty('position','fixed','important');
-      panel.style.setProperty('left','8px','important');
-      panel.style.setProperty('right','8px','important');
+      panel.style.setProperty('left','0','important');
+      panel.style.setProperty('right','0','important');
       panel.style.setProperty('bottom','calc(76px + env(safe-area-inset-bottom))','important');
+      panel.style.setProperty('margin','0 auto','important');
+      panel.style.setProperty('width','calc(100vw - 16px)','important');
+      panel.style.setProperty('max-width','calc(100vw - 16px)','important');
+      panel.style.setProperty('box-sizing','border-box','important');
+      panel.style.setProperty('max-height','calc(100dvh - 190px)','important');
+      panel.style.setProperty('overflow-y','auto','important');
+      panel.style.setProperty('overflow-x','hidden','important');
       panel.style.setProperty('z-index','2147483000','important');
-      panel.style.setProperty('padding-top',(pad||64)+'px','important');
       panel.style.setProperty('background','#0e0f12','important');
       panel.style.setProperty('display','flex','important');
     }catch(e){}
     if(applied)damp(true);
-    if(applied)setSoft(SOFT);
-    if(!applied)load(LIST[0].id).then(markRow);
+    if(applied&&softDone!==SOFT){setSoft(SOFT);softDone=SOFT}
+    if(!applied)load(LIST[0].id).then(function(){markRow();updateBlob()});
+    if(applied){updateBlob();applyRough()}
     markRow();markTone();
     try{var R=getR();if(R&&Math.abs(R.toneMappingExposure-EXPO)>.01)R.toneMappingExposure=EXPO}catch(e){}
+  }else{
+    if(blob)blob.visible=false;
+    restoreRough();
   }
 }
 setInterval(sync,500);
+/* في وضع «رندر» الإطار نفسه بياخد وقت طويل، فالـsetInterval بيتأخر أو يقف. بنشغّل sync من الـrAF كمان
+   (بفاصل 400ms) وبننده عليه فورًا لما الوضع يتغيّر، فاللوحة تظهر حتى لو التايمرز واقفة. */
+var lastSync=0;
+function tick(ts){try{if(!lastSync||ts-lastSync>400){lastSync=ts;sync()}}catch(e){}requestAnimationFrame(tick)}
+try{requestAnimationFrame(tick)}catch(e){}
+try{
+  if(window.viewApi&&!viewApi.__rrHook){
+    var __set=viewApi.set;
+    viewApi.set=function(){var r=__set.apply(this,arguments);setTimeout(sync,0);return r};
+    viewApi.__rrHook=1;
+  }
+}catch(e){}
 sync();
 
 window.hdrApi={
   load:load, setEnv:setEnv, setIntensity:setIntensity, setExposure:setExposure, setTone:setTone, setSoft:setSoft,
+  setContact:setContact, setRough:setRough, blob:function(){return blob},
   list:LIST, parse:parseHDR,
   get state(){var R=getR();return {cur:cur&&cur.id,applied:applied,intensity:INT,exposure:EXPO,tone:TONE,err:lastErr,soft:SOFT,shadowType:(function(){try{return R&&R.shadowMap.type}catch(e){return null}})(),
     pr:R?R.getPixelRatio():null,rExposure:R?R.toneMappingExposure:null,toneMap:R?R.toneMapping:null,
+    contact:CONTACT,rough:ROUGH,blob:!!(blob&&blob.visible),gap:(function(){try{return panel.querySelector('#rr-gap').style.height}catch(e){return null}})(),
     env:(function(){try{return !!S.environment}catch(e){return 'noS'}})(),want:wantOn(),dbg:dbg}}
 };
 window.rrApi=window.hdrApi;
