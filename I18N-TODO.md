@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 800 of 1563 Arabic strings have no English entry yet.
+Generated from the source modules. 749 of 1567 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -348,34 +348,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - بيجهّز USDZ…
 - فشل التصدير: 
 
-## md-hit.js (26)
+## md-hit.js (1)
 
-- اختار عربية الأول
-- اختار نوع الضربة ثم دوس على الهدف في المشهد:
-- دم بيطلع من فمه 5 ثواني
-- قوة
-- مؤثرات
-- ↺ رجّع الحاجات
-- ⛔ وقف
-- 🐢 بطء: شغال
-- 🐢 بطء: مقفول
-- 👊 ضربة
-- 🔨 اكسر المحدد (زجاج/أي حاجة)
-- 🔫 رصاص
 - 🔫 من: 
-- 🔫 من: الكاميرا
-- 🔫 من: المحدد
-- 🕳 ثقب: شغال
-- 🕳 ثقب: مقفول
-- 🚗 صدمة عربية
-- 🧍 يقع: شغال
-- 🧍 يقع: مقفول
-- 🧱 حيطان تمنع العربية: شغال
-- 🧱 حيطان تمنع العربية: مقفول
-- 🧹 امسح الآثار
-- 🩸 دم من الفم (الشخصية المحددة)
-- 🩸 نزيف: شغال
-- 🩸 نزيف: مقفول
 
 ## md-i18n.js (11)
 
@@ -914,38 +889,12 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - تحديث الصورة
 
-## md-wx.js (30)
+## md-wx.js (4)
 
 -  FPS (أبطأ فريم 
-- أكياس نايلون
-- اتجاه
-- الهوا بيحرّك المطر والتلج وكل اللي تحت:
-- بيقيس… 5 ثواني من غير طقس ثم 5 بالطقس. سيب الشاشة ومتلمسهاش
-- جاف
-- شعر الشخصيات
-- طقس
-- فوق
-- كثافة
-- كمية الحاجات
-- مطر
-- مقدرش يقيس (فريمات قليلة)
-- ممطر
 - من غير طقس: 
-- هوا
-- ورق
-- ورق شجر
-- وقّف كل الطقس
-- ↺ وقّف كل الطقس
-- ☔ مطر
-- ❄ تلج
-- 🍂 ورق شجر
 - 🏠 جوه الغرفة: 
-- 💇 شعر الشخصيات
-- 💨 هوا
-- 📄 ورق
 - 📊 FPS ظاهر: 
-- 🛍 أكياس نايلون
-- 🧪 قياس 10 ثواني
 
 ## md-xform.js (5)
 
