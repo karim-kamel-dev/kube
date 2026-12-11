@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 1045 of 1534 Arabic strings have no English entry yet.
+Generated from the source modules. 993 of 1539 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -372,35 +372,15 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - وصل
 - ✕ خروج
 
-## md-env.js (13)
+## md-env.js (1)
 
-- <b>🌤 البيئة</b>
 - الساعة 
-- بتشيل الحيطان والسقف وتحط سما وأرض وشمس بوقت اليوم.
-- ضوء المصابيح والتوهج بيشتغلوا عادي. الظل بيتحسب حوالين الغرفة بس.
-- ☀️ ظهر
-- ☁️ غيم
-- ☁️ غيم: شغال
-- 🌅 فجر
-- 🌇 غروب
-- 🌍 بيئة مفتوحة: شغالة
-- 🌙 ليل
-- 🌤 بيئة
-- 🏠 بيئة مفتوحة: مقفولة (جوه الغرفة)
 
-## md-fm.js (11)
+## md-fm.js (3)
 
 -  فيس
-- 1) اختار فيسات من محرر الفيسات  2) اختار الخامة  3) طبّق
-- <b>🧱 خامة لكل فيس</b>
-- اتحفظت. اختار مجسم
 - اتطبقت على 
-- اختار فيسات الأول (نمط فيس)
-- حط خامة 🎨 على المجسم الأول
-- صورة من الموبايل أو الكمبيوتر كخامة (بتتصغر 512 بكسل، وبتتحفظ مع الغرفة)
 - صورتي 
-- 📷 اختار صورة
-- 🧱 خامة فيس
 
 ## md-follow.js (22)
 
@@ -437,12 +417,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🧣 قماش: ساكن
 - 🧣 قماش: هوا شغال
 
-## md-gi.js (3)
-
-- الإضاءة غير المباشرة (GI): الضوء بيرتد من الأرض والحيطان ويلوّن الغرفة
-- ✅ GI شغال
-- ⬜ GI مقفول
-
 ## md-gizmo.js (9)
 
 -  · المجسم مش متدوّر، فالمحلي زي العام دلوقتي
@@ -455,12 +429,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - عام
 - محلي
 
-## md-glass.js (4)
+## md-glass.js (1)
 
 - اتعلمت عربية: 
-- علّمها عربية
-- يعلّم المجسم المستورد إنه عربية عشان الخبطة وتكسير الإزاز يشتغلوا عليه
-- 🚗 عربية
 
 ## md-glb.js (20)
 
@@ -540,21 +511,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - طبقة 
 - عنصر 
 
-## md-lights.js (12)
-
-- <b>💡 أنواع الإضاءة</b>
-- اختار لمبة عشان تعدّل لونها ورعشتها. شدتها وارتفاعها من بانل الإضاءة.
-- لف الكشاف بزرار الدوران ⟳ عشان يتحرك اتجاهه.
-- ⚙ إعدادات اللمبة
-- ⚪ LED أبيض
-- ⬇ نزّلها لنص الارتفاع
-- 🏮 فانوس
-- 💡 لمبة دافية
-- 💡 مصابيح
-- 🔦 كشاف
-- 🕯 شمعة
-- 🟣 نيون
-
 ## md-lim.js (13)
 
 -  (تقدير) · المستخدم: 
@@ -594,16 +550,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - لا يوجد simplifier
 
-## md-mat.js (8)
+## md-mat.js (1)
 
-- <b>🎨 الخامات</b>
 - اتصلح 
-- اختار مجسم الأول (مش شخصية ولا إضاءة).
-- صلّح الخامة
-- مش قادر أصلح الخامة
-- مفيش حاجة محتاجة تصليح
-- ↩ رجوع للخامة الأصلية
-- 🎨 خامات
 
 ## md-mdl.js (3)
 
@@ -611,17 +560,10 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - شبكة مسطحة
 - كورة أيقو
 
-## md-meas.js (9)
+## md-meas.js (2)
 
 -  · ارتفاع 
 -  م</b> <span style="color:#8b8d96;font-size:11px">أفقي 
-- إيقاف القياس
-- ابدأ القياس
-- ادوس واسحب على المشهد، العدسة بتكبّر مكان النقطة، سيب علشان تثبّتها.
-- اسحب لحد النقطة التانية وسيب. العدسة بتكبّر مكان صباعك.
-- اضغط ابدأ، وبعدها اختار نقطتين على المشهد. الوحدة متر.
-- سناب الزاوية 15°
-- سناب النقط
 
 ## md-modpanel.js (19)
 
