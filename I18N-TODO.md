@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 661 of 1582 Arabic strings have no English entry yet.
+Generated from the source modules. 630 of 1587 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -657,7 +657,7 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - نسخة 
 - ٪
 
-## md-side.js (58)
+## md-side.js (55)
 
 - 1080p Heavy جدا
 - 1080p تقيل جدا
@@ -692,8 +692,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - رجل
 - ركّب عضم
 - ست
-- شاشة مسطحة
-- شاشة منحنية
 - صوت شغال
 - صوت مقفول
 - طول السطح (م)
@@ -711,7 +709,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - مفيش Save Auto لسه
 - مفيش حفظ تلقائي
 - مفيش حفظ تلقائي لسه
-- ميش
 - نزّل على Ground
 - نزّل على الأرض
 - وضع تعديل الميش: مفتوح
@@ -730,31 +727,13 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 📊 عداد FPS: 
 - 🤖 تخفيف الجودة تلقائي لو الأداء وقع: 
 
-## md-sp.js (17)
+## md-sp.js (1)
 
--  (لسه بيستخدم الافتراضي، اسحب مقبض عشان تعمله منحنى خاص)
--  (منحنى خاص)
-- <b>📈 جراف السرعة</b>
-- أبيض: المسافة · أخضر: السرعة
 - بتعدّل: 
-- ↩ رجّع للافتراضي
-- 🌐 الافتراضي (الكل)
-- 🌐 الكل
-- 🎥 كاميرا
-- 🎯 (اختار حاجة)
-- 🎯 المحدد
-- 📋 انسخ المنحنى
-- 📌 الصق (انسخ الأول)
-- 📌 الصق هنا
-- 🛤 المسار
-- 🛤 المسار: شغال
-- 🛤 المسار: مقفول
 
-## md-subd.js (4)
+## md-subd.js (2)
 
 -  رأس · 
-- أربع مستويات كفاية — ده أقصى حاجة
-- رجعت للشكل الأصلي
 - ساب ديفيجن 
 
 ## md-sv.js (2)
@@ -762,12 +741,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 -  فيديو ما اترجعش من الملف
 - تنبيه: 
 
-## md-thumbs.js (4)
+## md-thumbs.js (1)
 
-- <b>🖼️ قايمة الشخصيات</b>
 - بيجهّز الصور 
-- شخصيات التطبيق (متحركة)
-- 🖼️ قايمة الشخصيات بالصور
 
 ## md-tl.js (4)
 
@@ -784,7 +760,7 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - لون التمييز <input type=color style="flex:1" value="
 - ⠿ اسحب الكارت
 
-## md-video.js (10)
+## md-video.js (6)
 
 - ">شاشة مسطحة</button>
 - ">شاشة منحنية</button>
@@ -792,10 +768,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - ;background:#1c3d5c;color:#dff;border:1px solid #2f6ea8">📁 فيديو من جهازك</button>
 - ;background:#222c3a;color:#cfe;border:1px solid #33445c">إيقاف</button>
 - اختار فيديو من جهازك الأول — مفيش كليب جاهز في التطبيق.
-- الفيديو اللي كان على السطح من جهازك مش محفوظ في ملف الغرفة — اختار نفس الفيديو تاني.
-- فيديو مكعب
-- مفيش فيديو محمّل — دوس «فيديو من جهازك» واختار ملف.
-- 🎬 فيديو
 
 ## md-vmode.js (1)
 
@@ -808,11 +780,8 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🏠 جوه الغرفة: 
 - 📊 FPS ظاهر: 
 
-## md-xform.js (5)
+## md-xform.js (2)
 
 - <span id="kk-mt">ميش</span>
-- سناب (شبكة 25سم · 15° · 0.1)
 - ميش · 
-- نقل بالسحب
-- وضع تعديل الميش شغال
 
