@@ -165,7 +165,17 @@
   /* m25: the face drag follows the face normal by default (Karim: «يبقى في اتجاه الوش عشان المجسم
      ميتشوهش وفي نفس الوقت يبقى حر»). This tile is the "free" half of that: while it is lit the drag
      is free in the screen plane again, exactly as it was before. */
-  {id:'free',     label:'حر',      icon:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>', panel:'', settings:null}
+  {id:'free',     label:'حر',      icon:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>', panel:'', settings:null},
+  /* the seven tools the app keeps in #ed-bar, which this strip hides: the same buttons the app
+     already had, each one its own tile in the same line language. Nothing is re-implemented here,
+     the tile presses the app's own button (see runTool: t.panel is the id it clicks). */
+  {id:'symmetrize',label:'تناظر', icon:svg('<path d="M12 3.4v17.2"/><path d="M9.4 7.4 4.6 12l4.8 4.6z" fill="currentColor" stroke="none"/><path d="M14.6 7.4 19.4 12l-4.8 4.6z"/>'), panel:'ed-sy', settings:null},
+  {id:'bridge',    label:'جسر',   icon:svg('<path d="M4 8.6c0 7 16 7 16 0"/><path d="M4 15.2v3.4M20 15.2v3.4"/>'), panel:'ed-bg', settings:null},
+  {id:'fillhole',  label:'قفل',   icon:svg('<ellipse cx="12" cy="6.8" rx="7" ry="2.9"/><path d="M5 6.8v10.4c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9V6.8"/>'), panel:'ed-fl', settings:null},
+  {id:'knife',     label:'قص',    icon:svg('<path d="M4.4 19.6 15 9"/><path d="M15 9l3.7-3.7 2 2L17 11z"/><path d="M4.4 19.6 6 15.7l2.9 2.9z"/>'), panel:'ed-kn', settings:null},
+  {id:'spin',      label:'لف',    icon:svg('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.3h-4.3"/>'), panel:'ed-sp', settings:null},
+  {id:'snap',      label:'محاذاة',icon:svg('<path d="M6 3.6v7.2a6 6 0 0 0 12 0V3.6"/><path d="M6 8h4M14 8h4"/>'), panel:'ed-sn', settings:null},
+  {id:'cursor',    label:'مؤشر',  icon:svg('<path d="M12 3v5.6M12 15.4V21M3 12h5.6M15.4 12H21"/><circle cx="12" cy="12" r="2.2"/>'), panel:'ed-cur', settings:null}
  ];
  // the three tools with a slide path in md-edit get their own field (see slideRow below)
  TOOLS.forEach(function(t){if(SLIDES[t.id])t.settings={kind:'slide',tool:t.id,key:t.id}});
