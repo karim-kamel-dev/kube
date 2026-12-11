@@ -22,7 +22,9 @@ function uiWrap(){
   UIW.style.cssText='position:fixed;top:0;left:0;z-index:70;pointer-events:none';
   document.body.appendChild(UIW);
   if(!document.getElementById('ui-scale-css')){const st=document.createElement('style');st.id='ui-scale-css';
-   st.textContent='#ui-scale>#rs,#ui-scale>#ku{pointer-events:none}#ui-scale>#rs *,#ui-scale>#ku *{pointer-events:auto}';
+   st.textContent='#ui-scale>#rs,#ui-scale>#ku{pointer-events:none}#ui-scale>#rs *,#ui-scale>#ku *{pointer-events:auto}'+
+   '#ui-scale #rs-modes,#ui-scale #rs-tabs,#ui-scale #rs-vm{scroll-snap-type:x proximity;scrollbar-width:none}'+
+   '#ui-scale #rs-modes>*,#ui-scale #rs-tabs>*,#ui-scale #rs-vm>*{scroll-snap-align:start}';
    document.head.appendChild(st)}
  }
  return UIW;
@@ -31,16 +33,20 @@ function uiWrap(){
 function fitStrip(e){
  if(!e)return;
  e.style.overflowX='';
- if(e.scrollWidth<=e.clientWidth+1)return;
+ if(e.scrollWidth<=e.clientWidth-3)return;
  const g0=parseFloat(getComputedStyle(e).gap)||0,p0=parseFloat(getComputedStyle(e).paddingInlineStart)||0;
- for(let i=1;i<=6&&e.scrollWidth>e.clientWidth+1;i++){
+ for(let i=1;i<=6&&e.scrollWidth>e.clientWidth-3;i++){
   e.style.gap=Math.max(0,g0-i)+'px';e.style.paddingInline=Math.max(2,p0-i*2)+'px'}
  // لسه واقف؟ نقلّل حشو الأزرار نفسها شوية بدل ما نقصّ نص
  const bs=[...e.querySelectorAll('button')];
  const bp=bs.map(b=>parseFloat(getComputedStyle(b).paddingInlineStart)||0);
- for(let i=1;i<=3&&e.scrollWidth>e.clientWidth+1;i++){
+ for(let i=1;i<=3&&e.scrollWidth>e.clientWidth-3;i++){
   bs.forEach((b,k)=>{b.style.paddingInline=Math.max(2,bp[k]-i*2)+'px'})}
- if(e.scrollWidth>e.clientWidth+1)e.style.overflowX='auto';
+ // وبعد كده نصغّر خط الأزرار نص نقطة كل خطوة: الشريط على ١٣٠٪ لسه مقروء، وبيدخل كله
+ const fs=bs.map(b=>parseFloat(getComputedStyle(b).fontSize)||11);
+ for(let i=1;i<=3&&e.scrollWidth>e.clientWidth-3;i++){
+  bs.forEach((b,k)=>{b.style.fontSize=Math.max(8,fs[k]-i*0.5)+'px'})}
+ if(e.scrollWidth>e.clientWidth-3)e.style.overflowX='auto';
 }
 function applyUIScale(){
  const v=Math.max(.7,Math.min(1.5,Math.round((+SET.ui||1)*100)/100)),rtl=document.documentElement.dir==='rtl';

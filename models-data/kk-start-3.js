@@ -5,7 +5,7 @@ html,body{background:#050506!important}
 #top,#bot,#ku-top,#ku-sel,#ku-dock,#ku-tabs,#ku-rail,#ku-grid,#ku-sheet,#kk-tlg,#ver{display:none!important}
 body>.panel:not(#rs),body>.ku-card{opacity:0!important;pointer-events:none!important}
 #rs,#rs *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
-#rs{direction:rtl;color:#e9e9ec}
+#rs{direction:inherit;color:#e9e9ec}
 #rs button{background:transparent;color:#e9e9ec;border:1px solid rgba(255,255,255,.14);border-radius:8px;font-size:13px;min-height:40px;padding:0 10px}
 #rs button:active{background:rgba(255,255,255,.1)}
 #rs svg{width:22px;height:22px;display:block}
