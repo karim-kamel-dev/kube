@@ -9,7 +9,7 @@ const IC={
  mat:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#c9b18c"/><path d="M12 4a8 8 0 0 1 0 16z" fill="#6f8f52"/><path d="M12 4a8 8 0 0 0-8 8h8z" fill="#3f6fa8"/><circle cx="12" cy="12" r="8" fill="none" stroke="#e6d3b3" stroke-width="1.2"/></svg>',
  render:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><defs><radialGradient id="rsvmg" cx="34%" cy="28%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#c2c3cc"/><stop offset="1" stop-color="#1d1e23"/></radialGradient></defs><ellipse cx="12" cy="21" rx="6.4" ry="1.5" fill="#000" opacity=".55"/><circle cx="12" cy="10.4" r="7.6" fill="url(#rsvmg)" stroke="#e6e7ee" stroke-width="1.1"/><path d="M8.6 5.4 9.5 7.6 11.7 8.5 9.5 9.4 8.6 11.6 7.7 9.4 5.5 8.5 7.7 7.6Z" fill="#fff"/></svg>'
 };
-const MODES={solid:{n:'رمادي',i:IC.solid,pr:1,q:false},mat:{n:'ملوّن',i:IC.mat,pr:Math.min(DPR,2),q:false},render:{n:'رندر',i:IC.render,pr:Math.min(DPR,3),q:true}};
+const MODES={solid:{n:'رمادي',i:IC.solid,pr:1,q:false},mat:{n:'ملوّن',i:IC.mat,pr:Math.min(DPR,2),q:false},render:{n:'رندر',i:IC.render,pr:Math.min(DPR,2),q:true}};
 const GREY={};const grey=(side,tr,op,dw,vis)=>{const k=side+'|'+tr+'|'+op+'|'+dw+'|'+vis;return GREY[k]||(GREY[k]=new THREE.MeshStandardMaterial({color:0xb9b9bd,roughness:.95,metalness:0,side,transparent:tr,opacity:op,depthWrite:dw,visible:vis}))};
 const greyOf=m=>grey(m.side===THREE.DoubleSide?THREE.DoubleSide:THREE.FrontSide,!!m.transparent,m.opacity==null?1:m.opacity,m.depthWrite!==false,m.visible!==false);
 let mode='solid';try{const v=localStorage.getItem('rs_view');if(MODES[v])mode=v}catch(e){}
