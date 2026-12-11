@@ -403,6 +403,13 @@ st.id='rr-style';
 st.textContent=[
 '#rr-panel{position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;display:none;flex-direction:column;gap:6px;padding:9px;border-radius:14px;background:#0e0f12!important;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 24px rgba(0,0,0,.5);direction:rtl;font-family:"IBM Plex Sans Arabic",sans-serif;color:#e7e8ee}',
 '#rr-panel.show{display:flex}',
+'#rr-panel.collapsed{padding-top:0!important;padding-bottom:4px!important;gap:0}',
+'#rr-panel.collapsed>*:not(#rr-head){display:none!important}',
+'#rr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;cursor:pointer}',
+'#rr-head b{font-size:12px;font-weight:600}',
+'#rr-head .rr-sum{font-size:11px;opacity:.6;margin-inline-start:6px}',
+'#rr-head .rr-chev{font-style:normal;opacity:.7;font-size:12px;transition:transform .15s}',
+'#rr-panel:not(.collapsed) #rr-head .rr-chev{transform:rotate(180deg)}',
 '#rr-panel .rr-h{display:flex;align-items:center;justify-content:space-between;font-size:11px;opacity:.75}',
 '#rr-row1{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}',
 '#rr-row1::-webkit-scrollbar{display:none}',
@@ -421,7 +428,7 @@ document.head.appendChild(st);
 
 var panel=document.createElement('div');panel.id='rr-panel';
 panel.innerHTML='<div id="rr-gap" style="height:0;flex:none;pointer-events:none"></div>'+
- '<div class="rr-h"><b>إضاءة الرندر</b><i id="rr-src" style="font-style:normal;opacity:.6">HDRI</i></div>'+
+ '<div class="rr-h" id="rr-head"><b>إضاءة الرندر<i class="rr-sum" id="rr-sum"></i></b><i id="rr-src" style="font-style:normal;opacity:.6">HDRI</i><i class="rr-chev">▾</i></div>'+
  '<div id="rr-row1"></div>'+
  '<label class="rr-sl"><span>شدة البيئة</span><input id="rr-int" type="range" min="0" max="3" step="0.05" value="1"><b class="rr-v" id="rr-int-v">1.00</b></label>'+
  '<label class="rr-sl"><span>التعريض</span><input id="rr-exp" type="range" min="0.2" max="3" step="0.05" value="0.9"><b class="rr-v" id="rr-exp-v">0.90</b></label>'+
@@ -433,6 +440,13 @@ document.body.appendChild(panel);
 /* inline, so no stylesheet of the app can put it back in the flow or under a chip */
 panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;display:none;flex-direction:column;gap:6px;padding:9px;border-radius:14px;background:#0e0f12;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 24px rgba(0,0,0,.6);direction:rtl;font-family:"IBM Plex Sans Arabic",sans-serif;color:#e7e8ee';
 
+/* الشريط المضغوط: صف واحد رفيع، وبالضغط يتفتح كامل. مفتوح افتراضيًا في أول مرة بس */
+var OPEN=false;
+(function(){
+  var h=panel.querySelector('#rr-head');
+  if(!h)return;
+  h.addEventListener('pointerup',function(e){e.stopPropagation();e.preventDefault();OPEN=!OPEN;sync()},{capture:true});
+})();
 var row1=panel.querySelector('#rr-row1');
 LIST.forEach(function(o){
   var b=document.createElement('button');b.textContent=o.n;b.dataset.id=o.id;
@@ -493,6 +507,8 @@ function sync(){
   var want=m==='render';
 
   var hide=!!window.__rrHidePanel;
+  panel.classList.toggle('collapsed',!OPEN);
+  try{var sm=panel.querySelector('#rr-sum');if(sm)sm.textContent=(applied?'شدة '+INT.toFixed(2):'مقفول');}catch(e){}
   panel.classList.toggle('show',want&&!hide);
   panel.style.display=(want&&!hide)?'flex':'none';
 
@@ -569,7 +585,7 @@ function camInfo(){
 }
 
 window.hdrApi={
-  cam:camInfo,redraw:cleanDraw,dump:dump,setHemi:function(v){HEMI=Math.max(0,Math.min(2,+v||0));if(damped)damp(true);poke()},setSun:function(v){SUNK=Math.max(0,Math.min(3,+v||0));if(damped)damp(true);poke()},get lights(){return {hemi:HEMI,sun:SUNK}},
+  open:function(v){OPEN=(v==null)?!OPEN:!!v;sync();return OPEN},cam:camInfo,redraw:cleanDraw,dump:dump,setHemi:function(v){HEMI=Math.max(0,Math.min(2,+v||0));if(damped)damp(true);poke()},setSun:function(v){SUNK=Math.max(0,Math.min(3,+v||0));if(damped)damp(true);poke()},get lights(){return {hemi:HEMI,sun:SUNK}},
   load:load, setEnv:setEnv, setIntensity:setIntensity, setExposure:setExposure, setTone:setTone, setSoft:setSoft,
   setContact:setContact, setRough:setRough, blob:function(){return blob},
   list:LIST, parse:parseHDR,
