@@ -13,7 +13,12 @@ const $=id=>document.getElementById(id);
 /* تثبيت مكان شريط الحفظ فوق أي ستايل تاني */
 (function(){const st=document.createElement('style');st.id='kksvcss';
  st.textContent='#kksvbar{position:fixed!important;left:8px!important;right:auto!important;top:56px!important;bottom:auto!important;width:auto!important;display:inline-flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px!important}'+
- '#kksvtoast{position:fixed!important;left:50%!important;top:112px!important;bottom:auto!important;transform:translateX(-50%)!important;display:flex!important;gap:6px!important;align-items:center!important}'+
+ /* left:50% + translateX(-50%) capped the shrink-to-fit width at half the screen, so the message
+    column was squeezed to a few characters and the buttons overflowed the card. Anchoring both
+    edges and letting the card size itself inside them keeps the text inside a box that fits. */
+ '#kksvtoast{position:fixed!important;left:8px!important;right:8px!important;top:112px!important;bottom:auto!important;transform:none!important;width:fit-content!important;max-width:calc(100% - 16px)!important;margin:0 auto!important;display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center!important;justify-content:center!important}'+
+ '#kksvtoast>span{flex:1 1 14ch!important;min-width:0!important;overflow-wrap:anywhere!important}'+
+ '#kksvtoast>button{flex:0 0 auto!important;white-space:nowrap!important}'+
  '#kksvlist{position:fixed!important;left:8px!important;right:8px!important;top:170px!important;bottom:auto!important;max-height:42vh!important;overflow:auto!important}'+
  /* the v2 shell hides every card the app drops straight into <body> (kk-start-3.js:66 and md-shell.js:53:
     body>.ku-card{opacity:0;pointer-events:none}). The toast, the versions list and the restore prompt are
@@ -138,7 +143,7 @@ function ui(){
 function toast(msg,ms,actions){
   let t=$('kksvtoast');
   if(!t){t=document.createElement('div');t.id='kksvtoast';t.className='ku-card';
-   t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:112px;z-index:2147482000;background:#101a24;border:1px solid #2f8a4e;border-radius:12px;padding:8px 12px;color:#dfffe9;font-size:12px;direction:rtl;display:flex;gap:6px;align-items:center;max-width:92vw';
+   t.style.cssText='position:fixed;left:8px;right:8px;width:fit-content;max-width:calc(100% - 16px);margin:0 auto;top:112px;z-index:2147482000;background:#101a24;border:1px solid #2f8a4e;border-radius:12px;padding:8px 12px;color:#dfffe9;font-size:12px;display:flex;gap:6px;align-items:center';
    document.body.appendChild(t)}
   t.innerHTML='';
   const s=document.createElement('span');s.textContent=msg;t.appendChild(s);
