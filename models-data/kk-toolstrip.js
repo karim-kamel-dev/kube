@@ -268,7 +268,9 @@
  }
  function paintSelBar(){
   var on=false;try{on=!!(window.edApi&&window.edApi.isOn())}catch(e){}
-  if(!on||envNow()!=='model'){if(selBar.style.display!=='none')selBar.style.display='none';return}
+  if(!on)selOpen=false;
+  try{if(typeof paintSelBtn==='function')paintSelBtn()}catch(e){}
+  if(!on||envNow()!=='model'||!selOpen){if(selBar.style.display!=='none')selBar.style.display='none';return}
   if(selBar.style.display!=='flex')selBar.style.display='flex';
   var armed='';try{armed=(window.edApi.selArmed&&window.edApi.selArmed())||''}catch(e){}
   [].forEach.call(selBar.querySelectorAll('button.kk-s'),function(b){
@@ -307,6 +309,20 @@
   onTap(b,()=>pickMode(m.id));
   modesEl.appendChild(b);
  });
+ /* أدوات التحديد (مستطيل/دائرة/متصل/اعكس + الاتجاهات والخياط + طرح/ضم) كانت عمود عايم بيغطي
+    الموديل أول ما تدخل النمذجة. بقت زرار صغير في صف الأوضاع: دوسة تفتح الشريط ودوسة تقفله،
+    والزرار نفسه بيولّع وهو مفتوح. الشريط مقفول في الأول زي ما كريم طلب. */
+ var selOpen=false;
+ var selBtn=document.createElement('button');
+ selBtn.id='kk-selbtn';selBtn.className='kk-m';selBtn.dataset.selbtn='1';
+ selBtn.title='أدوات التحديد';selBtn.setAttribute('aria-label','أدوات التحديد');
+ selBtn.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+  +'<path d="M4 8.4V5.6C4 4.7 4.7 4 5.6 4H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 15.6v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16" stroke-dasharray="2.6 2.2"/>'
+  +'<path d="M9.6 9.4 16.2 12l-2.7 1.1-1.1 2.7z" fill="currentColor" stroke="none"/></svg>';
+ onTap(selBtn,()=>{selOpen=!selOpen;paintSelBar();paintSelBtn()});
+ modesEl.appendChild(selBtn);
+ function editOn(){try{return !!(window.edApi&&edApi.isOn())}catch(e){return false}}
+ function paintSelBtn(){selBtn.classList.toggle('on',!!(selOpen&&editOn()))}
  TOOLS.forEach(t=>{
   var b=document.createElement('button');b.className='kk-t';b.dataset.tool=t.id;b.title=t.label;
   b.innerHTML=t.icon;
