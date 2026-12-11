@@ -211,7 +211,8 @@ function paint(){
 function camPaint(){
  bd.innerHTML='';
  gi.textContent='🎥';chip.textContent='الكاميرا';nm.value='كاميرا المشهد';nm.placeholder='';
- const g=(n,d)=>{try{return eval(n)}catch(e){return d}};
+ // قراءة صريحة بالاسم بدل eval: نفس القيمتين اللي كان النص بيقراهم، من غير أي كود بيتنفّذ من نص
+ const g=(n,d)=>{try{return n==='cam.fov'?cam.fov:n==='dist'?dist:d}catch(e){return d}};
  bd.appendChild(sec('الكاميرا'));
  bd.appendChild(slider('العدسة (FOV)',()=>+g('cam.fov',50),v=>{
   try{cam.fov=v;cam.updateProjectionMatrix();if(window.fcState&&fcState.on)fcState.fov=v}catch(e){}},20,95,1,v=>v.toFixed(0)+'°'));

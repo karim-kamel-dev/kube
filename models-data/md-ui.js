@@ -2,12 +2,12 @@
 if(window.kuApi)return;
 const LS='kk_ui',SW=/** @type {Array<[string,number,number]>} */([['أزرق',220,100],['سماوي',187,90],['أخضر',145,70],['أصفر',45,95],['برتقالي',22,95],['أحمر',355,85],['وردي',322,80],['بنفسجي',268,80]]);
 let st={mode:'A',sw:0,L:60,grad:false,selbar:true,icons:false,small:false,rec:[]};
-try{Object.assign(st,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
+try{Object.assign(st,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){window.__kkErr&&window.__kkErr('md-ui:5',e)}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){window.__kkErr&&window.__kkErr('md-ui:6',e)}};
 // ---- الإعدادات الحقيقية: كل مفتاح هنا بيغيّر حاجة على الشاشة ----
 const SL='kk_set',SET={toast:1,hints:1,snap:0,snapStep:0.25,giz:1,undo:80,heal:1,keyOn:1,keyStr:1,shade:'',accent:'',save:1,saveGap:2500,ui:1};
-try{Object.assign(SET,JSON.parse(localStorage.getItem(SL)||'{}'))}catch(e){}
-const saveSet=()=>{try{localStorage.setItem(SL,JSON.stringify(SET))}catch(e){}};
+try{Object.assign(SET,JSON.parse(localStorage.getItem(SL)||'{}'))}catch(e){window.__kkErr&&window.__kkErr('md-ui:9',e)}
+const saveSet=()=>{try{localStorage.setItem(SL,JSON.stringify(SET))}catch(e){window.__kkErr&&window.__kkErr('md-ui:10',e)}};
 // ---- مقياس الواجهة ----
 // zoom على عنصر مثبّت في كروم بيحسب مكانه قبل التكبير، فالشرايط اللي تحت بتطلع بره الشاشة.
 // فبنحط كل عناصر الواجهة اللي بتقعد على الشاشة جوه صندوق واحد بعرض 100/v ومتكبّر بـ transform:
@@ -75,7 +75,7 @@ function applyUIScale(){
  // الإخفاء/التكبير بيغيّر المقاس بعد ما الشرايط تتملي، فإعادة الضبط بتتعاد بعد لحظة
  clearTimeout(window.__uiFitT);window.__uiFitT=setTimeout(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))},220);
  // الخطوط بتوصل بعد أول رسم فالعرض الحقيقي بيزيد: إعادة ضبط بعد ما تحمّل
- try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))});}catch(e){}
+ try{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))});}catch(e){window.__kkErr&&window.__kkErr('md-ui:78',e)}
  clearTimeout(window.__uiFitT2);window.__uiFitT2=setTimeout(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))},1400);
  UI_FIT.forEach(id=>{const e=document.getElementById(id);if(!e)return;fitStrip(e);
   // تلاشي خفيف على الحواف لما في محتوى زيادة، بدل القطع الحاد
@@ -85,14 +85,14 @@ function applyUIScale(){
 function applySet(){
  window.__hints=SET.hints?1:0;
  window.__gizK=+SET.giz||1;window.__undoMax=+SET.undo||80;window.__healOn=SET.heal?1:0;
- try{if(window.gizApi&&gizApi.size)gizApi.size(window.__gizK)}catch(e){}
+ try{if(window.gizApi&&gizApi.size)gizApi.size(window.__gizK)}catch(e){/* probe: intentional, nothing to report */}
  try{const L=keyLight();if(L){if(L.userData._kb===undefined)L.userData._kb=L.intensity||1;
   L.visible=SET.keyOn!==0;L.intensity=(L.userData._kb)*(+SET.keyStr||1)}}catch(e){}
  try{if(SET.accent){document.documentElement.style.setProperty('--accent',SET.accent);document.documentElement.style.setProperty('--ac',SET.accent)}
   else{document.documentElement.style.removeProperty('--accent');document.documentElement.style.removeProperty('--ac')}}catch(e){}
- try{if(window.kkSaveApi&&kkSaveApi.setGap){kkSaveApi.setGap(+SET.saveGap||2500);kkSaveApi.enable(SET.save!==0)}}catch(e){}
- try{applyUIScale()}catch(e){}
- try{if(window.edApi&&edApi.snap)edApi.snap(!!SET.snap,SET.snapStep)}catch(e){}
+ try{if(window.kkSaveApi&&kkSaveApi.setGap){kkSaveApi.setGap(+SET.saveGap||2500);kkSaveApi.enable(SET.save!==0)}}catch(e){window.__kkErr&&window.__kkErr('md-ui:93',e)}
+ try{applyUIScale()}catch(e){window.__kkErr&&window.__kkErr('md-ui:94',e)}
+ try{if(window.edApi&&edApi.snap)edApi.snap(!!SET.snap,SET.snapStep)}catch(e){/* probe: intentional, nothing to report */}
 }
 function keyLight(){let L=null;try{S.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&!L)L=o})}catch(e){}return L}
 let shadeDone=false;
@@ -109,8 +109,8 @@ setInterval(gateToast,400);gateToast();applySet();
 // الشِل بيتولد بعد الموديول ده، فالمقياس بيتطبق أول ما #rs يبان (أو بعد ١٠ ث على الأكثر)
 (function uiBoot(){let n=0;const t=setInterval(()=>{if(document.getElementById('rs')||++n>40){clearInterval(t);applySet();
  // الشرايط بتتملي بعد ما الشِل يتولد، فإعادة الضبط بتتعاد بعدين كمان
- [600,1500,3000].forEach(d=>setTimeout(()=>{try{applyUIScale()}catch(e){}},d))}},250)})();
-addEventListener('resize',()=>{try{applyUIScale()}catch(e){}});
+ [600,1500,3000].forEach(d=>setTimeout(()=>{try{applyUIScale()}catch(e){window.__kkErr&&window.__kkErr('md-ui:112',e)}},d))}},250)})();
+addEventListener('resize',()=>{try{applyUIScale()}catch(e){window.__kkErr&&window.__kkErr('md-ui:113',e)}});
 const $=(t,c,p,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;if(p)p.appendChild(e);return e};
 const G=[
 ['build','🧱','ابنِ',[['➕','إضافة','#add'],['🏺','واقعي','🏺 واقعي'],['🚗','عربيات','🚗 عربيات'],['📥','استيراد GLB','#glb'],['🔷','مودلينج+','🔷 مودلينج+'],['🧱','خامة فيس','🧱 خامة فيس'],['🔶','محرر الفيسات','#qdopen'],['🗂','طبقات','#lyopen'],['🎨','خامات','#mtopen'],['🧰','أدوات','🧰 أدوات']]],
@@ -263,7 +263,7 @@ const tl=find('~تايم لاين');if(tl&&!tl.dataset.ku){tl.dataset.ku='1';tl.
 const cn=cards();if(cn>(window.__kuCn|0)){grid.classList.remove('show');sheet.classList.remove('show')}window.__kuCn=cn}
 if(document.getElementById('W'))mkRoom();else setTimeout(mkRoom,1500);
 build();paint();setInterval(tick,300);
-window.addEventListener('kk-lang',()=>{paint();try{applyUIScale()}catch(e){}});
+window.addEventListener('kk-lang',()=>{paint();try{applyUIScale()}catch(e){window.__kkErr&&window.__kkErr('md-ui:266',e)}});
 window.kuApi={st,find,close,G,paint,showGrid,openSet:()=>{close();setUI();set.classList.add('show')}};
 })();
 

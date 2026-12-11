@@ -7,8 +7,8 @@ const AX=[{k:'x',v:new THREE.Vector3(1,0,0),c:0xe05656},{k:'y',v:new THREE.Vecto
 const D=Math.PI/180;
 const LS='rs_giz';
 let mode='move',axes='global';
-try{const o=JSON.parse(localStorage.getItem(LS)||'{}');if(o.mode==='move'||o.mode==='rot'||o.mode==='scl'||o.mode==='none')mode=o.mode;if(o.axes==='local')axes='local'}catch(e){}
-const save=()=>{try{localStorage.setItem(LS,JSON.stringify({mode,axes}))}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem(LS)||'{}');if(o.mode==='move'||o.mode==='rot'||o.mode==='scl'||o.mode==='none')mode=o.mode;if(o.axes==='local')axes='local'}catch(e){window.__kkErr&&window.__kkErr('md-gizmo:10',e)}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify({mode,axes}))}catch(e){window.__kkErr&&window.__kkErr('md-gizmo:11',e)}};
 const mkMat=c=>new THREE.MeshBasicMaterial({color:c,depthTest:false,depthWrite:false,transparent:true,opacity:.95,toneMapped:false});
 const MATS={};AX.forEach(a=>MATS[a.k]=mkMat(a.c));const MAT_FREE=mkMat(0xf2f3f5),MAT_UNI=mkMat(0xf2f3f5);
 const HIT=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false});
@@ -110,7 +110,7 @@ function onDown(e){
   const dx=a.x-b.x,dy=a.y-b.y,len=Math.hypot(dx,dy)||1;drag.ux=dx/len;drag.uy=dy/len;drag.proj0=0}
  if(kind==='move'&&axis==='all'){const wpp=2*Math.tan(cam.fov*D/2)*cam.position.distanceTo(piv)/innerHeight;drag.wpp=wpp}
  window.addEventListener('pointermove',onMove,true);window.addEventListener('pointerup',onUp,true);window.addEventListener('pointercancel',onUp,true);
- try{window.viewApi&&viewApi.poke&&viewApi.poke()}catch(err){}
+ try{window.viewApi&&viewApi.poke&&viewApi.poke()}catch(err){/* probe: intentional, nothing to report */}
 }
 function onMove(e){
  if(!drag||e.pointerId!==drag.id)return;
@@ -141,13 +141,13 @@ function onMove(e){
  }
  try{if(o.userData&&o.userData.sc!=null&&drag.axis==='all')o.userData.sc=drag.s0.x*f}catch(err){}
  place();
- try{window.viewApi&&viewApi.poke&&viewApi.poke()}catch(err){}
+ try{window.viewApi&&viewApi.poke&&viewApi.poke()}catch(err){/* probe: intentional, nothing to report */}
 }
 function onUp(e){
  if(!drag||e.pointerId!==drag.id)return;
  window.removeEventListener('pointermove',onMove,true);window.removeEventListener('pointerup',onUp,true);window.removeEventListener('pointercancel',onUp,true);
  drag=null;place();
- try{if(typeof draw==='function')draw()}catch(err){}
+ try{if(typeof draw==='function')draw()}catch(err){window.__kkErr&&window.__kkErr('md-gizmo:150',err)}
 }
 window.addEventListener('pointerdown',onDown,true);
 // ---- strip segments: transform mode + axes toggle, in the same thin header row
@@ -234,7 +234,7 @@ st.textContent='#rs-vm #rs-ed,#rs-vm #rs-xo{min-width:30px!important;padding:0 5
 document.head.appendChild(st);
 // hide the gizmo while the camera writes a PNG
 const shot=document.getElementById('shot');
-if(shot)window.addEventListener('pointerdown',e=>{const t=e.target;if(t&&t.closest&&t.closest('#shot')){G.visible=false;setTimeout(()=>{try{draw()}catch(err){};place()},400)}},true);
+if(shot)window.addEventListener('pointerdown',e=>{const t=e.target;if(t&&t.closest&&t.closest('#shot')){G.visible=false;setTimeout(()=>{try{draw()}catch(err){window.__kkErr&&window.__kkErr('md-gizmo:237',err)};place()},400)}},true);
 const uc=window.updCam;
 if(typeof uc==='function')window.updCam=function(){uc.apply(this,arguments);place()};
 place();paint();

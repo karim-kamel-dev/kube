@@ -120,6 +120,21 @@
   }catch(x){}
  }
 
+
+ /* ---------- the sink every converted catch reports through ----------
+   One global, no second list: a swallowed throw lands in the same report the button already
+   opens, under the same «مكتوم» heading, with the place it came from. Bounded (ERR_CAP) and
+   it can never throw outward - a reporting path that throws would be the bug it reports. */
+ window.__kkErr=function(where,err,extra){
+  try{
+   if(!where)where='?';
+   var m=(err&&(err.message||err.reason))||String(err==null?'':err);
+   var s=(err&&err.stack)?String(err.stack).split('\n').slice(0,3).join(' | '):'';
+   push('مكتوم','['+where+'] '+m,s,0,0,'',extra==null?'':String(extra));
+  }catch(x){}
+ };
+ /* anything the page reported before this file loaded is adopted, not lost */
+ try{if(window.__kkErrQ&&window.__kkErrQ.length){for(var qi=0;qi<window.__kkErrQ.length;qi++)window.__kkErr(window.__kkErrQ[qi][0],window.__kkErrQ[qi][1]);window.__kkErrQ=[]}}catch(qe){}
  /* ---------- what to say about an error the browser refused to describe ----------
    A cross-origin throw without CORS arrives as "Script error." with no file, no line and no stack.
    The message stays empty, but the world around the event is readable: which cross-origin scripts

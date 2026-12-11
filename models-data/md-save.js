@@ -105,7 +105,7 @@ function wrapSceneData(){
   const o=window.sceneData;if(typeof o!=='function'||o.__kkLoss)return;
   const w=function(){const r=o.apply(this,arguments);
     try{const l=lostModels();if(r&&typeof r==='object'){if(l.length)r.LOST=l;else delete r.LOST}
-      if(!quiet&&l.length)toast('⚠️ '+lostText(l)+' — ابقى استوردهم تاني بعد الفتح',9000)}catch(e){}
+      if(!quiet&&l.length)toast('⚠️ '+lostText(l)+' — ابقى استوردهم تاني بعد الفتح',9000)}catch(e){/* probe: intentional, nothing to report */}
     return r};
   w.__kkLoss=1;window.sceneData=w;
 }
@@ -182,7 +182,7 @@ async function pack(){
   const js=JSON.stringify(d);
   const raw=new TextEncoder().encode(js);
   let out=raw;
-  try{const cs=new CompressionStream('gzip');out=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(cs)).arrayBuffer())}catch(e){}
+  try{const cs=new CompressionStream('gzip');out=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(cs)).arrayBuffer())}catch(e){window.__kkErr&&window.__kkErr('md-save:185',e)}
   let bin='';const CH=0x8000;
   for(let i=0;i<out.length;i+=CH)bin+=String.fromCharCode.apply(null,out.subarray(i,i+CH));
   return {b64:btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),bytes:out.length,json:js.length};
@@ -196,7 +196,7 @@ async function share(){
       return;
     }
     let copied=false;
-    try{await navigator.clipboard.writeText(url);copied=true}catch(e){}
+    try{await navigator.clipboard.writeText(url);copied=true}catch(e){/* probe: intentional, nothing to report */}
     toast(copied?('🔗 اتنسخ اللينك ('+Math.round(url.length/1024)+' كيلو)'):('🔗 اللينك ('+Math.round(url.length/1024)+' كيلو)'),0,[['شوف اللينك',()=>{try{prompt('لينك المشهد:',url)}catch(e){}}],['قفل',()=>{}]]);
   }catch(e){toast('مش عرفت أعمل اللينك: '+e.message,5000)}
 }

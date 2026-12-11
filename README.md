@@ -2,7 +2,9 @@
 
 Room capture and 3D viewer, all on-device. Nothing is uploaded. No scans, keys or captures are stored in this repo.
 
-Pages: `index.html` (redirect), `ready-room.html` (app), `face.html`.
+Pages: `index.html` (redirect), `ready-room-v2.html` (app), `face.html` (face capture).
+
+Everything the app needs is in this repo, including three.js (`vendor/three.min.js`, r160). The app page makes no network request to any other host. Exception: `face.html` downloads MediaPipe and the face landmarker model from the internet the first time it is opened, so face capture needs a connection.
 
 Open issues, with the numbers behind them: [OPEN-ISSUES.md](OPEN-ISSUES.md).
 
