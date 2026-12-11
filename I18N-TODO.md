@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 707 of 1572 Arabic strings have no English entry yet.
+Generated from the source modules. 661 of 1582 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -491,7 +491,7 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - مش لاقي أجزاء الجسم (دراع/رجل) 
 
-## md-save.js (48)
+## md-save.js (22)
 
 -  · جلسة قبلها
 -  بايت
@@ -510,37 +510,11 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - <div style="color:#8fa3bd">مفيش نسخ لسه — أول تعديل بيتحفظ لوحده.</div>
 - <span id="kksvnote" style="display:inline-block;margin:0 4px">💾 لسه</span>
 - ، 
-- أبعاد الغرفة ناقصة أو غلط
-- التحميل مش جاهز
-- اللينك مش سليم
-- المشهد كبير (
-- الملف مش مشهد
-- جديد
-- شوف اللينك
-- عنصر جوه الملف مش سليم
-- قائمة الأوجه غلط
-- قائمة العناصر ناقصة
-- لينك المشهد:
 - مش عرفت أرجّع النسخة: 
 - مش عرفت أعمل اللينك: 
-- مفيش مشهد يتشارك
-- موديل
-- نزّل الملف
-- نزّل نسخة
-- ⚠️ الحفظ التلقائي فشل — مساحة المتصفح خلصت. نزّل نسخة (⤓) واحفظها برّه التطبيق
-- ⚠️ الحفظ التلقائي مقفول في المتصفح ده
-- ⚠️ الحفظ فشل — مساحة المتصفح خلصت
-- ⚠️ الملف مش سليم (
-- ⚠️ حصل خطأ وإحنا بنفتح الملف — رجّعت المشهد اللي كان
 - ✅ رجعت نسخة 
-- ✕ قفل
-- ✨ مشهد جديد فاضي
 - 💾 الحفظ رجع شغال 
 - 💾 فيه شغل محفوظ تلقائياً من 
-- 🔗 اتفتح مشهد من لينك
-- 🔗 اتنسخ اللينك (
-- 🔗 اللينك (
-- 🕘 النسخ (
 
 ## md-seat.js (1)
 
@@ -748,26 +722,11 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - تسجيل الفيديو
 
-## md-small.js (20)
+## md-small.js (5)
 
 -  عنصر)
 - ): قفلت 
-- FPS واطي (
 - اترجّع الحفظ التلقائي (
-- اختار مجسم أو شخصية الأول
-- الحواف الناعمة AA
-- المصباح مش بيتنزّل على الأرض
-- انعكاسات البيئة
-- ده هيستبدل المشهد الحالي بآخر حفظ تلقائي. تكمل؟
-- ظل الكشافات
-- ظلال التلامس AO
-- عدد المصابيح النشطة
-- قاعد على الأرض أصلا
-- مقدرتش أحسب أسفل المجسم
-- نزل على الأرض (
-- ♻️ استرجاع آخر حفظ تلقائي (
-- ♻️ مفيش حفظ تلقائي لسه
-- ⬇ نزّل على الأرض
 - 📊 عداد FPS: 
 - 🤖 تخفيف الجودة تلقائي لو الأداء وقع: 
 
@@ -810,16 +769,11 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - شخصيات التطبيق (متحركة)
 - 🖼️ قايمة الشخصيات بالصور
 
-## md-tl.js (9)
+## md-tl.js (4)
 
 -  ث (
 - s · ف
-- المدى قصير: حدد بداية ونهاية
 - خلص: 
-- ⇤ بداية
-- ⇥ نهاية
-- 🎞⬇ فيديو
-- 🎬 تايم لاين
 - 🔴 بيسجّل 
 
 ## md-ui.js (5)
