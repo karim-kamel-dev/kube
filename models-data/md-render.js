@@ -191,27 +191,6 @@ function cleanDraw(){
     return true;
   }catch(e){return false}
 }
-function dump(){
-  try{
-    var R=getR(),c=null;try{if(typeof cam!=='undefined'&&cam)c=cam}catch(e){}
-    if(!R||!c)return null;
-    var out=[];
-    S.traverse(function(o){
-      if(!o.isMesh)return;
-      var b=new THREE.Box3().setFromObject(o);
-      var pts=[[b.min.x,b.min.y,b.min.z],[b.max.x,b.min.y,b.min.z],[b.min.x,b.max.y,b.min.z],[b.max.x,b.max.y,b.max.z],[b.min.x,b.max.y,b.max.z],[b.max.x,b.min.y,b.max.z],[b.min.x,b.min.y,b.max.z],[b.max.x,b.max.y,b.min.z]];
-      var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
-      pts.forEach(function(q){
-        var v=new THREE.Vector3(q[0],q[1],q[2]).project(c);
-        var x=(v.x*0.5+0.5)*innerWidth, y=(-v.y*0.5+0.5)*innerHeight;
-        mnx=Math.min(mnx,x);mxx=Math.max(mxx,x);mny=Math.min(mny,y);mxy=Math.max(mxy,y);
-      });
-      out.push({n:o.name||o.type,sc:o.scale.toArray().map(function(v){return +v.toFixed(2)}),pos:o.position.toArray().map(function(v){return +v.toFixed(2)}),
-        box:[mnx,mxx,mny,mxy].map(function(v){return Math.round(v)})});
-    });
-    return out;
-  }catch(e){return {err:e.message}}
-}
 function wantOn(){try{return !!(window.viewApi&&viewApi.get()==='render')}catch(e){return false}}
 function poke(){try{if(window.viewApi&&viewApi.poke)viewApi.poke()}catch(e){}}
 
@@ -529,16 +508,14 @@ function sync(){
   try{m=window.viewApi?viewApi.get():''}catch(e){}
   var want=m==='render';
 
-  var hide=!!window.__rrHidePanel;
   panel.classList.toggle('collapsed',!OPEN);
   try{var sm=panel.querySelector('#rr-sum');if(sm)sm.textContent=(applied?'شدة '+INT.toFixed(2):'مقفول');}catch(e){}
-  panel.classList.toggle('show',want&&!hide);
-  panel.style.display=(want&&!hide)?'flex':'none';
+  panel.classList.toggle('show',want);
+  panel.style.display=want?'flex':'none';
 
   if(!want&&damped)damp(false);
   if(!want)restoreSoft();
 
-  hookRender();
   if(want){
     /* المساحة فوق جوه اللوحة = مقدار تقاطع أي عنصر عايم من التطبيق مع أعلى اللوحة، وصفر لو مفيش */
     if(!gapAt||Date.now()-gapAt>2000){gapAt=Date.now();setGap()}
@@ -557,7 +534,7 @@ function sync(){
       panel.style.setProperty('overflow-x','hidden','important');
       panel.style.setProperty('z-index','2147483000','important');
       panel.style.setProperty('background','#0e0f12','important');
-      panel.style.setProperty('display',window.__rrHidePanel?'none':'flex','important');
+      panel.style.setProperty('display','flex','important');
     }catch(e){}
     if(applied)damp(true);
     if(applied&&softDone!==SOFT){setSoft(SOFT);softDone=SOFT}
@@ -586,37 +563,5 @@ try{
 }catch(e){}
 sync();
 
-/* تشخيص: بنمسك الكاميرا من جوه السكوب اللي فيه الريندرر (مش متاحة من بره) */
-var camRef=null;
-function hookRender(){
-  try{
-    var R=getR();if(!R||R.__rrCam)return;
-    var o=R.render.bind(R);
-    window.__rrCalls=window.__rrCalls||[];window.__rrCams=window.__rrCams||[];
-    R.render=function(s,c){try{if(window.__rrCalls.length<60){window.__rrCalls.push({t:c.type,n:(s&&s.children)?s.children.length:-1,main:(function(){try{return s===S}catch(e){return null}})(),fov:(c.fov==null?null:+c.fov.toFixed(1)),asp:(c.aspect==null?null:+c.aspect.toFixed(3)),pm:(c.projectionMatrix?c.projectionMatrix.elements.slice(0,4).map(function(n){return +n.toFixed(3)}):null),vp:(function(){try{return R.getViewport(new THREE.Vector4()).toArray().map(Math.round)}catch(e){return null}})(),rt:(function(){try{return R.getRenderTarget()?1:0}catch(e){return null}})(),lr:(c.left==null?null:[+c.left.toFixed(2),+c.right.toFixed(2),+c.top.toFixed(2),+c.bottom.toFixed(2)]),iscam:(c.isPerspectiveCamera?'persp':(c.isOrthographicCamera?'ortho':'other')),same:(function(){try{return c===cam}catch(e){return null}})()})}}catch(e){}camRef=c;return o(s,c)};
-    R.__rrCam=1;
-  }catch(e){}
-}
-function camInfo(){
-  try{
-    var R=getR(),c=camRef;if(!R||!c)return null;
-    var vp=R.getViewport(new THREE.Vector4()),sz=R.getSize(new THREE.Vector2());
-    var list=(window.__rrCams||[]).map(function(k){return {t:k.type,fov:(k.fov==null?null:+k.fov.toFixed(1)),zoom:(k.zoom==null?null:+k.zoom.toFixed(2)),pos:k.position.toArray().map(function(n){return +n.toFixed(2)}),l:(k.left==null?null:+k.left.toFixed(0)),r:(k.right==null?null:+k.right.toFixed(0)),tp:(k.top==null?null:+k.top.toFixed(0)),bt:(k.bottom==null?null:+k.bottom.toFixed(0)),asp:(k.aspect==null?null:+k.aspect.toFixed(3))}});
-    return {cams:list,pos:c.position.toArray().map(function(n){return +n.toFixed(2)}),fov:(c.fov==null?null:+c.fov.toFixed(1)),aspect:(c.aspect==null?null:+c.aspect.toFixed(3)),zoom:+(c.zoom||1).toFixed(2),type:c.type,
-      vp:vp.toArray().map(Math.round),size:sz.toArray().map(Math.round),pr:R.getPixelRatio(),
-      canvas:[R.domElement.width,R.domElement.height,R.domElement.clientWidth,R.domElement.clientHeight]};
-  }catch(e){return {err:e.message}}
-}
-
-window.hdrApi={
-  open:function(v){OPEN=(v==null)?!OPEN:!!v;sync();return OPEN},setInset:setInset,cam:camInfo,redraw:cleanDraw,dump:dump,setHemi:function(v){HEMI=Math.max(0,Math.min(2,+v||0));if(damped)damp(true);poke()},setSun:function(v){SUNK=Math.max(0,Math.min(3,+v||0));if(damped)damp(true);poke()},get lights(){return {hemi:HEMI,sun:SUNK}},
-  load:load, setEnv:setEnv, setIntensity:setIntensity, setExposure:setExposure, setTone:setTone, setSoft:setSoft,
-  setContact:setContact, setRough:setRough, blob:function(){return blob},
-  list:LIST, parse:parseHDR,
-  get state(){var R=getR();return {cur:cur&&cur.id,applied:applied,intensity:INT,exposure:EXPO,tone:TONE,err:lastErr,soft:SOFT,shadowType:(function(){try{return R&&R.shadowMap.type}catch(e){return null}})(),
-    pr:R?R.getPixelRatio():null,rExposure:R?R.toneMappingExposure:null,toneMap:R?R.toneMapping:null,
-    contact:CONTACT,rough:ROUGH,blob:!!(blob&&blob.visible),inset:(window.edInset|0),gap:(function(){try{return panel.querySelector('#rr-gap').style.height}catch(e){return null}})(),
-    env:(function(){try{return !!S.environment}catch(e){return 'noS'}})(),want:wantOn(),dbg:dbg}}
-};
-window.rrApi=window.hdrApi;
+window.rrApi=window.hdrApi={open:function(v){OPEN=(v==null)?!OPEN:!!v;sync();return OPEN}};
 })();
