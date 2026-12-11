@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 604 of 1591 Arabic strings have no English entry yet.
+Generated from the source modules. 554 of 1591 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -631,63 +631,13 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - نسخة 
 - ٪
 
-## md-side.js (55)
+## md-side.js (5)
 
-- 1080p Heavy جدا
-- 1080p تقيل جدا
-- 60 fps (لو الجهاز يقدر)
 - <span>التايم لاين</span>
-- Length السطح (m)
-- Mode Edit الميش On
-- Tools القياس
-- إضافات
-- إعدادات اللمبة
-- ابحث عن Character
-- ابحث عن شخصية
-- ابحث في الإضافة
-- اعمل أنيميشن للكاميرا ودوس لقطة وبعدين شغّل
-- التايم لاين
-- التوهج شغال — اقفله
-- العضم
-- العنصر
-- الفيديو الجديد مشتغلش — رجّعت الفيديو القديم. جرّب MP4 (H.264).
-- الفيديو صامت (شرط التشغيل التلقائي). مقاس الشاشة على مقاس الفيديو نفسه.
-- المتصفح مش قادر يشغّل الفيديو ده — جرّب MP4 (H.264).
-- بانل الفيديو الكامل
-- بينور اللي حواليه — اقفله
 - تخفيف الجودة Auto لو الأداء وقع: Off
-- تخفيف الجودة تلقائي لو الأداء وقع: مقفول
-- تسجيل فيديو
-- تشغيل
-- تكرار شغال
-- خلّيه متوهج
-- خلّيه يكرر
-- خلّيه ينور اللي حواليه
-- رجل
-- ركّب عضم
 - ست
-- صوت شغال
-- صوت مقفول
-- طول السطح (م)
 - طي / Open
-- طي / توسيع التايم لاين
-- طي / فتح
-- ظاهر
-- عداد FPS: مخفي
-- عضم
-- علّمها Car
-- فيديو من جهازك
-- قايمة الشخصيات
-- قايمة الشخصيات بالصور
-- مخفي
 - مفيش Save Auto لسه
-- مفيش حفظ تلقائي
-- مفيش حفظ تلقائي لسه
-- نزّل على Ground
-- نزّل على الأرض
-- وضع تعديل الميش: مفتوح
-- وقّف
-- يعلّم المجسم المستورد إنه Car عشان الخبطة وتكسير الإزاز يشتغلوا عليه
 
 ## md-skin.js (1)
 
