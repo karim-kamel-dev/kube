@@ -42,8 +42,9 @@ function fitStrip(e){
  // لسه واقف؟ نقلّل حشو الأزرار نفسها شوية بدل ما نقصّ نص
  const bs=[...e.querySelectorAll('button')];
  const bp=bs.map(b=>parseFloat(getComputedStyle(b).paddingInlineStart)||0);
- for(let i=1;i<=3&&e.scrollWidth>e.clientWidth-3;i++){
-  bs.forEach((b,k)=>{b.style.paddingInline=Math.max(2,bp[k]-i*2)+'px'})}
+ bs.forEach(b=>{b.style.minWidth='0'});
+ for(let i=1;i<=4&&e.scrollWidth>e.clientWidth-3;i++){
+  bs.forEach((b,k)=>{b.style.paddingInline=Math.max(0,bp[k]-i*3)+'px'})}
  // وبعد كده نصغّر خط الأزرار نص نقطة كل خطوة: الشريط على ١٣٠٪ لسه مقروء، وبيدخل كله
  const fs=bs.map(b=>parseFloat(getComputedStyle(b).fontSize)||11);
  for(let i=1;i<=3&&e.scrollWidth>e.clientWidth-3;i++){
@@ -60,11 +61,16 @@ function applyUIScale(){
  w.style.transform=v===1?'':'scale('+v+')';
  // فوق ١٢٠٪ شريط التابات أيقونات بس (قرار كريم): التنقّل الأساسي يفضل ظاهر كله من غير سحب
  const tb=document.getElementById('rs-tabs');
- if(tb){if(v>1.2)tb.setAttribute('data-icononly','1');else tb.removeAttribute('data-icononly')}
+ if(tb){if(v>1.2){tb.setAttribute('data-icononly','1');tb.style.gap='0px';tb.style.paddingInline='2px';
+   [...tb.querySelectorAll('button')].forEach(b=>{b.style.paddingInline='0px';b.style.minWidth='0'})}
+  else{tb.removeAttribute('data-icononly');tb.style.gap='';tb.style.paddingInline='';
+   [...tb.querySelectorAll('button')].forEach(b=>{b.style.paddingInline='';b.style.minWidth=''})}}
  // شرايط الشيت (chips) بتسحب أفقي كمان: نفس التلاشي على الحافة
- document.querySelectorAll('#ui-scale .ks-chips').forEach(e=>{
+ document.querySelectorAll('.ks-chips').forEach(e=>{
   if(e.scrollWidth>e.clientWidth+1)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
   else e.style.maskImage=''});
+ // الإخفاء/التكبير بيغيّر المقاس بعد ما الشرايط تتملي، فإعادة الضبط بتتعاد بعد لحظة
+ clearTimeout(window.__uiFitT);window.__uiFitT=setTimeout(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))},220);
  UI_FIT.forEach(id=>{const e=document.getElementById(id);if(!e)return;fitStrip(e);
   // تلاشي خفيف على الحواف لما في محتوى زيادة، بدل القطع الحاد
   if(e.scrollWidth>e.clientWidth+1)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
@@ -243,7 +249,10 @@ let sx,sy,ox,oy,d=false;h.onpointerdown=ev=>{const rr=e.getBoundingClientRect();
 h.onpointermove=ev=>{if(!d)return;if(!e.classList.contains('ku-dragged')){e.classList.add('ku-dragged');e.style.bottom='auto';e.style.right='auto'}e.style.left=Math.max(0,Math.min(innerWidth-60,ox+ev.clientX-sx))+'px';e.style.top=Math.max(0,Math.min(innerHeight-60,oy+ev.clientY-sy))+'px'};
 h.onpointerup=()=>{d=false}}}
 return n}
-function tick(){const t=cur();kbar.style.display=(t&&st.selbar)?'flex':'none';if(t)sname.textContent=(t.userData&&(t.userData.name||t.userData.label))||t.name||'عنصر محدد';
+function tick(){const t=cur();
+ document.querySelectorAll('.ks-chips').forEach(e=>{const need=e.scrollWidth>e.clientWidth+1,has=e.style.maskImage;
+  if(need&&!has)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
+  else if(!need&&has)e.style.maskImage=''});kbar.style.display=(t&&st.selbar)?'flex':'none';if(t)sname.textContent=(t.userData&&(t.userData.name||t.userData.label))||t.name||'عنصر محدد';
 const tl=find('~تايم لاين');if(tl&&!tl.dataset.ku){tl.dataset.ku='1';tl.style.display='none'}
 const cn=cards();if(cn>(window.__kuCn|0)){grid.classList.remove('show');sheet.classList.remove('show')}window.__kuCn=cn}
 if(document.getElementById('W'))mkRoom();else setTimeout(mkRoom,1500);

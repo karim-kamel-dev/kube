@@ -1259,6 +1259,8 @@ const XS={en:{
  // دفعة ٢٥: آخر نصين
  "اختار حافة واحدة في نمط \"حافة\" الأول":"Select one edge in edge mode first",
  "حر":"Free",
+ // «لسه» = pill حالة الحفظ التلقائي (مفيش حفظ لسه)
+ "لسه":"Not saved yet",
 }};
 for(const l in XS){D[l]=Object.assign({},D[l]||{},XS[l]);if(rx[l])delete rx[l]}
 const RV={},RX={};
