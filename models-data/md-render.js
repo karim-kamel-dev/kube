@@ -462,6 +462,7 @@ function sync(){
   if(!want&&damped)damp(false);
   if(!want)restoreSoft();
 
+  hookRender();
   if(want){
     /* المساحة فوق جوه اللوحة = مقدار تقاطع أي عنصر عايم من التطبيق مع أعلى اللوحة، وصفر لو مفيش */
     if(!gapAt||Date.now()-gapAt>2000){gapAt=Date.now();setGap()}
@@ -508,7 +509,29 @@ try{
 }catch(e){}
 sync();
 
+/* تشخيص: بنمسك الكاميرا من جوه السكوب اللي فيه الريندرر (مش متاحة من بره) */
+var camRef=null;
+function hookRender(){
+  try{
+    var R=getR();if(!R||R.__rrCam)return;
+    var o=R.render.bind(R);
+    R.render=function(s,c){try{(window.__rrCams=window.__rrCams||[]);if(window.__rrCams.indexOf(c)<0)window.__rrCams.push(c)}catch(e){}camRef=c;return o(s,c)};
+    R.__rrCam=1;
+  }catch(e){}
+}
+function camInfo(){
+  try{
+    var R=getR(),c=camRef;if(!R||!c)return null;
+    var vp=R.getViewport(new THREE.Vector4()),sz=R.getSize(new THREE.Vector2());
+    var list=(window.__rrCams||[]).map(function(k){return {t:k.type,fov:(k.fov==null?null:+k.fov.toFixed(1)),zoom:(k.zoom==null?null:+k.zoom.toFixed(2)),pos:k.position.toArray().map(function(n){return +n.toFixed(2)}),l:(k.left==null?null:+k.left.toFixed(0)),r:(k.right==null?null:+k.right.toFixed(0)),tp:(k.top==null?null:+k.top.toFixed(0)),bt:(k.bottom==null?null:+k.bottom.toFixed(0)),asp:(k.aspect==null?null:+k.aspect.toFixed(3))}});
+    return {cams:list,pos:c.position.toArray().map(function(n){return +n.toFixed(2)}),fov:(c.fov==null?null:+c.fov.toFixed(1)),aspect:(c.aspect==null?null:+c.aspect.toFixed(3)),zoom:+(c.zoom||1).toFixed(2),type:c.type,
+      vp:vp.toArray().map(Math.round),size:sz.toArray().map(Math.round),pr:R.getPixelRatio(),
+      canvas:[R.domElement.width,R.domElement.height,R.domElement.clientWidth,R.domElement.clientHeight]};
+  }catch(e){return {err:e.message}}
+}
+
 window.hdrApi={
+  cam:camInfo,
   load:load, setEnv:setEnv, setIntensity:setIntensity, setExposure:setExposure, setTone:setTone, setSoft:setSoft,
   setContact:setContact, setRough:setRough, blob:function(){return blob},
   list:LIST, parse:parseHDR,
