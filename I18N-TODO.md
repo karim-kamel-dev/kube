@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 872 of 1557 Arabic strings have no English entry yet.
+Generated from the source modules. 842 of 1563 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -503,45 +503,15 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - » مش مبني في المحرك — مفيش تغيير في الشبكة
 - المعدّل «
 
-## md-ops.js (37)
+## md-ops.js (7)
 
 -  | إعادة: 
 -  | تراجع: 
 -  | منسوخ: 
-- <b>▦ صف نسخ</b>
-- <b>🧰 أدوات المشهد</b>
-- X وسط
-- X يسار
-- X يمين
-- Z قدام
-- Z ورا
-- Z وسط
-- إعادة ↷
-- اتمسح
 - اتنسخ 
-- اختار 2 أو أكتر (وضع ☑)
-- اعمل الصف
-- التوزيع محتاج 3 أو أكتر
-- امسح الصف
-- تراجع ↶
 - صف: 
-- عدد
 - م على 
-- محاذاة (للمحدد)
 - محدد: 
-- محور X
-- مدى (0 = مسافة)
-- مسافة
-- وزّع X
-- وزّع Z
-- ↶ تراجع
-- ↷ إعادة
-- ☑ اختيار متعدد
-- ⧉ تكرار
-- 📋 نسخ
-- 📥 لصق
-- 🗑 احذف المحدد كله
-- 🧰 أدوات
 
 ## md-pa.js (1)
 
