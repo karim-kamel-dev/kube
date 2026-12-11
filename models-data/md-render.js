@@ -189,6 +189,28 @@ function setIntensity(v){
 }
 function setExposure(v){EXPO=Math.max(0.2,Math.min(3,+v||1));var R=getR();if(R)R.toneMappingExposure=EXPO;poke()}
 var TONES=[['ACESFilmic','ACES'],['AgX','AgX'],['Cineon','سينيون'],['Reinhard','رينهارد'],['Linear','خطي'],['Neutral','محايد']];
+/* نعومة الظل: PCF بـradius متغيّر (نفس عدد الـtaps، فالتكلفة زي ما هي)، وخريطة 1024 بدل 2048 */
+var SOFT=4, prevShadow=null;
+function setSoft(v){
+  SOFT=Math.max(1,Math.min(10,+v||4));
+  try{
+    var R=getR();
+    if(!prevShadow)prevShadow={type:R.shadowMap.type,radius:sun.shadow.radius,size:sun.shadow.mapSize.x};
+    R.shadowMap.type=THREE.PCFShadowMap;
+    sun.shadow.radius=SOFT;
+    if(sun.shadow.mapSize.x!==1024){sun.shadow.mapSize.set(1024,1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
+    sun.shadow.needsUpdate=true;
+  }catch(e){}
+  poke();
+}
+function restoreSoft(){
+  try{
+    var R=getR();
+    if(prevShadow){R.shadowMap.type=prevShadow.type;sun.shadow.radius=prevShadow.radius;
+      if(sun.shadow.mapSize.x!==prevShadow.size){sun.shadow.mapSize.set(prevShadow.size,prevShadow.size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
+      sun.shadow.needsUpdate=true;prevShadow=null}
+  }catch(e){}
+}
 function setTone(name){
   var R=getR();if(!R)return;
   var k=name+'ToneMapping';
@@ -225,6 +247,7 @@ panel.innerHTML='<div class="rr-h"><b>إضاءة الرندر</b><i id="rr-src" 
  '<div id="rr-row1"></div>'+
  '<label class="rr-sl"><span>شدة البيئة</span><input id="rr-int" type="range" min="0" max="3" step="0.05" value="1"><b class="rr-v" id="rr-int-v">1.00</b></label>'+
  '<label class="rr-sl"><span>التعريض</span><input id="rr-exp" type="range" min="0.2" max="3" step="0.05" value="0.9"><b class="rr-v" id="rr-exp-v">0.90</b></label>'+
+ '<label class="rr-sl"><span>نعومة الشمس</span><input id="rr-soft" type="range" min="1" max="10" step="0.5" value="4"><b class="rr-v" id="rr-soft-v">4.0</b></label>'+
  '<div id="rr-tone"></div>';
 document.body.appendChild(panel);
 /* inline, so no stylesheet of the app can put it back in the flow or under a chip */
@@ -248,6 +271,7 @@ function markRow(){
   if(src)src.textContent=applied?((cur&&cur.n)||'تدرّج'):'مقفول';
 }
 panel.querySelector('#rr-int').oninput=function(){setIntensity(this.value);panel.querySelector('#rr-int-v').textContent=(+this.value).toFixed(2)};
+panel.querySelector('#rr-soft').oninput=function(){setSoft(this.value);panel.querySelector('#rr-soft-v').textContent=(+this.value).toFixed(1)};
 panel.querySelector('#rr-exp').oninput=function(){setExposure(this.value);panel.querySelector('#rr-exp-v').textContent=(+this.value).toFixed(2)};
 var toneBox=panel.querySelector('#rr-tone');
 TONES.forEach(function(t){
@@ -270,6 +294,7 @@ function sync(){
   panel.style.display=want?'flex':'none';
 
   if(!want&&damped)damp(false);
+  if(!want)restoreSoft();
 
   if(want){
     /* مساحة فوق جوه اللوحة بقدر ارتفاع الشريحة العايمة، فمحتواها يبدأ تحتها */
@@ -292,6 +317,7 @@ function sync(){
       panel.style.setProperty('display','flex','important');
     }catch(e){}
     if(applied)damp(true);
+    if(applied)setSoft(SOFT);
     if(!applied)load(LIST[0].id).then(markRow);
     markRow();markTone();
     try{var R=getR();if(R&&Math.abs(R.toneMappingExposure-EXPO)>.01)R.toneMappingExposure=EXPO}catch(e){}
@@ -301,9 +327,9 @@ setInterval(sync,500);
 sync();
 
 window.hdrApi={
-  load:load, setEnv:setEnv, setIntensity:setIntensity, setExposure:setExposure, setTone:setTone,
+  load:load, setEnv:setEnv, setIntensity:setIntensity, setExposure:setExposure, setTone:setTone, setSoft:setSoft,
   list:LIST, parse:parseHDR,
-  get state(){var R=getR();return {cur:cur&&cur.id,applied:applied,intensity:INT,exposure:EXPO,tone:TONE,err:lastErr,
+  get state(){var R=getR();return {cur:cur&&cur.id,applied:applied,intensity:INT,exposure:EXPO,tone:TONE,err:lastErr,soft:SOFT,shadowType:(function(){try{return R&&R.shadowMap.type}catch(e){return null}})(),
     pr:R?R.getPixelRatio():null,rExposure:R?R.toneMappingExposure:null,toneMap:R?R.toneMapping:null,
     env:(function(){try{return !!S.environment}catch(e){return 'noS'}})(),want:wantOn(),dbg:dbg}}
 };
