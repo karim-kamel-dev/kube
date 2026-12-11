@@ -18,28 +18,25 @@ const IC={
  more:S('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
  plus:S('<path d="M12 5v14M5 12h14"/>'),pen:S('<path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z"/>'),ok:S('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
  up:S('<path d="m6 14 6-6 6 6"/>'),down:S('<path d="m6 10 6 6 6-6"/>')};
+/* أوامر التحريك اللي الجيزمو بيعملها بنفسه (لف/تكبير/تصغير) والحذف اللي في الضغط الطويل،
+   و«رجوع للأصل» اللي كان بيرد «مفيش أصل محفوظ» لأن مفيش مجسم بيتحفظ له أصل، و«لون» اللي مكانه
+   وضع الخامات: كلهم اتشالوا من واجهة التحرير، وتبويب «التعديل» نفسه خرج من الشريط السفلي.
+   القايمة فضلت بس عشان بحث «كل الأدوات» يلاقيها. */
 const EDIT=[['لف شمال','#rl'],['لف يمين','#rr'],['كبّر','#sp'],['صغّر','#sm'],['لون','#col'],['رجوع للأصل','#orevert'],['حذف','#del']];
-/* الأوامر اللي الجيزمو أو قائمة الضغط الطويل بتعملها خلاص مبتتكررش في تبويب «التعديل»: الجيزمو
-   بيلف بمقابضه وبيكبّر ويصغّر، والضغط الطويل فيه «مسح». «رجوع للأصل» كمان اتشال: مفيش مجسم في
-   التطبيق بيتحفظ له أصل (snapOrig مش بيتنادى في مسار الأشكال)، فالزر كان بيرد «مفيش أصل محفوظ»،
-   واللي بيعمل شغل فعلاً هو «استعادة الشكل الأص» في كارت التحديد. */
-const EDITDUP={'#rl':1,'#rr':1,'#sp':1,'#sm':1,'#del':1,'#orevert':1};
-const EDITTAB=EDIT.filter(x=>!EDITDUP[x[1]]);
 IC.mesh=S('<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/>');
 IC.look=S('<circle cx="12" cy="12" r="4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>');
 IC.anim=S('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9.5h18M3 14.5h18M8 5v14M16 5v14"/>');
 IC.layers=S('<path d="m12 4 9 5-9 5-9-5z"/><path d="m3 14 9 5 9-5"/>');
 IC.exp=S('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 14v5h14v-5"/>');IC.all=S('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>');
 IC.quality=S('<path d="m12 3 2.2 5.6 5.8.5-4.4 3.9 1.4 5.8L12 15.7 7 18.8l1.4-5.8L4 9.1l5.8-.5z"/>');
-const EDITT={k:'edit',n:'التعديل',i:IC.edit,edit:true,items:[]};
 const MODES=[
  {k:'create',n:'إنشاء',i:IC.plus,pat:/إضافة|مجسم|عربي|شخصية|GLB|طبقات/,tools:[
   {k:'add',n:'إضافة',i:IC.furn,items:[['مستوى','شكل:s:مستوى'],['دايرة','شكل:s:دايرة'],['مكعب','شكل:s:مكعب'],['كورة','شكل:s:كورة'],['كورة أيقو','شكل:s:كورة أيقو'],['أسطوانة','شكل:s:أسطوانة'],['مخروط','شكل:s:مخروط'],['منشور','شكل:s:منشور'],['طارة','شكل:s:طارة'],['شبكة مسطحة','شكل:s:شبكة مسطحة'],['مكعب شبكة','شكل:q:box'],['واقعي','🏺 واقعي'],['عربيات','🚗 عربيات'],['استيراد GLB','#glb'],['مصابيح','#lkopen']]},
   {k:'char',n:'الشخصيات',i:IC.char,items:[['شخصية','#cadd'],['ركّب في عربية','🚘 ركّب في عربية'],['قماش','🧣 قماش'],['غطّي المحدد','🎯*']]},
-  {k:'layers',n:'الطبقات',i:IC.layers,items:[['طبقات','#lyopen'],['أدوات','🧰 أدوات']]},EDITT]},
+  {k:'layers',n:'الطبقات',i:IC.layers,items:[['طبقات','#lyopen'],['أدوات','🧰 أدوات']]}]},
  {k:'model',n:'نمذجة',i:IC.mesh,pat:/Extrude|Bevel|Inset|مودلينج|الفيسات|فيس/,tools:[
   {k:'mdl',n:'مودلينج',i:IC.mesh,items:[['مودلينج+','🔷 مودلينج+'],['حلقة ضلوع','#loopcut'],['إنسِت منطقة','#inset'],['إنسِت فردي','#inseteach'],['دمج النقط القريبة','#merge'],['لحم نقط T','#weld'],['مسح أوجه','#delfaces'],['حل الأوجه','#dissolve'],['ناعم','#shsmooth'],['حاد','#shflat'],['أوتو سموث','#shauto'],['نعّم للمحدد','#shsmoothsel'],['سبديفيجن','#subdup'],['تقليل ساب','#subddown'],['صف نسخ','#array']]},
-  {k:'faces',n:'الفيسات',i:IC.layers,items:[['تعديل الشبكة','#edopen'],['محرر الفيسات','#qdopen'],['خامة فيس','🧱 خامة فيس']]},EDITT]},
+  {k:'faces',n:'الفيسات',i:IC.layers,items:[['تعديل الشبكة','#edopen'],['محرر الفيسات','#qdopen'],['خامة فيس','🧱 خامة فيس']]}]},
  {k:'look',n:'خامات',i:IC.look,pat:/خامة|خامات|إضاءة|لمب|بيئة|ظلال|سماء|ضباب/,tools:[
   {k:'room',n:'الغرفة',i:IC.room,room:true,items:[['إضافة غرفة','#roomadd'],['مسح الغرفة','#roomdel'],['وش خارجي','#xout'],['صور الوجوه','#bf'],['منظور داخلي','#bv'],['حرّر الغرفة','#redit']]},
   {k:'mat',n:'الخامات',i:IC.mat,items:[['خامات','#mtopen'],['لون','#col']]},
@@ -236,7 +233,7 @@ function renderTab(t){cur=t;title.textContent=t.n;try{if(window.openPanel)window
    MODES.forEach(m=>{const all=[];m.tools.forEach(tt=>{if(tt.edit){if(m.k==='create')EDIT.forEach(x=>all.push(x));return}tt.items.forEach(x=>all.push(x))});const its=all.filter(x=>!f||x[0].includes(f));if(!its.length)return;$('h4',null,grid,m.n);its.forEach(([l,tg])=>itemBtn(grid,l,tg,m.k))});
    if(!f||'فتح ملف'.includes(f)){$('h4',null,grid,'ملف');itemBtn(grid,'فتح ملف','#bl');const s=$('button',null,grid,iconOf('الإعدادات')+'<span>الإعدادات</span>');s.onclick=()=>{const g=document.querySelector('#ku-top>button');g&&g.click()}}};
   q.oninput=()=>draw(q.value.trim());draw('')}
- else{if(curMode)$('h4',null,grid,curMode.n+' · '+t.n);const items=t.edit?EDITTAB.concat(t.items):t.items;
+ else{if(curMode)$('h4',null,grid,curMode.n+' · '+t.n);const items=t.items;
   const hasRoom=!!(window.getRoom&&window.getRoom());
   const its=t.room?(hasRoom?items.filter(x=>x[1]!=='#roomadd'):items.filter(x=>x[1]==='#roomadd')):items;
   its.forEach(([l,tg])=>itemBtn(grid,l,tg));
@@ -273,7 +270,6 @@ function fabInfo(){const mk=curMode?curMode.k:'create',tk=cur?cur.k:'';
  if(tk==='meas')return {l:'قياس جديد',i:IC.plus,a:()=>{const m=window.measApi;if(m){m.begin&&m.begin()}setState(0)}};
  if(mk==='look')return {l:phase==='edit'?'ظبّط الخامة':'ظبّط الخامة',i:IC.mat,a:()=>{const t=curMode.tools.find(x=>x.k==='mat');renderTab(t);setState(1);runT('#mtopen')}};
  if(mk==='anim')return tk==='out'?{l:'تصدير',i:IC.exp,a:()=>{popClose();popEx.classList.add('show')}}:{l:'معاينة',i:IC.cam,a:()=>{setState(1);runT('🎞 حركة')}};
- if(phase==='edit')return {l:mk==='model'?'عدّل الشبكة':'عدّل',i:IC.pen,a:()=>{renderTab(EDITT);tabs.querySelectorAll('button').forEach(b=>b.classList.remove('on'));setState(1)}};
  return {l:mk==='model'?'مجسم جديد':'عنصر جديد',i:IC.plus,a:()=>{setMode(MODES[0],false);renderTab(MODES[0].tools[0]);setState(1)}}}
 function setFab(p){if(p)phase=p;const f=fabInfo(),k=phase+f.l;if(k===fabKey)return;fabKey=k;fab.innerHTML=f.i+'<span>'+f.l+'</span>';fabAct=f.a}
 let fabAct=()=>{};
