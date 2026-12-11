@@ -55,7 +55,7 @@ html,body{background:#050506!important}
 #top,#bot,#ku-top,#ku-sel,#ku-dock,#ku-tabs,#ku-rail,#ku-grid,#ku-sheet,#kk-tlg,#ver{display:none!important}
 body>.panel:not(#rs),body>.ku-card{opacity:0!important;pointer-events:none!important}
 #rs,#rs *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
-#rs{direction:rtl;color:#e9e9ec}
+#rs{direction:inherit;color:#e9e9ec}
 #rs button{background:transparent;color:#e9e9ec;border:1px solid rgba(255,255,255,.14);border-radius:8px;font-size:13px;min-height:40px;padding:0 10px}
 #rs button:active{background:rgba(255,255,255,.1)}
 #rs svg{width:22px;height:22px;display:block}
@@ -195,7 +195,7 @@ bEx.onclick=()=>{const w=popEx.classList.contains('show');popClose();if(!w)popEx
 bMore.onclick=()=>{const w=popMore.classList.contains('show');popClose();if(!w)popMore.classList.add('show')};
 EXPORT.forEach(t=>{const b=$('button',null,popEx,t[0]);b.onclick=()=>{popClose();runT(t[1])}});
 const bOpen=$('button',null,popMore,'فتح ملف');bOpen.onclick=()=>{popClose();runT('#bl')};
-const bSet=$('button',null,popMore,'الإعدادات واللغة');bSet.onclick=()=>{popClose();const g=document.querySelector('#ku-top>button');g&&g.click()};
+const bSet=$('button',null,popMore,'الإعدادات واللغة');bSet.onclick=()=>{popClose();if(window.kuApi&&kuApi.openSet)return kuApi.openSet();const g=document.querySelector('#ku-top>button');g&&g.click()};
 const sheet=$('div','rs-sheet',R);const grab=$('div','rs-grab',sheet);const title=$('div','rs-title',grab);const chev=$('button','rs-chev',grab,IC.up);
 const fab=$('button','rs-fab',grab);grab.insertBefore(fab,chev);
 const body=$('div','rs-body',sheet);const grid=$('div','rs-grid',body);const extra=$('div','rs-extra',body);const roomBox=$('div','rs-roombox',extra);roomBox.style.display='none';const vw=$('div','rs-view',body);const live=$('div','rs-live',body);

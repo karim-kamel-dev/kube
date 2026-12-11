@@ -165,7 +165,17 @@
   /* m25: the face drag follows the face normal by default (Karim: «يبقى في اتجاه الوش عشان المجسم
      ميتشوهش وفي نفس الوقت يبقى حر»). This tile is the "free" half of that: while it is lit the drag
      is free in the screen plane again, exactly as it was before. */
-  {id:'free',     label:'حر',      icon:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>', panel:'', settings:null}
+  {id:'free',     label:'حر',      icon:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>', panel:'', settings:null},
+  /* the seven tools the app keeps in #ed-bar, which this strip hides: the same buttons the app
+     already had, each one its own tile in the same line language. Nothing is re-implemented here,
+     the tile presses the app's own button (see runTool: t.panel is the id it clicks). */
+  {id:'symmetrize',label:'تناظر', icon:svg('<path d="M12 3.4v17.2"/><path d="M9.4 7.4 4.6 12l4.8 4.6z" fill="currentColor" stroke="none"/><path d="M14.6 7.4 19.4 12l-4.8 4.6z"/>'), panel:'ed-sy', settings:null},
+  {id:'bridge',    label:'جسر',   icon:svg('<path d="M4 8.6c0 7 16 7 16 0"/><path d="M4 15.2v3.4M20 15.2v3.4"/>'), panel:'ed-bg', settings:null},
+  {id:'fillhole',  label:'قفل',   icon:svg('<ellipse cx="12" cy="6.8" rx="7" ry="2.9"/><path d="M5 6.8v10.4c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9V6.8"/>'), panel:'ed-fl', settings:null},
+  {id:'knife',     label:'قص',    icon:svg('<path d="M4.4 19.6 15 9"/><path d="M15 9l3.7-3.7 2 2L17 11z"/><path d="M4.4 19.6 6 15.7l2.9 2.9z"/>'), panel:'ed-kn', settings:null},
+  {id:'spin',      label:'لف',    icon:svg('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.3h-4.3"/>'), panel:'ed-sp', settings:null},
+  {id:'snap',      label:'محاذاة',icon:svg('<path d="M6 3.6v7.2a6 6 0 0 0 12 0V3.6"/><path d="M6 8h4M14 8h4"/>'), panel:'ed-sn', settings:null},
+  {id:'cursor',    label:'مؤشر',  icon:svg('<path d="M12 3v5.6M12 15.4V21M3 12h5.6M15.4 12H21"/><circle cx="12" cy="12" r="2.2"/>'), panel:'ed-cur', settings:null}
  ];
  // the three tools with a slide path in md-edit get their own field (see slideRow below)
  TOOLS.forEach(function(t){if(SLIDES[t.id])t.settings={kind:'slide',tool:t.id,key:t.id}});
@@ -258,7 +268,9 @@
  }
  function paintSelBar(){
   var on=false;try{on=!!(window.edApi&&window.edApi.isOn())}catch(e){}
-  if(!on||envNow()!=='model'){if(selBar.style.display!=='none')selBar.style.display='none';return}
+  if(!on)selOpen=false;
+  try{if(typeof paintSelBtn==='function')paintSelBtn()}catch(e){}
+  if(!on||envNow()!=='model'||!selOpen){if(selBar.style.display!=='none')selBar.style.display='none';return}
   if(selBar.style.display!=='flex')selBar.style.display='flex';
   var armed='';try{armed=(window.edApi.selArmed&&window.edApi.selArmed())||''}catch(e){}
   [].forEach.call(selBar.querySelectorAll('button.kk-s'),function(b){
@@ -297,6 +309,20 @@
   onTap(b,()=>pickMode(m.id));
   modesEl.appendChild(b);
  });
+ /* أدوات التحديد (مستطيل/دائرة/متصل/اعكس + الاتجاهات والخياط + طرح/ضم) كانت عمود عايم بيغطي
+    الموديل أول ما تدخل النمذجة. بقت زرار صغير في صف الأوضاع: دوسة تفتح الشريط ودوسة تقفله،
+    والزرار نفسه بيولّع وهو مفتوح. الشريط مقفول في الأول زي ما كريم طلب. */
+ var selOpen=false;
+ var selBtn=document.createElement('button');
+ selBtn.id='kk-selbtn';selBtn.className='kk-m';selBtn.dataset.selbtn='1';
+ selBtn.title='أدوات التحديد';selBtn.setAttribute('aria-label','أدوات التحديد');
+ selBtn.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+  +'<path d="M4 8.4V5.6C4 4.7 4.7 4 5.6 4H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 15.6v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16" stroke-dasharray="2.6 2.2"/>'
+  +'<path d="M9.6 9.4 16.2 12l-2.7 1.1-1.1 2.7z" fill="currentColor" stroke="none"/></svg>';
+ onTap(selBtn,()=>{selOpen=!selOpen;paintSelBar();paintSelBtn()});
+ modesEl.appendChild(selBtn);
+ function editOn(){try{return !!(window.edApi&&edApi.isOn())}catch(e){return false}}
+ function paintSelBtn(){selBtn.classList.toggle('on',!!(selOpen&&editOn()))}
  TOOLS.forEach(t=>{
   var b=document.createElement('button');b.className='kk-t';b.dataset.tool=t.id;b.title=t.label;
   b.innerHTML=t.icon;

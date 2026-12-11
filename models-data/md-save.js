@@ -120,7 +120,7 @@ function kb(n){return n<2048?(n+' بايت'):(Math.round(n/1024)+' كيلو')}
 let bar=null,note=null,cnt=null;
 function ui(){
   if(bar)return;
-  bar=document.createElement('div');bar.id='kksvbar';bar.className='ku-card';bar.setAttribute('data-no-tr','1');
+  bar=document.createElement('div');bar.id='kksvbar';bar.className='ku-card';
   bar.style.cssText='position:fixed;left:8px;top:56px;bottom:auto;width:auto;max-width:calc(100vw - 16px);z-index:2147481000;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;background:#0e131b;border:1px solid #2a3648;border-radius:10px;padding:4px;direction:rtl;font-size:11px;color:#9fb3c8';
   bar.innerHTML='<span id="kksvnote" style="display:inline-block;margin:0 4px">💾 لسه</span>'+
    '<button id="kksvdl" style="border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 7px;font-size:11px">⤓ نزّل نسخة</button>'+
@@ -137,7 +137,7 @@ function ui(){
 }
 function toast(msg,ms,actions){
   let t=$('kksvtoast');
-  if(!t){t=document.createElement('div');t.id='kksvtoast';t.className='ku-card';t.setAttribute('data-no-tr','1');
+  if(!t){t=document.createElement('div');t.id='kksvtoast';t.className='ku-card';
    t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:112px;z-index:2147482000;background:#101a24;border:1px solid #2f8a4e;border-radius:12px;padding:8px 12px;color:#dfffe9;font-size:12px;direction:rtl;display:flex;gap:6px;align-items:center;max-width:92vw';
    document.body.appendChild(t)}
   t.innerHTML='';
@@ -149,7 +149,7 @@ function toast(msg,ms,actions){
 }
 function list(){
   let o=$('kksvlist');
-  if(!o){o=document.createElement('div');o.id='kksvlist';o.className='ku-card';o.setAttribute('data-no-tr','1');
+  if(!o){o=document.createElement('div');o.id='kksvlist';o.className='ku-card';
    o.style.cssText='position:fixed;left:8px;right:8px;top:170px;max-height:46vh;overflow:auto;z-index:2147481500;background:#0b1116;border:1px solid #2a3648;border-radius:12px;padding:8px;direction:rtl;color:#cfe0f5;font-size:12px';
    document.body.appendChild(o)}
   if(o.style.display!=='none'&&o.innerHTML){o.style.display='none';return}

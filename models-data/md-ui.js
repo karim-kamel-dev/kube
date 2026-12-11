@@ -8,6 +8,75 @@ const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
 const SL='kk_set',SET={toast:1,hints:1,snap:0,snapStep:0.25,giz:1,undo:80,heal:1,keyOn:1,keyStr:1,shade:'',accent:'',save:1,saveGap:2500,ui:1};
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SL)||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem(SL,JSON.stringify(SET))}catch(e){}};
+// ---- مقياس الواجهة ----
+// zoom على عنصر مثبّت في كروم بيحسب مكانه قبل التكبير، فالشرايط اللي تحت بتطلع بره الشاشة.
+// فبنحط كل عناصر الواجهة اللي بتقعد على الشاشة جوه صندوق واحد بعرض 100/v ومتكبّر بـ transform:
+// كل عنصر بيتحسب على المقاس الجديد والشِل نفسه ما بيتغيّرش. الصندوق pointer-events:none واللي
+// جواه بس بياخد اللمس، فالكانفس بيفضل شغال زي ما هو.
+const UI_CHROME=['rs','ku','rs-modes','rs-vm','rs-fps','kk-selbar','tlbar','ed-bar','rs-nav'];
+const UI_FIT=['rs-modes','rs-tabs','rs-vm','tlbar'];
+let UIW=null;
+function uiWrap(){
+ if(!UIW||!UIW.isConnected){
+  UIW=document.createElement('div');UIW.id='ui-scale';
+  UIW.style.cssText='position:fixed;top:0;left:0;z-index:70;pointer-events:none';
+  document.body.appendChild(UIW);
+  if(!document.getElementById('ui-scale-css')){const st=document.createElement('style');st.id='ui-scale-css';
+   st.textContent='#ui-scale>#rs,#ui-scale>#ku{pointer-events:none}#ui-scale>#rs *,#ui-scale>#ku *{pointer-events:auto}'+
+   '#ui-scale #rs-modes,#ui-scale #rs-tabs,#ui-scale #rs-vm{scroll-snap-type:x proximity;scrollbar-width:none}'+
+   '#ui-scale #rs-modes>*,#ui-scale #rs-tabs>*,#ui-scale #rs-vm>*{scroll-snap-align:start}'+
+   '#rs-tabs[data-icononly] button span{display:none}#rs-tabs[data-icononly] button{font-size:20px;gap:0}'+
+   '#rs-name{min-width:64px}#rs-top button{min-width:0}'+
+   '.ks-chips{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}';
+   document.head.appendChild(st)}
+ }
+ return UIW;
+}
+// الشريط اللي محتواه أوسع من مكانه بيتقلّص مسافاته بدل ما يقص آخر زرار؛ ولو لسه، بيسحب أفقي
+function fitStrip(e){
+ if(!e)return;
+ e.style.overflowX='';
+ if(e.scrollWidth<=e.clientWidth-3)return;
+ const g0=parseFloat(getComputedStyle(e).gap)||0,p0=parseFloat(getComputedStyle(e).paddingInlineStart)||0;
+ for(let i=1;i<=6&&e.scrollWidth>e.clientWidth-3;i++){
+  e.style.gap=Math.max(0,g0-i)+'px';e.style.paddingInline=Math.max(2,p0-i*2)+'px'}
+ // لسه واقف؟ نقلّل حشو الأزرار نفسها شوية بدل ما نقصّ نص
+ const bs=[...e.querySelectorAll('button')];
+ const bp=bs.map(b=>parseFloat(getComputedStyle(b).paddingInlineStart)||0);
+ bs.forEach(b=>{b.style.minWidth='0'});
+ for(let i=1;i<=4&&e.scrollWidth>e.clientWidth-3;i++){
+  bs.forEach((b,k)=>{b.style.paddingInline=Math.max(0,bp[k]-i*3)+'px'})}
+ // وبعد كده نصغّر خط الأزرار نص نقطة كل خطوة: الشريط على ١٣٠٪ لسه مقروء، وبيدخل كله
+ const fs=bs.map(b=>parseFloat(getComputedStyle(b).fontSize)||11);
+ for(let i=1;i<=3&&e.scrollWidth>e.clientWidth-3;i++){
+  bs.forEach((b,k)=>{b.style.fontSize=Math.max(8,fs[k]-i*0.5)+'px'})}
+ if(e.scrollWidth>e.clientWidth-3)e.style.overflowX='auto';
+}
+function applyUIScale(){
+ const v=Math.max(.7,Math.min(1.5,Math.round((+SET.ui||1)*100)/100)),rtl=document.documentElement.dir==='rtl';
+ const w=uiWrap();
+ UI_CHROME.forEach(id=>{const e=document.getElementById(id);if(e&&e.parentElement!==w)w.appendChild(e)});
+ w.style[rtl?'right':'left']='0';w.style[rtl?'left':'right']='auto';
+ w.style.width=v===1?'100%':(100/v)+'%';w.style.height=v===1?'100%':(100/v)+'%';
+ w.style.transformOrigin=rtl?'top right':'top left';
+ w.style.transform=v===1?'':'scale('+v+')';
+ // فوق ١٢٠٪ شريط التابات أيقونات بس (قرار كريم): التنقّل الأساسي يفضل ظاهر كله من غير سحب
+ const tb=document.getElementById('rs-tabs');
+ if(tb){if(v>1.2){tb.setAttribute('data-icononly','1');tb.style.gap='0px';tb.style.paddingInline='2px';
+   [...tb.querySelectorAll('button')].forEach(b=>{b.style.paddingInline='0px';b.style.minWidth='0'})}
+  else{tb.removeAttribute('data-icononly');tb.style.gap='';tb.style.paddingInline='';
+   [...tb.querySelectorAll('button')].forEach(b=>{b.style.paddingInline='';b.style.minWidth=''})}}
+ // شرايط الشيت (chips) بتسحب أفقي كمان: نفس التلاشي على الحافة
+ document.querySelectorAll('.ks-chips').forEach(e=>{
+  if(e.scrollWidth>e.clientWidth+1)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
+  else e.style.maskImage=''});
+ // الإخفاء/التكبير بيغيّر المقاس بعد ما الشرايط تتملي، فإعادة الضبط بتتعاد بعد لحظة
+ clearTimeout(window.__uiFitT);window.__uiFitT=setTimeout(()=>{UI_FIT.forEach(id=>fitStrip(document.getElementById(id)))},220);
+ UI_FIT.forEach(id=>{const e=document.getElementById(id);if(!e)return;fitStrip(e);
+  // تلاشي خفيف على الحواف لما في محتوى زيادة، بدل القطع الحاد
+  if(e.scrollWidth>e.clientWidth+1)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
+  else e.style.maskImage=''});
+}
 function applySet(){
  window.__hints=SET.hints?1:0;
  window.__gizK=+SET.giz||1;window.__undoMax=+SET.undo||80;window.__healOn=SET.heal?1:0;
@@ -17,7 +86,7 @@ function applySet(){
  try{if(SET.accent){document.documentElement.style.setProperty('--accent',SET.accent);document.documentElement.style.setProperty('--ac',SET.accent)}
   else{document.documentElement.style.removeProperty('--accent');document.documentElement.style.removeProperty('--ac')}}catch(e){}
  try{if(window.kkSaveApi&&kkSaveApi.setGap){kkSaveApi.setGap(+SET.saveGap||2500);kkSaveApi.enable(SET.save!==0)}}catch(e){}
- try{['rs-top','rs-modes','rs-vm','rs-tabs','rs-sheet','ed-bar','rs-nav'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.zoom=+SET.ui&&+SET.ui!==1?String(SET.ui):''})}catch(e){}
+ try{applyUIScale()}catch(e){}
  try{if(window.edApi&&edApi.snap)edApi.snap(!!SET.snap,SET.snapStep)}catch(e){}
 }
 function keyLight(){let L=null;try{S.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&!L)L=o})}catch(e){}return L}
@@ -32,9 +101,11 @@ function gateToast(){
  g.__gated=1;window.rsToast=g;
 }
 setInterval(gateToast,400);gateToast();applySet();
-let langFixed=0;
-setInterval(()=>{if(langFixed||!window.kuT||!kuT.set)return;langFixed=1;
- try{if(kuT.cur()!=='ar')kuT.set('ar')}catch(e){}},500);
+// الشِل بيتولد بعد الموديول ده، فالمقياس بيتطبق أول ما #rs يبان (أو بعد ١٠ ث على الأكثر)
+(function uiBoot(){let n=0;const t=setInterval(()=>{if(document.getElementById('rs')||++n>40){clearInterval(t);applySet();
+ // الشرايط بتتملي بعد ما الشِل يتولد، فإعادة الضبط بتتعاد بعدين كمان
+ [600,1500,3000].forEach(d=>setTimeout(()=>{try{applyUIScale()}catch(e){}},d))}},250)})();
+addEventListener('resize',()=>{try{applyUIScale()}catch(e){}});
 const $=(t,c,p,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;if(p)p.appendChild(e);return e};
 const G=[
 ['build','🧱','ابنِ',[['➕','إضافة','#add'],['🏺','واقعي','🏺 واقعي'],['🚗','عربيات','🚗 عربيات'],['📥','استيراد GLB','#glb'],['🔷','مودلينج+','🔷 مودلينج+'],['🧱','خامة فيس','🧱 خامة فيس'],['🔶','محرر الفيسات','#qdopen'],['🗂','طبقات','#lyopen'],['🎨','خامات','#mtopen'],['🧰','أدوات','🧰 أدوات']]],
@@ -125,6 +196,12 @@ q.oninput=()=>draw(q.value.trim());draw('')}
 function mkRoom(){const ids=['W','L','H','rshp','renv'];if(!document.getElementById('W'))return false;[['العرض','W'],['الطول','L'],['الارتفاع','H'],['الشكل','rshp'],['البيئة','renv']].forEach(([l,i])=>{const e=document.getElementById(i);if(!e)return;const lb=$('label',0,room,l+' ');lb.style.cssText='font-size:12px;color:#9aa';lb.appendChild(e)});return true}
 function setUI(){set.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">⚙ الإعدادات</b></div>';
 const x=$('button',0,set,'✕');x.style.cssText='position:absolute;inset-inline-end:10px;top:10px';x.onclick=close;
+// اللغة: عربي/إنجليزي بس، والسويتش هنا في الإعدادات (قرار كريم، ١١ ديسمبر ٢٠٢٦). الافتراضي إنجليزي.
+$('h3',0,set,'اللغة');
+{const row=$('div',0,set);row.style.cssText='display:flex;gap:8px;padding:2px 0 8px';
+ [['ar','العربية'],['en','English']].forEach(([code,label])=>{const b=$('button',window.kuT&&kuT.cur()===code?'on':'',row,label);
+  b.style.cssText='flex:1;min-height:44px;font-size:14px';b.dataset.lang=code;
+  b.onclick=()=>{try{kuT.set(code)}catch(e){}setUI()}})}
 $('h3',0,set,'التنبيهات');
 [['toast','تنبيهات على الشاشة'],['hints','تلميحات الأزرار']].forEach(([k,l])=>{const c=$('label',0,set,`<input type=checkbox ${SET[k]?'checked':''}> ${l}`);c.firstChild.onchange=e=>{SET[k]=e.target.checked?1:0;saveSet();applySet()}});
 $('h3',0,set,'السناب');
@@ -149,8 +226,16 @@ $('h3',0,set,'الحفظ والحجم');
 {const sv=$('label',0,set,`<input type=checkbox ${SET.save!==0?'checked':''}> الحفظ التلقائي`);sv.firstChild.onchange=e=>{SET.save=e.target.checked?1:0;saveSet();applySet()};
  const sg=$('label',0,set,'كل <select style="flex:1"><option value="2500">2.5 ث</option><option value="5000">5 ث</option><option value="10000">10 ث</option><option value="30000">30 ث</option></select>');
  const sgs=sg.querySelector('select');sgs.value=String(SET.saveGap||2500);sgs.onchange=()=>{SET.saveGap=+sgs.value;saveSet();applySet()};
- const ui=$('label',0,set,'حجم الواجهة <select style="flex:1"><option value="1">عادي</option><option value="1.15">أكبر 15%</option><option value="1.3">أكبر 30%</option></select>');
- const uis=ui.querySelector('select');uis.value=String(SET.ui||1);uis.onchange=()=>{SET.ui=+uis.value;saveSet();applySet()}}
+ const ui=$('label',0,set,'مقياس الواجهة');
+ const uiBox=$('div',0,ui);uiBox.style.cssText='display:flex;align-items:center;gap:6px;flex:1';
+ const uiM=$('button',0,uiBox,'−'),uiR=$('input',0,uiBox),uiP=$('button',0,uiBox,'+'),uiV=$('b',0,uiBox);
+ uiR.type='range';uiR.min='70';uiR.max='150';uiR.step='5';uiR.style.flex='1';
+ uiM.style.cssText='min-width:34px;min-height:34px;padding:0;font-size:16px';
+ uiP.style.cssText='min-width:34px;min-height:34px;padding:0;font-size:16px';
+ uiV.style.cssText='min-width:40px;text-align:center;font-size:12px;color:#9aa';
+ const uiNow=Math.round((+SET.ui||1)*100);uiR.value=String(uiNow);uiV.textContent=uiNow+'%';
+ const uiSet=p=>{p=Math.max(70,Math.min(150,Math.round(p/5)*5));SET.ui=p/100;saveSet();applySet();uiR.value=String(p);uiV.textContent=p+'%'};
+ uiM.onclick=()=>uiSet(+uiR.value-5);uiP.onclick=()=>uiSet(+uiR.value+5);uiR.oninput=()=>uiSet(+uiR.value)}
 }
 bs.onclick=()=>{const w=set.classList.contains('show');close();if(!w){setUI();set.classList.add('show')}};
 // selection bar
@@ -165,12 +250,16 @@ let sx,sy,ox,oy,d=false;h.onpointerdown=ev=>{const rr=e.getBoundingClientRect();
 h.onpointermove=ev=>{if(!d)return;if(!e.classList.contains('ku-dragged')){e.classList.add('ku-dragged');e.style.bottom='auto';e.style.right='auto'}e.style.left=Math.max(0,Math.min(innerWidth-60,ox+ev.clientX-sx))+'px';e.style.top=Math.max(0,Math.min(innerHeight-60,oy+ev.clientY-sy))+'px'};
 h.onpointerup=()=>{d=false}}}
 return n}
-function tick(){const t=cur();kbar.style.display=(t&&st.selbar)?'flex':'none';if(t)sname.textContent=(t.userData&&(t.userData.name||t.userData.label))||t.name||'عنصر محدد';
+function tick(){const t=cur();
+ document.querySelectorAll('.ks-chips').forEach(e=>{const need=e.scrollWidth>e.clientWidth+1,has=e.style.maskImage;
+  if(need&&!has)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
+  else if(!need&&has)e.style.maskImage=''});kbar.style.display=(t&&st.selbar)?'flex':'none';if(t)sname.textContent=(t.userData&&(t.userData.name||t.userData.label))||t.name||'عنصر محدد';
 const tl=find('~تايم لاين');if(tl&&!tl.dataset.ku){tl.dataset.ku='1';tl.style.display='none'}
 const cn=cards();if(cn>(window.__kuCn|0)){grid.classList.remove('show');sheet.classList.remove('show')}window.__kuCn=cn}
 if(document.getElementById('W'))mkRoom();else setTimeout(mkRoom,1500);
 build();paint();setInterval(tick,300);
-window.addEventListener('kk-lang',()=>{paint()});window.kuApi={st,find,close,G,paint,showGrid};
+window.addEventListener('kk-lang',()=>{paint();try{applyUIScale()}catch(e){}});
+window.kuApi={st,find,close,G,paint,showGrid,openSet:()=>{close();setUI();set.classList.add('show')}};
 })();
 
 ;(function(){var s=document.createElement("script");s.src="models-data/md-i18n-d1.js";document.body.appendChild(s)})();
