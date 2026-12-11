@@ -25,7 +25,8 @@ function uiWrap(){
    st.textContent='#ui-scale>#rs,#ui-scale>#ku{pointer-events:none}#ui-scale>#rs *,#ui-scale>#ku *{pointer-events:auto}'+
    '#ui-scale #rs-modes,#ui-scale #rs-tabs,#ui-scale #rs-vm{scroll-snap-type:x proximity;scrollbar-width:none}'+
    '#ui-scale #rs-modes>*,#ui-scale #rs-tabs>*,#ui-scale #rs-vm>*{scroll-snap-align:start}'+
-   '#rs-tabs[data-icononly] button span{display:none}#rs-tabs[data-icononly] button{font-size:20px;gap:0}';
+   '#rs-tabs[data-icononly] button span{display:none}#rs-tabs[data-icononly] button{font-size:20px;gap:0}'+
+   '#rs-name{min-width:64px}#rs-top button{min-width:0}';
    document.head.appendChild(st)}
  }
  return UIW;
