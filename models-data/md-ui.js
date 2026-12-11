@@ -26,7 +26,8 @@ function uiWrap(){
    '#ui-scale #rs-modes,#ui-scale #rs-tabs,#ui-scale #rs-vm{scroll-snap-type:x proximity;scrollbar-width:none}'+
    '#ui-scale #rs-modes>*,#ui-scale #rs-tabs>*,#ui-scale #rs-vm>*{scroll-snap-align:start}'+
    '#rs-tabs[data-icononly] button span{display:none}#rs-tabs[data-icononly] button{font-size:20px;gap:0}'+
-   '#rs-name{min-width:64px}#rs-top button{min-width:0}';
+   '#rs-name{min-width:64px}#rs-top button{min-width:0}'+
+   '.ks-chips{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}';
    document.head.appendChild(st)}
  }
  return UIW;
