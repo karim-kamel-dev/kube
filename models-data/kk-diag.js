@@ -652,7 +652,7 @@
   var hd=mk('div','','hd');
   var ttl=mk('span');ttl.textContent='تقرير';
   msgEl=mk('span','','mg');
-  var x=mk('button','','x');x.type='button';x.textContent='×';x.setAttribute('aria-label','قفل');
+  var x=mk('button','','x');x.type='button';x.textContent='×';x.setAttribute('aria-label','اقفل');
   hd.appendChild(ttl);hd.appendChild(msgEl);hd.appendChild(x);
   panel.appendChild(hd);
 

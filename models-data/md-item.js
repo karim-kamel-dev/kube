@@ -73,7 +73,7 @@ tabs.style.cssText='display:flex;gap:6px;padding:0 12px 8px;flex:none';
 let tab='item';
 const tb1=document.createElement('button'),tb2=document.createElement('button');
 const TB=/** @type {Array<[HTMLButtonElement,string]>} */([[tb1,'item'],[tb2,'cam']]);TB.forEach(function(a){
- const b=a[0];b.dataset.noTr='1';b.dataset.tb=a[1];b.style.cssText='flex:1;padding:7px;font-size:12px;border-radius:9px';
+ const b=a[0];b.dataset.tb=a[1];b.style.cssText='flex:1;padding:7px;font-size:12px;border-radius:9px';
  b.onclick=()=>{tab=a[1];paint()};tabs.appendChild(b)});
 function tabLabels(){tb1.textContent=L('📦 العنصر','📦 Item');tb2.textContent=L('🎥 الكاميرا','🎥 Camera')}
 tabLabels();
