@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 993 of 1539 Arabic strings have no English entry yet.
+Generated from the source modules. 948 of 1543 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -417,17 +417,10 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🧣 قماش: ساكن
 - 🧣 قماش: هوا شغال
 
-## md-gizmo.js (9)
+## md-gizmo.js (2)
 
--  · المجسم مش متدوّر، فالمحلي زي العام دلوقتي
--  · المحاور مخفية في وضع التعديل، بترجع لما تخرج
 - الأداة: 
-- المحاور مخفية
 - المحور: 
-- تحجيم
-- تعديل الشبكة
-- عام
-- محلي
 
 ## md-glass.js (1)
 
@@ -511,21 +504,13 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - طبقة 
 - عنصر 
 
-## md-lim.js (13)
+## md-lim.js (5)
 
 -  (تقدير) · المستخدم: 
 -  · حد المصابيح 
 -  كشاف بس بيعملوا ظل في المستوى ده)
--  مصباح مطفي فوق الحد
-- <b>⚙ أداء الجهاز</b>
-- أدوات القياس
-- أقصى عدد مصابيح شغالة (الباقي بيتطفي بالترتيب، مش بيتمسح)
 - الجهاز: 
 - ظل الكشاف (أول 
-- مستوى الأداء (بيحدد حد المصابيح وجودة الظل). تلقائي بيقدّر من الجهاز
-- ⚙ أداء
-- ✅ الظل شغال
-- ⬜ الظل مقفول
 
 ## md-lit.js (16)
 
@@ -632,42 +617,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🗑 احذف المحدد كله
 - 🧰 أدوات
 
-## md-outl.js (15)
+## md-pa.js (1)
 
-- <b>📋 المكونات</b>
-- الطبقة مقفولة
-- حيطان، أرضية، سقف
-- كل حاجة في المشهد هنا، حتى المخفي. 🚫 يعني مخفي (دوس 👁 يرجّعه).
-- مفيش مكونات
-- يخفي اللمبة من المشهد والنور يفضل شغال
-- ❌ شيل القماش
-- 🏠 افتح الغرفة
-- 🏠 الغرفة (حيطان وأرضية)
-- 💡 لمبات
-- 📋 المكونات
-- 📋 شوف كل المكونات
-- 📦 حاجات تانية
-- 🧍 شخصيات
-- 🧣 القماش
-
-## md-pa.js (16)
-
-- (اختار حاجة)
-- <b>🛤 مسار حركة</b>
-- اللي بيمشي:
 - المحدد هو اللي بيمشي على المسار (الكاميرا ثابتة). 
-- ↶ آخر نقطة
-- ↻ اعكس اتجاه المواجهة
-- ↻ الاتجاه معكوس
-- ▶ شغّل من البداية
-- ✏️ رسم: شغال (دوس على الأرض)
-- ✏️ رسم: مقفول
-- 🎯 خد المحدد حالياً
-- 📍 ابدأ عند رأس التشغيل
-- 🗑 امسح المسار
-- 🛤 تتبّع: شغال
-- 🛤 تتبّع: مقفول
-- 🛤 مسار
 
 ## md-perf.js (5)
 
