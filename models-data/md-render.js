@@ -169,12 +169,25 @@ function applyEnv(){
   try{S.environmentIntensity=1}catch(e){}
   applied=true;
   setIntensity(INT);
+  setTimeout(cleanDraw,60);
   return true;
 }
 function setEnv(on){
   if(!on){window.__hdrTex=null;try{if(typeof applyQ==='function')applyQ();else S.environment=null}catch(e){}applied=false;return false}
   if(!cur)load(LIST[0].id);
   return applyEnv();
+}
+/* رندر نظيف للشاشة بعد تطبيق البيئة: باسات PMREM بتسيب آخر صورة مركّبة على الشاشة،
+   فبنرسم المشهد مرة على الهدف الافتراضي بعد ما كل حاجة تخلص. */
+function cleanDraw(){
+  try{
+    var R=getR();if(!R)return false;
+    R.setRenderTarget(null);
+    var c=null;try{if(typeof cam!=='undefined'&&cam)c=cam}catch(e){}
+    if(!c)return false;
+    R.render(S,c);
+    return true;
+  }catch(e){return false}
 }
 function wantOn(){try{return !!(window.viewApi&&viewApi.get()==='render')}catch(e){return false}}
 function poke(){try{if(window.viewApi&&viewApi.poke)viewApi.poke()}catch(e){}}
@@ -532,7 +545,7 @@ function camInfo(){
 }
 
 window.hdrApi={
-  cam:camInfo,
+  cam:camInfo,redraw:cleanDraw,
   load:load, setEnv:setEnv, setIntensity:setIntensity, setExposure:setExposure, setTone:setTone, setSoft:setSoft,
   setContact:setContact, setRough:setRough, blob:function(){return blob},
   list:LIST, parse:parseHDR,
