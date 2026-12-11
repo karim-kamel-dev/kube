@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 948 of 1543 Arabic strings have no English entry yet.
+Generated from the source modules. 901 of 1553 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -64,48 +64,19 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🗑 امسح مفاتيح الفوكس
 - 🟢 عرض منطقة الفوكس
 
-## md-debug.js (13)
+## md-debug.js (6)
 
 - </div><pre id="kk-dbgOut">جاهز</pre>
 - <div class="hd">تشخيص</div><div class="rw">
-- Eruda وصل ولا يعرّف نفسه
-- Spector وصل ولا يعرّف نفسه
-- أحمّل Eruda…
-- أحمّل Spector…
-- التقط الطلب ولا رجع إطار
 - سياق: 
 - فشل الالتقاط: 
 - فشل الكونسول: 
-- لا توجد لوحة رسم
-- لا يوجد سياق WebGL
 - لم يصل 
 
-## md-decal.js (24)
+## md-decal.js (2)
 
-- اكتب هنا
-- الحجم
-- الشفافية
 - خط بخرطوم
-- خط ثابت
-- خط عادي
-- خط يد
-- دوس على حيطة أو سطح
-- نص
-- ▭ خلفية: شغال
-- ▭ خلفية: مقفول
 - ☀ بدون تظليل: 
-- ☀ بدون تظليل: شغال
-- ☀ بدون تظليل: مقفول
-- ✏ حدّث النص والشكل من فوق
-- ➕ نص جديد
-- 🅱 عريض: شغال
-- 🅱 عريض: مقفول
-- 👆 دوس على حيطة أو سطح عشان تلزقه...
-- 📍 انقله لمكان تاني
-- 🖼 لوجو
-- 🖼 لوجو من الصور
-- 🪧 نص ولوجو على الحيطة
-- 🪧 نص/لوجو
 
 ## md-door.js (7)
 
@@ -512,24 +483,10 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - الجهاز: 
 - ظل الكشاف (أول 
 
-## md-lit.js (16)
+## md-lit.js (2)
 
--  مصادر ضوء. التوهج شغال من غير إضاءة.
--  مصادر ضوء. قفّل واحد الأول.
-- <b>💡 توهج وضوء</b>
-- اختار مجسم أو فيديو.
-- افتح بانل المصابيح
 - الحد الأقصى 
-- اللمبة ليها بانل خاص بيها.
 - مصادر الضوء: 
-- ملحوظة: ده توهج وإضاءة بنقطة ضوء، مش إضاءة غير مباشرة حقيقية (GI).
-- ✨ توهج: شغال
-- ✨ خلّي المجسم متوهج
-- 💡 بينور اللي حواليه: شغال
-- 💡 توهج
-- 💡 خليه ينور اللي حواليه
-- 💡 ضوء من الفيديو: شغال
-- 💡 ضوء من الفيديو: مقفول
 
 ## md-lod.js (1)
 
@@ -539,11 +496,9 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - اتصلح 
 
-## md-mdl.js (3)
+## md-mdl.js (1)
 
 - <button id="mxrs">استعادة الشكل الأصلي</button>
-- شبكة مسطحة
-- كورة أيقو
 
 ## md-meas.js (2)
 
@@ -628,11 +583,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - تعذر لف دالة الرسم: 
 - حلقة الرسم مش مربوطة (
 - مفيش كانفس لربط السحب
-
-## md-pie.js (2)
-
-- خصائص
-- نسخة
 
 ## md-pm.js (1)
 
