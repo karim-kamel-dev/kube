@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 901 of 1553 Arabic strings have no English entry yet.
+Generated from the source modules. 872 of 1557 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -88,7 +88,7 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - مفتوح
 - ٦٨°
 
-## md-edit.js (252)
+## md-edit.js (223)
 
 -  · تكرار 
 -  · خروج عن المستوى 
@@ -124,40 +124,13 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 -  — أقصى عرض الوش بيسمح بيه
 -  — اختار مربع حدوده 
 - : العملية دي بتكسر الشبكة على الشكل الحالي، اترجعت زي ما كانت
-- Bridge: وصّل حلقتين مقفولتين مختارتين بصف وشوش
-- Harden Normals: الوش المسطح يفضل مسطح والشطفة بس هي اللي بتتدرج
-- Miter: نهاية سلسلة الشطف تتقفل بوش مسطح (حاد)، أو رقعة بصفين (رقعة)، أو تلف مع القوس (قوس)
-- Subdivide: حواف حدود الوش المختار بس - جوه الوش محتاج grid fill ولسه مش موجود
-- Subdivide: قسّم الحواف المختارة (القطع = عدد النقط في كل حرف)
-- Symmetrize: الجهة اللي بتتكسر وتتعكس (زائد أو ناقص على المحور)
-- Symmetrize: المحور اللي بيتقص عليه (X / Y / Z)
-- Symmetrize: خد جهة واحدة من المحور واعكسها على التانية (SYM_AXIS / SYM_DIR)
 - s العرض field and the bar
 - » — اختار 
 - أضلاع 
 - أوش 
-- إزالة
 - إطار
-- إلغاء التحديد
-- إنسِت المنطقة
-- إنسِت لكل وش
 - اتخطّى 
 - اترجع زي ما كان
-- اترجعت: السحب ده بيلحم مثلثات
-- اترجعت: الوش عدّى الناحية التانية (مفيش بوليان)
-- اتطرح
-- اختار أوجه الأول (وضع الوجه) وبعدين نعّم للمحدد
-- اختار بلوك وشوش الأول
-- اختار حاجة الأول، وبعدها «متصل»
-- اختار حلقة الحدود الأول (وضع الضلع) وبعدها شبكة
-- اختار حلقة الحدود الأول (وضع الضلع) وبعدين اقفل
-- اختار حلقة الحدود كلها (وضع الضلع) وبعدين اقفل
-- اختار حلقتين مقفولتين من الأضلاع
-- اختار حلقتين من الأضلاع الأول
-- اختار رأس أو وش الأول وبعدين اكتب المسافة
-- اختار ضلع أو أكتر (وضع الضلع) وبعدها شطف
-- اختار ضلع أو أكتر (وضع الضلع) وبعدين طيّة
-- اختار ضلع أو وش الأول
 - اختار ضلع الأول
 - اختار ضلع الأول (وضع الضلع) وبعدها حلقة
 - اختار مجسم من المشهد الأول
@@ -271,7 +244,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - شال حاد · 
 - شال خياط · 
 - شكل التلاشي: ناعم / كروي / خطي / حاد
-- ضلع
 - ضلع أو وش
 - ضم
 - ضيف مجسم الأول وبعدين اختاره من المشهد
@@ -339,7 +311,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - نورمال حاد
 - نورمال حاد 
 - وجوه
-- وش
 - وصل
 - ✕ خروج
 
