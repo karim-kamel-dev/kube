@@ -515,7 +515,8 @@ function hookRender(){
   try{
     var R=getR();if(!R||R.__rrCam)return;
     var o=R.render.bind(R);
-    R.render=function(s,c){try{(window.__rrCams=window.__rrCams||[]);if(window.__rrCams.indexOf(c)<0)window.__rrCams.push(c)}catch(e){}camRef=c;return o(s,c)};
+    window.__rrCalls=window.__rrCalls||[];window.__rrCams=window.__rrCams||[];
+    R.render=function(s,c){try{if(window.__rrCalls.length<40){window.__rrCalls.push({t:c.type,n:(s&&s.children)?s.children.length:-1,main:(function(){try{return s===S}catch(e){return null}})(),fov:(c.fov==null?null:+c.fov.toFixed(1)),asp:(c.aspect==null?null:+c.aspect.toFixed(3)),pm:(c.projectionMatrix?c.projectionMatrix.elements.slice(0,4).map(function(n){return +n.toFixed(3)}):null),vp:(function(){try{return R.getViewport(new THREE.Vector4()).toArray().map(Math.round)}catch(e){return null}})(),rt:(function(){try{return R.getRenderTarget()?1:0}catch(e){return null}})()})}}catch(e){}camRef=c;return o(s,c)};
     R.__rrCam=1;
   }catch(e){}
 }
