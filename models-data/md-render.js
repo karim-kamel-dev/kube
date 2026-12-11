@@ -145,7 +145,7 @@ function load(id){
 }
 
 /* البيئة بتحل محل الإضاءة المحيطة، مش تتضاف عليها: hemi والمالئة بينزلوا لصفر تقريبًا، والشمس تفضل للنور والظل */
-var damped=false;
+var damped=false, padSet=false, pad=0;
 function damp(on){
   try{
     if(on){
@@ -265,19 +265,32 @@ function sync(){
   var m='';
   try{m=window.viewApi?viewApi.get():''}catch(e){}
   var want=m==='render';
-  try{
-    var xf=document.getElementById('kk-xf');
-    if(xf){
-      if(want){if(!xf.dataset.rrPrev){xf.dataset.rrPrev=xf.style.display||'block';xf.style.display='none'}}
-      else if(xf.dataset.rrPrev){xf.style.display=xf.dataset.rrPrev;delete xf.dataset.rrPrev}
-    }
-  }catch(e){}
+
   panel.classList.toggle('show',want);
   panel.style.display=want?'flex':'none';
 
   if(!want&&damped)damp(false);
 
   if(want){
+    /* مساحة فوق جوه اللوحة بقدر ارتفاع الشريحة العايمة، فمحتواها يبدأ تحتها */
+    if(!padSet){
+      try{
+        var xf=document.getElementById('kk-xf');
+        var h=xf?Math.round(xf.getBoundingClientRect().height):0;
+        if(h>0){pad=h+12;padSet=true}
+      }catch(e){}
+    }
+    /* التطبيق بيحط على اللوحة قواعد inline بـ!important، فبنكتب ours بنفس الأولوية وبعدها */
+    try{
+      panel.style.setProperty('position','fixed','important');
+      panel.style.setProperty('left','8px','important');
+      panel.style.setProperty('right','8px','important');
+      panel.style.setProperty('bottom','calc(76px + env(safe-area-inset-bottom))','important');
+      panel.style.setProperty('z-index','2147483000','important');
+      panel.style.setProperty('padding-top',(pad||64)+'px','important');
+      panel.style.setProperty('background','#0e0f12','important');
+      panel.style.setProperty('display','flex','important');
+    }catch(e){}
     if(applied)damp(true);
     if(!applied)load(LIST[0].id).then(markRow);
     markRow();markTone();
