@@ -30,6 +30,14 @@
  var TRAIL_CAP=14;    // taps the report carries
  var NOTE_CAP=20;     // notes he wrote, kept one under the other
  var LOG_KEY='kk_diag_log_v1', NOTE_KEY='kk_diag_notes_v1', BUILD_KEY='kk_diag_build_v1';
+
+ /* ---------- the report in English ----------
+   The report body goes into a textarea, so the page translator never touches it (it walks text
+   nodes, not field values). Every label this file prints therefore goes through T() first:
+   an exact table of what this panel says, Arabic kept as the key so the Arabic UI is unchanged.
+   Values the user typed or the browser reported are never passed through it. */
+ var EN={"ملاحظاتي (": "My notes (", "امسح الملاحظة": "Delete note", "كونسول": "console", "مكتوم": "swallowed", "الحدث: msg=": "Event: msg=", " · سطر=": " · line=", " · عمود=": " · column=", "موجود": "present", "مفيش": "none", "سكربتات من أصل تاني (": "cross-origin scripts (", "(بدون src)": "(no src)", "فريمات (": "frames (", "اتحمّل قبلها بـ4 ث (": "loaded in the 4s before (", "مورد": "resource", "مش وصل: ": "failed: ", "خطأ": "error", "رفض": "rejected", "promise اترفض": "promise rejected", "أداة ": "tool ", "الكانفس": "canvas", "وضع ": "mode ", "تحرير ": "edit ", "مفتوح": "open", "مقفول": "closed", "صندوق ": "box ", "شيت ": "sheet ", "بانل ": "panel ", "مفيش تغيير": "no change", "مفيش تغيير · ": "no change · ", "قبل: ": "before: ", "\\nبعد: ": "\\nafter: ", "مجسمات ": "objects ", "مثلثات ": "triangles ", "مجسم": "object", "تقرير kube": "kube report", "الملفات: ": "Files: ", "الجهاز: ": "Device: ", "الرسم: ": "Renderer: ", "الحالة: ": "State: ", " · أداة ": " · tool ", " · تحديد ": " · selection ", " · تعديل ": " · edit ", "الشبكة: ": "Network: ", "متصل": "online", "مفصول": "offline", "— التوبولوجي: رؤوس مش تابعة لوش ": "— topology: points on no face ", " · رؤوس مش على أي ضلع ": " · points on no edge ", " · رؤوس مكررة ": " · duplicate points ", "— ملاحظاتي (": "— my notes (", " + اللي في الخانة": " + what is in the field", ") (لسه مش محفوظة) · ": " (not saved yet) · ", "— تفاصيل مخفية (": "— hidden details (", " من ": " of ", "المتصفح شال ملف وسطر ": "The browser dropped the file and line of ", " خطأ من دول، لأن الخطأ طالع من سكربت من أصل تاني": " of these errors, because the error comes from a cross-origin script", "من غير crossorigin، فالتقرير شايف إن في خطأ ومش شايف هو فين.": "without crossorigin, so the report sees an error but not where it is.", "غالبًا ده سبب واحد مش ": "It is probably one cause, not ", " مشاكل. تحت كل خطأ منهم في سطر بالسكربتات": " problems. Under each of them are the scripts", "اللي الصفحة حمّلتها وملفات اتحمّلت في نفس الثانية - دي اللي بتدل على المصدر.": "the page loaded and the files that loaded in the same second - that points at the source.", "ولو الصفحة دي مش آخر إصدار (شوف سطر الملفات فوق)، افتح اللينك تاني بـ ?x=1": "If this page is not the latest build (see the Files line above), open the link again with ?x=1", "قبل ما تبعت التقرير، عشان جيت هَب بيخلي المتصفح يستعمل نسخة قديمة ١٠ دقايق.": "before sending the report, because GitHub makes the browser keep an old copy for 10 minutes.", "— أخطاء الجلسة (": "— this session errors (", "— من تحميلات قبل كده (": "— from earlier loads (", ") · مش عن النسخة اللي شغالة دلوقتي:": ") · not about the build running now:", "— لمسات مفيش بعدها تغيير (": "— taps with no change after (", "— آخر رسايل الكونسول (": "— last console messages (", "— آخر اللمسات (": "— last taps (", "أخطاء ": "errors ", "لمسات ": "taps ", "اتنسخ ✓": "Copied ✓", "دوس مطوّل على النص واختار نسخ": "Long-press the text and choose Copy", "تقرير عن مشكلة": "Report a problem", "تقرير": "Report", "اقفل": "Close", "اكتب اللي غلط، وبعدين أضف": "Type what's wrong, then add", "أضف": "Add", "امسح الكل": "Remove All", "انسخ التقرير": "Copy report", "شارك": "Share", "مسح": "Clear", "فتح التقرير": "Open report", "اتمسح": "Cleared", "المشاركة مش متاحة": "Sharing is not available", "اكتب حاجة الأول": "Type something first", "اتمسحت الملاحظات": "Notes cleared", "اختبار": "test"};
+ function T(s){try{var c=window.kuT&&kuT.cur&&kuT.cur();if(c==='ar')return s;var k=EN[String(s)];return k==null?s:k}catch(e){return s}}
  var bootT=Date.now();   // everything before this belongs to an earlier load, not to this session
  var errs=[], trail=[], notes=[];
  var btn=null, badge=null, panel=null, ta=null, noteIn=null, vals=[], msgEl=null, shareBtn=null;
@@ -79,7 +87,7 @@
   if(!notesBox)return;
   if(!notes.length){notesBox.style.display='none';return}
   notesBox.style.display='block';
-  if(notesHd)notesHd.textContent='ملاحظاتي ('+notes.length+')';
+  if(notesHd)notesHd.textContent=T('ملاحظاتي (')+notes.length+')';
   var nb=notesBox.querySelector('.nb');
   if(!nb)return;
   nb.innerHTML='';
@@ -88,7 +96,7 @@
    var t=document.createElement('i');t.textContent=hhmmss(n.t);
    var sp=document.createElement('span');sp.textContent=n.m;
    var x=document.createElement('button');x.type='button';x.textContent='×';
-   x.setAttribute('aria-label','امسح الملاحظة');
+   x.setAttribute('aria-label',T('امسح الملاحظة'));
    x.addEventListener('click',function(ev){
     ev.preventDefault();ev.stopPropagation();
     notes.splice(i,1);storeNotes();paintNotes();render();
@@ -143,7 +151,7 @@
  function maskedReport(ev){
   var out=[];
   try{
-   out.push('الحدث: msg='+JSON.stringify(String(ev.message||''))+' · file='+JSON.stringify(String(ev.filename||''))+' · سطر='+(ev.lineno|0)+' · عمود='+(ev.colno|0)+' · error='+(ev.error?'موجود':'مفيش'));
+   out.push(T('الحدث: msg=')+JSON.stringify(String(ev.message||''))+' · file='+JSON.stringify(String(ev.filename||''))+T(' · سطر=')+(ev.lineno|0)+T(' · عمود=')+(ev.colno|0)+' · error='+(ev.error?T('موجود'):T('مفيش')));
   }catch(e){}
   try{
    var cs=[];
@@ -152,12 +160,12 @@
     if(r.name.indexOf(location.origin)===0)return;
     cs.push(r.initiatorType+':'+r.name.slice(0,120));
    });
-   out.push('سكربتات من أصل تاني ('+cs.length+'): '+(cs.length?cs.join(' , '):'مفيش'));
+   out.push(T('سكربتات من أصل تاني (')+cs.length+'): '+(cs.length?cs.join(' , '):T('مفيش')));
   }catch(e){}
   try{
    var fr=[];
-   document.querySelectorAll('iframe,frame').forEach(function(f){fr.push((f.src||'(بدون src)').slice(0,120))});
-   out.push('فريمات ('+fr.length+'): '+(fr.length?fr.join(' , '):'مفيش'));
+   document.querySelectorAll('iframe,frame').forEach(function(f){fr.push((f.src||T('(بدون src)')).slice(0,120))});
+   out.push(T('فريمات (')+fr.length+'): '+(fr.length?fr.join(' , '):T('مفيش')));
   }catch(e){}
   try{
    var now=performance.now(),recent=[];
@@ -165,7 +173,7 @@
     if(now-r.startTime>4000)return;
     recent.push(r.initiatorType+':'+r.name.slice(0,90)+' @'+(Math.round(r.startTime))+'ms');
    });
-   out.push('اتحمّل قبلها بـ4 ث ('+recent.length+'): '+(recent.length?recent.slice(-6).join(' , '):'مفيش'));
+   out.push(T('اتحمّل قبلها بـ4 ث (')+recent.length+'): '+(recent.length?recent.slice(-6).join(' , '):T('مفيش')));
   }catch(e){}
   return out.join('\n');
  }
@@ -175,9 +183,9 @@
   window.addEventListener('error',function(ev){
    try{
     var t=ev.target;
-    if(t&&t!==window&&t.nodeType===1&&(t.src||t.href)){push('مورد','مش وصل: '+(t.src||t.href),'','','','');return}
+    if(t&&t!==window&&t.nodeType===1&&(t.src||t.href)){push('مورد',T('مش وصل: ')+(t.src||t.href),'','','','');return}
     var er=ev.error||null;
-    var msg=(er&&er.message)||ev.message||'خطأ';
+    var msg=(er&&er.message)||ev.message||T('خطأ');
     var file=ev.filename||(er&&er.fileName)||'';
     var line=ev.lineno||0;
     // the browser masks a cross-origin throw: keep the raw event and the surroundings instead
@@ -193,7 +201,7 @@
     if(r&&r.message)m=r.message;
     else if(typeof r==='string')m=r;
     else{try{m=JSON.stringify(r)}catch(e2){m=String(r)}}
-    push('رفض',m||'promise اترفض',(r&&r.fileName)||'',0,0,(r&&r.stack)||'');
+    push('رفض',m||T('promise اترفض'),(r&&r.fileName)||'',0,0,(r&&r.stack)||'');
    }catch(x){}
   });
  }catch(e){}
@@ -266,12 +274,12 @@
     var host=c.closest&&c.closest('[id]');
     if(host&&host.id)bits.push('#'+host.id);
    }
-   if(c.dataset&&c.dataset.tool)bits.push('أداة '+c.dataset.tool);
+   if(c.dataset&&c.dataset.tool)bits.push(T('أداة ')+c.dataset.tool);
    // name the thing he actually touched; the container only supplies the #id
    var tx=ownText(el);
    if(!tx||el===c)tx=ownText(c);
    if(tx)bits.push(tx);
-   if(c.id==='c'&&!tx)bits=['الكانفس'];
+   if(c.id==='c'&&!tx)bits=[T('الكانفس')];
    return bits.join(' · ').slice(0,64);
   }catch(e){return ''}
  }
@@ -357,12 +365,12 @@
   if(o.v!==undefined)p.push('v '+o.v+'/f '+o.f);
   if(o.mat)p.push('mat '+o.mat);
   if(o.scene!==undefined)p.push('scene '+o.scene);
-  p.push('أداة '+(o.tool||'-'));
-  p.push('وضع '+(o.mode||'-'));
-  p.push('تحرير '+(o.ed?'مفتوح':'مقفول'));
-  p.push('صندوق '+(o.box?'مفتوح':'مقفول'));
-  p.push('شيت '+(o.sheet||'-'));
-  p.push('بانل '+(o.pan||'-'));
+  p.push(T('أداة ')+(o.tool||'-'));
+  p.push(T('وضع ')+(o.mode||'-'));
+  p.push(T('تحرير ')+(o.ed?T('مفتوح'):T('مقفول')));
+  p.push(T('صندوق ')+(o.box?T('مفتوح'):T('مقفول')));
+  p.push(T('شيت ')+(o.sheet||'-'));
+  p.push(T('بانل ')+(o.pan||'-'));
   return p.join(' · ');
  }
  // controls that are meant to be no-ops, or that only move the interface: never checked
@@ -406,7 +414,7 @@
     setTimeout(function(){
      try{
       var a=sigLine(p.sig),b=sigLine(sig());
-      if(a===b)push('مفيش تغيير','مفيش تغيير · '+p.label,'','','','','قبل: '+a+'\nبعد: '+b);
+      if(a===b)push('مفيش تغيير',T('مفيش تغيير · ')+p.label,'','','','',T('قبل: ')+a+T('\nبعد: ')+b);
      }catch(e){}
     },420);
    }catch(e){}
@@ -464,16 +472,16 @@
  // the app keeps its scene in a closure, so the count comes from whatever it does expose:
  // the items array when there is one, the renderer's triangle count otherwise
  function sceneStat(){
-  try{if(window.items&&items.length)return 'مجسمات '+items.length}catch(e){}
-  try{if(window.scene&&scene.children)return 'مجسمات '+scene.children.length}catch(e){}
+  try{if(window.items&&items.length)return T('مجسمات ')+items.length}catch(e){}
+  try{if(window.scene&&scene.children)return T('مجسمات ')+scene.children.length}catch(e){}
   try{
    var r=window.__kubeRender&&__kubeRender.renderer;
-   if(r&&r.info&&r.info.render)return 'مثلثات '+r.info.render.triangles;
+   if(r&&r.info&&r.info.render)return T('مثلثات ')+r.info.render.triangles;
   }catch(e){}
   return ''
  }
  function toolNow(){try{return (window.kkToolstrip&&kkToolstrip.current&&kkToolstrip.current())||''}catch(e){return ''}}
- function selNow(){try{var s=window.sel;if(s&&s.parent)return (s.name||s.type||'مجسم')}catch(e){}return ''}
+ function selNow(){try{var s=window.sel;if(s&&s.parent)return (s.name||s.type||T('مجسم'))}catch(e){}return ''}
 
  function report(){
   var now=new Date(), L=[];
@@ -484,19 +492,19 @@
   var older=real.filter(function(e){return e.t<bootT});
   real=real.filter(function(e){return e.t>=bootT});
   nch=nch.filter(function(e){return e.t>=bootT});
-  L.push('تقرير kube');
+  L.push(T('تقرير kube'));
   L.push(ymd(now)+' · '+hhmmss(now.getTime())+' · '+(window.KKV||'')+' · ready-room-v2.html');
   var st=stamps();
-  if(st)L.push('الملفات: '+st);
-  L.push('الجهاز: '+(ua()||'—'));
-  L.push('الرسم: '+(gl()||'—'));
-  L.push('الحالة: '+(envName()||'—')+
-   (toolNow()?' · أداة '+toolNow():'')+
-   ' · تحديد '+(selNow()||'—')+
+  if(st)L.push(T('الملفات: ')+st);
+  L.push(T('الجهاز: ')+(ua()||'—'));
+  L.push(T('الرسم: ')+(gl()||'—'));
+  L.push(T('الحالة: ')+(envName()||'—')+
+   (toolNow()?T(' · أداة ')+toolNow():'')+
+   T(' · تحديد ')+(selNow()||'—')+
    (sceneStat()?' · '+sceneStat():'')+
    ' · FPS '+fpsNow()+
-   ' · تعديل '+(window.__edOn?'مفتوح':'مقفول'));
-  L.push('الشبكة: '+(navigator.onLine?'متصل':'مفصول'));
+   T(' · تعديل ')+(window.__edOn?T('مفتوح'):T('مقفول')));
+  L.push(T('الشبكة: ')+(navigator.onLine?T('متصل'):T('مفصول')));
   // the editor's own audit, and the three counts nothing else asks for: a point no face owns, a point
   // on no edge of the body, and two points on one 1e-4 spot. A body passes open/nonmanifold with all
   // three - symmetrize on a cube came out as V16 for a 12 point shape, four of the sixteen on no edge -
@@ -504,33 +512,33 @@
   try{
    var tp=(window.edApi&&edApi.topo)?edApi.topo():null;
    if(tp&&(tp.orphanVerts||tp.looseVerts||tp.dupVerts)){
-    L.push('— التوبولوجي: رؤوس مش تابعة لوش '+(tp.orphanVerts||0)+
-     ' · رؤوس مش على أي ضلع '+(tp.looseVerts||0)+' · رؤوس مكررة '+(tp.dupVerts||0));
+    L.push(T('— التوبولوجي: رؤوس مش تابعة لوش ')+(tp.orphanVerts||0)+
+     T(' · رؤوس مش على أي ضلع ')+(tp.looseVerts||0)+T(' · رؤوس مكررة ')+(tp.dupVerts||0));
    }
   }catch(e){}
   var pending=((noteIn&&noteIn.value)||'').trim().replace(/\s+/g,' ');
   L.push('');
-  L.push('— ملاحظاتي ('+notes.length+(pending?' + اللي في الخانة':'')+'):');
-  if(!notes.length&&!pending)L.push('مفيش');
+  L.push(T('— ملاحظاتي (')+notes.length+(pending?T(' + اللي في الخانة'):'')+'):');
+  if(!notes.length&&!pending)L.push(T('مفيش'));
   notes.forEach(function(n,i){L.push((i+1)+') '+hhmmss(n.t)+' · '+n.m)});
-  if(pending)L.push((notes.length+1)+') (لسه مش محفوظة) · '+pending);
+  if(pending)L.push((notes.length+1)+T(') (لسه مش محفوظة) · ')+pending);
   L.push('');
   var masked=real.filter(function(e){return /^Script error\.?$/i.test(String(e.m))}).length;
   if(masked){
-   L.push('— تفاصيل مخفية ('+masked+' من '+real.length+'):');
-   L.push('المتصفح شال ملف وسطر '+masked+' خطأ من دول، لأن الخطأ طالع من سكربت من أصل تاني');
-   L.push('من غير crossorigin، فالتقرير شايف إن في خطأ ومش شايف هو فين.');
-   L.push('غالبًا ده سبب واحد مش '+masked+' مشاكل. تحت كل خطأ منهم في سطر بالسكربتات');
-   L.push('اللي الصفحة حمّلتها وملفات اتحمّلت في نفس الثانية - دي اللي بتدل على المصدر.');
-   L.push('ولو الصفحة دي مش آخر إصدار (شوف سطر الملفات فوق)، افتح اللينك تاني بـ ?x=1');
-   L.push('قبل ما تبعت التقرير، عشان جيت هَب بيخلي المتصفح يستعمل نسخة قديمة ١٠ دقايق.');
+   L.push(T('— تفاصيل مخفية (')+masked+T(' من ')+real.length+'):');
+   L.push(T('المتصفح شال ملف وسطر ')+masked+T(' خطأ من دول، لأن الخطأ طالع من سكربت من أصل تاني'));
+   L.push(T('من غير crossorigin، فالتقرير شايف إن في خطأ ومش شايف هو فين.'));
+   L.push(T('غالبًا ده سبب واحد مش ')+masked+T(' مشاكل. تحت كل خطأ منهم في سطر بالسكربتات'));
+   L.push(T('اللي الصفحة حمّلتها وملفات اتحمّلت في نفس الثانية - دي اللي بتدل على المصدر.'));
+   L.push(T('ولو الصفحة دي مش آخر إصدار (شوف سطر الملفات فوق)، افتح اللينك تاني بـ ?x=1'));
+   L.push(T('قبل ما تبعت التقرير، عشان جيت هَب بيخلي المتصفح يستعمل نسخة قديمة ١٠ دقايق.'));
    L.push('');
   }
-  L.push('— أخطاء الجلسة ('+real.length+'):');
-  if(!real.length)L.push('مفيش');
+  L.push(T('— أخطاء الجلسة (')+real.length+'):');
+  if(!real.length)L.push(T('مفيش'));
   var shownMasked=0;
   real.forEach(function(e,i){
-   L.push((i+1)+') '+hhmmss(e.t)+(e.n>1?' ×'+e.n:'')+' · '+e.k+' · '+e.m);
+   L.push((i+1)+') '+hhmmss(e.t)+(e.n>1?' ×'+e.n:'')+' · '+T(e.k)+' · '+e.m);
    // nine masked errors are one problem: describe the surroundings once, not nine times
    var isMasked=/^Script error\.?$/i.test(String(e.m));
    if(isMasked&&shownMasked++)return;
@@ -542,24 +550,24 @@
   });
   if(older.length){
    L.push('');
-   L.push('— من تحميلات قبل كده ('+older.length+') · مش عن النسخة اللي شغالة دلوقتي:');
-   older.slice(-6).forEach(function(e){L.push(hhmmss(e.t)+' · '+e.k+' · '+String(e.m).slice(0,90))});
+   L.push(T('— من تحميلات قبل كده (')+older.length+T(') · مش عن النسخة اللي شغالة دلوقتي:'));
+   older.slice(-6).forEach(function(e){L.push(hhmmss(e.t)+' · '+T(e.k)+' · '+String(e.m).slice(0,90))});
   }
   L.push('');
-  L.push('— لمسات مفيش بعدها تغيير ('+nch.length+'):');
-  if(!nch.length)L.push('مفيش');
+  L.push(T('— لمسات مفيش بعدها تغيير (')+nch.length+'):');
+  if(!nch.length)L.push(T('مفيش'));
   nch.forEach(function(e,i){
    L.push((i+1)+') '+hhmmss(e.t)+(e.n>1?' ×'+e.n:'')+' · '+e.m);
    (e.d||'').split('\n').forEach(function(x){if(x)L.push('   '+x.slice(0,150))});
   });
   if(con.length){
    L.push('');
-   L.push('— آخر رسايل الكونسول ('+con.length+'):');
+   L.push(T('— آخر رسايل الكونسول (')+con.length+'):');
    con.slice(-4).forEach(function(e){L.push(hhmmss(e.t)+' · '+e.m.slice(0,140))});
   }
   L.push('');
-  L.push('— آخر اللمسات ('+trail.length+'):');
-  if(!trail.length)L.push('مفيش');
+  L.push(T('— آخر اللمسات (')+trail.length+'):');
+  if(!trail.length)L.push(T('مفيش'));
   trail.forEach(function(x){L.push(hhmmss(x.t)+(x.n>1?' ×'+x.n:'')+' · '+x.l)});
   var out=L.join('\n');
   return out.length>6000?out.slice(0,6000)+'\n…':out;
@@ -621,10 +629,12 @@
   // reading «أخطاء 1» over a report that says «مفيش» would teach him to distrust the count
   var real=0;errs.forEach(function(e){if(e.k!=='كونسول'&&e.k!=='مفيش تغيير'&&e.t>=bootT)real++});
   if(vals[0])vals[0].textContent=window.KKV||'—';
-  if(vals[1])vals[1].textContent='أخطاء '+real;
-  if(vals[2])vals[2].textContent='لمسات '+trail.length;
+  if(vals[1])vals[1].textContent=T('أخطاء ')+real;
+  if(vals[2])vals[2].textContent=T('لمسات ')+trail.length;
   if(vals[3])vals[3].textContent=envName()||'—';
  }
+ // the report is text in a textarea, so the page translator cannot redo it: rebuild it on a language change
+ try{window.addEventListener('kk-lang',function(){try{if(isOpen())render()}catch(e){}})}catch(e){}
  function say(t){if(!msgEl)return;msgEl.textContent=t;clearTimeout(say._h);say._h=setTimeout(function(){if(msgEl)msgEl.textContent=''},2200)}
 
  function copyText(){
@@ -632,7 +642,7 @@
   var t=ta?ta.value:'';
   try{
    if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(t).then(function(){say('اتنسخ ✓')},function(){selectCopy()});
+    navigator.clipboard.writeText(t).then(function(){say(T('اتنسخ ✓'))},function(){selectCopy()});
     return;
    }
   }catch(e){}
@@ -643,8 +653,8 @@
    ta.focus();ta.select();
    if(ta.setSelectionRange)ta.setSelectionRange(0,ta.value.length);
    var ok=false;try{ok=document.execCommand('copy')}catch(e){}
-   say(ok?'اتنسخ ✓':'دوس مطوّل على النص واختار نسخ');
-  }catch(e){say('دوس مطوّل على النص واختار نسخ')}
+   say(ok?T('اتنسخ ✓'):T('دوس مطوّل على النص واختار نسخ'));
+  }catch(e){say(T('دوس مطوّل على النص واختار نسخ'))}
  }
 
  function buildUI(){
@@ -652,8 +662,8 @@
   var st=document.createElement('style');st.id='kk-dg-css';st.textContent=CSS;document.head.appendChild(st);
 
   btn=document.createElement('button');
-  btn.id='kk-dg-btn';btn.type='button';btn.title='تقرير عن مشكلة';
-  btn.setAttribute('aria-label','تقرير عن مشكلة');
+  btn.id='kk-dg-btn';btn.type='button';btn.title=T('تقرير عن مشكلة');
+  btn.setAttribute('aria-label',T('تقرير عن مشكلة'));
   btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">'+
    '<path d="M12 5.6v8.2"/><circle cx="12" cy="18" r="1.15" fill="currentColor" stroke="none"/></svg>'+
    '<span class="bdg"></span>';
@@ -665,9 +675,9 @@
 
   panel=document.createElement('div');panel.id='kk-dg';
   var hd=mk('div','','hd');
-  var ttl=mk('span');ttl.textContent='تقرير';
+  var ttl=mk('span');ttl.textContent=T('تقرير');
   msgEl=mk('span','','mg');
-  var x=mk('button','','x');x.type='button';x.textContent='×';x.setAttribute('aria-label','اقفل');
+  var x=mk('button','','x');x.type='button';x.textContent='×';x.setAttribute('aria-label',T('اقفل'));
   hd.appendChild(ttl);hd.appendChild(msgEl);hd.appendChild(x);
   panel.appendChild(hd);
 
@@ -677,16 +687,16 @@
 
   var nrow=mk('div','','nrow');
   noteIn=document.createElement('input');
-  noteIn.type='text';noteIn.placeholder='اكتب اللي غلط، وبعدين أضف';
+  noteIn.type='text';noteIn.placeholder=T('اكتب اللي غلط، وبعدين أضف');
   noteIn.setAttribute('autocomplete','off');
-  var addBtn=mk('button','');addBtn.type='button';addBtn.textContent='أضف';
+  var addBtn=mk('button','');addBtn.type='button';addBtn.textContent=T('أضف');
   nrow.appendChild(noteIn);nrow.appendChild(addBtn);
   panel.appendChild(nrow);
 
   notesBox=mk('div','','nlist');
   var nh=mk('div','','nh');
   notesHd=mk('b');
-  var clearNotes=mk('button','');clearNotes.type='button';clearNotes.textContent='امسح الكل';
+  var clearNotes=mk('button','');clearNotes.type='button';clearNotes.textContent=T('امسح الكل');
   nh.appendChild(notesHd);nh.appendChild(clearNotes);
   var nb=mk('div','','nb');
   notesBox.appendChild(nh);notesBox.appendChild(nb);
@@ -697,9 +707,9 @@
   panel.appendChild(ta);
 
   var btns=mk('div','','btns');
-  var cp=mk('button','','pri');cp.type='button';cp.textContent='انسخ التقرير';
-  shareBtn=mk('button','');shareBtn.type='button';shareBtn.textContent='شارك';
-  var cl=mk('button','','sm');cl.type='button';cl.textContent='مسح';
+  var cp=mk('button','','pri');cp.type='button';cp.textContent=T('انسخ التقرير');
+  shareBtn=mk('button','');shareBtn.type='button';shareBtn.textContent=T('شارك');
+  var cl=mk('button','','sm');cl.type='button';cl.textContent=T('مسح');
   btns.appendChild(cp);btns.appendChild(shareBtn);btns.appendChild(cl);
   panel.appendChild(btns);
   document.documentElement.appendChild(panel);
@@ -718,7 +728,7 @@
   }
   function open(){
    render();paintNotes();placeSheet();panel.style.display='block';
-   trail.push({t:Date.now(),l:'فتح التقرير'});while(trail.length>TRAIL_CAP)trail.shift();
+   trail.push({t:Date.now(),l:T('فتح التقرير')});while(trail.length>TRAIL_CAP)trail.shift();
   }
   function close(){addNote();panel.style.display='none'}
   btn.addEventListener('click',function(ev){
@@ -729,25 +739,25 @@
   cp.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();copyText()});
   cl.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
-   errs=[];store();badgePaint();render();say('اتمسح');
+   errs=[];store();badgePaint();render();say(T('اتمسح'));
   });
   shareBtn.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
    addNote();
-   try{navigator.share({text:ta.value}).catch(function(){})}catch(e){say('المشاركة مش متاحة')}
+   try{navigator.share({text:ta.value}).catch(function(){})}catch(e){say(T('المشاركة مش متاحة'))}
   });
   // the report follows what is in the field, so the text in the box is always the text he would copy
   noteIn.addEventListener('input',function(){render()});
   addBtn.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
-   if(!addNote())say('اكتب حاجة الأول');
+   if(!addNote())say(T('اكتب حاجة الأول'));
   });
   noteIn.addEventListener('keydown',function(ev){
    if(ev.key==='Enter'){ev.preventDefault();addNote()}
   });
   clearNotes.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
-   notes=[];storeNotes();paintNotes();render();say('اتمسحت الملاحظات');
+   notes=[];storeNotes();paintNotes();render();say(T('اتمسحت الملاحظات'));
   });
   // a tap inside the sheet is not a scene tap: the app must not orbit, select or drag under it
   ['pointerdown','pointermove','pointerup','click','touchstart','touchend'].forEach(function(ev){
@@ -775,7 +785,7 @@
   open:function(){if(!isOpen())btn&&btn.click();return isOpen()},
   close:function(){if(isOpen())btn&&btn.click();return isOpen()},
   clear:function(){errs=[];store();badgePaint();render()},
-  add:function(k,m){push(k||'خطأ',m||'اختبار','',0,0,'')},
+  add:function(k,m){push(k||T('خطأ'),m||T('اختبار'),'',0,0,'')},
   gl:function(){return gl()},
   rects:function(){
    try{
