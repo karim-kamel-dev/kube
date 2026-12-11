@@ -8,10 +8,10 @@ if(window.__rr)return;window.__rr=1;
 
 var BASE='models-data/hdri/';
 var LIST=[
-  {id:'studio_small_09',n:'استوديو صغير'},
-  {id:'brown_photostudio_02',n:'استوديو بني'},
-  {id:'empty_warehouse_01',n:'مخزن فاضي'},
-  {id:'venice_sunset',n:'غروب'}
+  {id:'studio_small_09',n:'استوديو صغير',int:0.55},
+  {id:'brown_photostudio_02',n:'استوديو بني',int:0.55},
+  {id:'empty_warehouse_01',n:'مخزن فاضي',int:0.62},
+  {id:'venice_sunset',n:'غروب',int:0.8}
 ];
 var cur=null, envTex=null, pmrem=null, applied=false, loading=null, lastErr='';
 var dbg={sync:0,loads:0,rej:0,apply:0};
@@ -134,6 +134,7 @@ function load(id){
       if(envTex&&envTex.dispose)try{envTex.dispose()}catch(e){}
       envTex=pm.texture;tex.dispose();
       cur=item;lastErr='';
+      if(item.int!=null){INT=item.int;window.__envInt=INT;var s1=panel.querySelector('#rr-int');if(s1){s1.value=INT;panel.querySelector('#rr-int-v').textContent=INT.toFixed(2)}}
       if(applied||wantOn())applyEnv();
       poke();
       return envTex;
@@ -143,6 +144,23 @@ function load(id){
   return loading;
 }
 
+/* البيئة بتحل محل الإضاءة المحيطة، مش تتضاف عليها: hemi والمالئة بينزلوا لصفر تقريبًا، والشمس تفضل للنور والظل */
+var damped=false;
+function damp(on){
+  try{
+    if(on){
+      hemi.intensity=LS.hemi*0.05;
+      fillL.intensity=0;
+      fillL.visible=false;
+      sun.intensity=LS.sun*0.5;
+      damped=true;
+    }else{
+      fillL.visible=true;
+      damped=false;
+      try{applyLight()}catch(e){}
+    }
+  }catch(e){}
+}
 function applyEnv(){
   dbg.apply++;
   if(!envTex){envTex=buildFallback();if(!envTex)return false}
@@ -162,7 +180,7 @@ function wantOn(){try{return !!(window.viewApi&&viewApi.get()==='render')}catch(
 function poke(){try{if(window.viewApi&&viewApi.poke)viewApi.poke()}catch(e){}}
 
 /* ---------- الشدة والتعريض وtone mapping ---------- */
-var INT=1, EXPO=1, TONE='ACESFilmic';
+var INT=1, EXPO=0.9, TONE='ACESFilmic';
 function setIntensity(v){
   INT=Math.max(0,Math.min(3,+v||0));
   window.__envInt=INT;
@@ -184,7 +202,7 @@ function setTone(name){
 var st=document.createElement('style');
 st.id='rr-style';
 st.textContent=[
-'#rr-panel{position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;isolation:isolate;display:none;flex-direction:column;gap:6px;padding:9px;border-radius:14px;background:#0e0f12;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 24px rgba(0,0,0,.5);direction:rtl;font-family:"IBM Plex Sans Arabic",sans-serif;color:#e7e8ee}',
+'#rr-panel{position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;display:none;flex-direction:column;gap:6px;padding:9px;border-radius:14px;background:#0e0f12!important;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 24px rgba(0,0,0,.5);direction:rtl;font-family:"IBM Plex Sans Arabic",sans-serif;color:#e7e8ee}',
 '#rr-panel.show{display:flex}',
 '#rr-panel .rr-h{display:flex;align-items:center;justify-content:space-between;font-size:11px;opacity:.75}',
 '#rr-row1{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}',
@@ -206,9 +224,11 @@ var panel=document.createElement('div');panel.id='rr-panel';
 panel.innerHTML='<div class="rr-h"><b>إضاءة الرندر</b><i id="rr-src" style="font-style:normal;opacity:.6">HDRI</i></div>'+
  '<div id="rr-row1"></div>'+
  '<label class="rr-sl"><span>شدة البيئة</span><input id="rr-int" type="range" min="0" max="3" step="0.05" value="1"><b class="rr-v" id="rr-int-v">1.00</b></label>'+
- '<label class="rr-sl"><span>التعريض</span><input id="rr-exp" type="range" min="0.2" max="3" step="0.05" value="1"><b class="rr-v" id="rr-exp-v">1.00</b></label>'+
+ '<label class="rr-sl"><span>التعريض</span><input id="rr-exp" type="range" min="0.2" max="3" step="0.05" value="0.9"><b class="rr-v" id="rr-exp-v">0.90</b></label>'+
  '<div id="rr-tone"></div>';
 document.body.appendChild(panel);
+/* inline, so no stylesheet of the app can put it back in the flow or under a chip */
+panel.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;display:none;flex-direction:column;gap:6px;padding:9px;border-radius:14px;background:#0e0f12;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 24px rgba(0,0,0,.6);direction:rtl;font-family:"IBM Plex Sans Arabic",sans-serif;color:#e7e8ee';
 
 var row1=panel.querySelector('#rr-row1');
 LIST.forEach(function(o){
@@ -245,9 +265,20 @@ function sync(){
   var m='';
   try{m=window.viewApi?viewApi.get():''}catch(e){}
   var want=m==='render';
+  try{
+    var xf=document.getElementById('kk-xf');
+    if(xf){
+      if(want){if(!xf.dataset.rrPrev){xf.dataset.rrPrev=xf.style.display||'block';xf.style.display='none'}}
+      else if(xf.dataset.rrPrev){xf.style.display=xf.dataset.rrPrev;delete xf.dataset.rrPrev}
+    }
+  }catch(e){}
   panel.classList.toggle('show',want);
+  panel.style.display=want?'flex':'none';
+
+  if(!want&&damped)damp(false);
 
   if(want){
+    if(applied)damp(true);
     if(!applied)load(LIST[0].id).then(markRow);
     markRow();markTone();
     try{var R=getR();if(R&&Math.abs(R.toneMappingExposure-EXPO)>.01)R.toneMappingExposure=EXPO}catch(e){}
