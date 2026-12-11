@@ -10,27 +10,47 @@ try{Object.assign(SET,JSON.parse(localStorage.getItem(SL)||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem(SL,JSON.stringify(SET))}catch(e){}};
 // ---- مقياس الواجهة ----
 // zoom على عنصر مثبّت في كروم بيحسب مكانه قبل التكبير، فالشرايط اللي تحت بتطلع بره الشاشة.
-// فبدلها بنحط الشِل في صندوق بعرض 100/v ونكبّره بـ transform: العناصر جوه الصندوق بتتحسب
-// على المقاس الجديد، والشِل نفسه ما بيتغيّرش. الشرايط اللي بره الشِل بتتكبّر حوالين الركن بتاعها.
-const UI_SHELLS=['rs','ku'],UI_STRIPS=['rs-vm','rs-fps','kk-selbar','tlbar','ed-bar','rs-nav'];
-const uiBase=new WeakMap();
+// فبنحط كل عناصر الواجهة اللي بتقعد على الشاشة جوه صندوق واحد بعرض 100/v ومتكبّر بـ transform:
+// كل عنصر بيتحسب على المقاس الجديد والشِل نفسه ما بيتغيّرش. الصندوق pointer-events:none واللي
+// جواه بس بياخد اللمس، فالكانفس بيفضل شغال زي ما هو.
+const UI_CHROME=['rs','ku','rs-modes','rs-vm','rs-fps','kk-selbar','tlbar','ed-bar','rs-nav'];
+const UI_FIT=['rs-modes','rs-tabs','rs-vm','tlbar'];
+let UIW=null;
+function uiWrap(){
+ if(!UIW||!UIW.isConnected){
+  UIW=document.createElement('div');UIW.id='ui-scale';
+  UIW.style.cssText='position:fixed;top:0;left:0;z-index:70;pointer-events:none';
+  document.body.appendChild(UIW);
+  if(!document.getElementById('ui-scale-css')){const st=document.createElement('style');st.id='ui-scale-css';
+   st.textContent='#ui-scale>#rs,#ui-scale>#ku{pointer-events:none}#ui-scale>#rs *,#ui-scale>#ku *{pointer-events:auto}';
+   document.head.appendChild(st)}
+ }
+ return UIW;
+}
+// الشريط اللي محتواه أوسع من مكانه بيتقلّص مسافاته بدل ما يقص آخر زرار؛ ولو لسه، بيسحب أفقي
+function fitStrip(e){
+ if(!e)return;
+ e.style.overflowX='';
+ if(e.scrollWidth<=e.clientWidth+1)return;
+ const g0=parseFloat(getComputedStyle(e).gap)||0,p0=parseFloat(getComputedStyle(e).paddingInlineStart)||0;
+ for(let i=1;i<=6&&e.scrollWidth>e.clientWidth+1;i++){
+  e.style.gap=Math.max(0,g0-i)+'px';e.style.paddingInline=Math.max(2,p0-i*2)+'px'}
+ // لسه واقف؟ نقلّل حشو الأزرار نفسها شوية بدل ما نقصّ نص
+ const bs=[...e.querySelectorAll('button')];
+ const bp=bs.map(b=>parseFloat(getComputedStyle(b).paddingInlineStart)||0);
+ for(let i=1;i<=3&&e.scrollWidth>e.clientWidth+1;i++){
+  bs.forEach((b,k)=>{b.style.paddingInline=Math.max(2,bp[k]-i*2)+'px'})}
+ if(e.scrollWidth>e.clientWidth+1)e.style.overflowX='auto';
+}
 function applyUIScale(){
  const v=Math.max(.7,Math.min(1.5,Math.round((+SET.ui||1)*100)/100)),rtl=document.documentElement.dir==='rtl';
- const base=e=>{let b=uiBase.get(e);if(!b){const cs=getComputedStyle(e);b={css:e.getAttribute('style')||'',top:cs.top,bottom:cs.bottom,left:cs.left,right:cs.right};uiBase.set(e,b)}return b};
- const reset=(e,b)=>{if(b.css)e.setAttribute('style',b.css);else e.removeAttribute('style')};
- UI_SHELLS.forEach(id=>{const e=document.getElementById(id);if(!e)return;const b=base(e);
-  reset(e,b);if(v===1)return;
-  e.style.position='fixed';e.style.top='0';e.style.bottom='auto';
-  if(rtl){e.style.right='0';e.style.left='auto'}else{e.style.left='0';e.style.right='auto'}
-  e.style.width=(100/v)+'%';e.style.height=(100/v)+'%';
-  e.style.transformOrigin=rtl?'top right':'top left';e.style.transform='scale('+v+')'});
- UI_STRIPS.forEach(id=>{const e=document.getElementById(id);if(!e)return;const b=base(e);
-  reset(e,b);if(v===1)return;
-  const atTop=b.top!=='auto'&&b.bottom==='auto',full=b.left!=='auto'&&b.right!=='auto';
-  e.style.transformOrigin=(atTop?'top':'bottom')+(rtl?' right':' left');
-  e.style.transform='scale('+v+')';
-  if(full){if(rtl){e.style.right=b.right;e.style.width='calc('+(100/v)+'% - '+(parseFloat(b.right)||0)+'px)'}
-   else{e.style.left=b.left;e.style.width='calc('+(100/v)+'% - '+(parseFloat(b.left)||0)+'px)'}}})
+ const w=uiWrap();
+ UI_CHROME.forEach(id=>{const e=document.getElementById(id);if(e&&e.parentElement!==w)w.appendChild(e)});
+ w.style[rtl?'right':'left']='0';w.style[rtl?'left':'right']='auto';
+ w.style.width=v===1?'100%':(100/v)+'%';w.style.height=v===1?'100%':(100/v)+'%';
+ w.style.transformOrigin=rtl?'top right':'top left';
+ w.style.transform=v===1?'':'scale('+v+')';
+ UI_FIT.forEach(id=>fitStrip(document.getElementById(id)));
 }
 function applySet(){
  window.__hints=SET.hints?1:0;
@@ -57,7 +77,10 @@ function gateToast(){
 }
 setInterval(gateToast,400);gateToast();applySet();
 // الشِل بيتولد بعد الموديول ده، فالمقياس بيتطبق أول ما #rs يبان (أو بعد ١٠ ث على الأكثر)
-(function uiBoot(){let n=0;const t=setInterval(()=>{if(document.getElementById('rs')||++n>40){clearInterval(t);applySet()}},250)})();
+(function uiBoot(){let n=0;const t=setInterval(()=>{if(document.getElementById('rs')||++n>40){clearInterval(t);applySet();
+ // الشرايط بتتملي بعد ما الشِل يتولد، فإعادة الضبط بتتعاد بعدين كمان
+ [600,1500,3000].forEach(d=>setTimeout(()=>{try{applyUIScale()}catch(e){}},d))}},250)})();
+addEventListener('resize',()=>{try{applyUIScale()}catch(e){}});
 const $=(t,c,p,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;if(p)p.appendChild(e);return e};
 const G=[
 ['build','🧱','ابنِ',[['➕','إضافة','#add'],['🏺','واقعي','🏺 واقعي'],['🚗','عربيات','🚗 عربيات'],['📥','استيراد GLB','#glb'],['🔷','مودلينج+','🔷 مودلينج+'],['🧱','خامة فيس','🧱 خامة فيس'],['🔶','محرر الفيسات','#qdopen'],['🗂','طبقات','#lyopen'],['🎨','خامات','#mtopen'],['🧰','أدوات','🧰 أدوات']]],
