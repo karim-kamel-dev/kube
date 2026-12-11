@@ -8,6 +8,30 @@ const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
 const SL='kk_set',SET={toast:1,hints:1,snap:0,snapStep:0.25,giz:1,undo:80,heal:1,keyOn:1,keyStr:1,shade:'',accent:'',save:1,saveGap:2500,ui:1};
 try{Object.assign(SET,JSON.parse(localStorage.getItem(SL)||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem(SL,JSON.stringify(SET))}catch(e){}};
+// ---- مقياس الواجهة ----
+// zoom على عنصر مثبّت في كروم بيحسب مكانه قبل التكبير، فالشرايط اللي تحت بتطلع بره الشاشة.
+// فبدلها بنحط الشِل في صندوق بعرض 100/v ونكبّره بـ transform: العناصر جوه الصندوق بتتحسب
+// على المقاس الجديد، والشِل نفسه ما بيتغيّرش. الشرايط اللي بره الشِل بتتكبّر حوالين الركن بتاعها.
+const UI_SHELLS=['rs','ku'],UI_STRIPS=['rs-vm','rs-fps','kk-selbar','tlbar','ed-bar','rs-nav'];
+const uiBase=new WeakMap();
+function applyUIScale(){
+ const v=Math.max(.7,Math.min(1.5,Math.round((+SET.ui||1)*100)/100)),rtl=document.documentElement.dir==='rtl';
+ const base=e=>{let b=uiBase.get(e);if(!b){const cs=getComputedStyle(e);b={css:e.getAttribute('style')||'',top:cs.top,bottom:cs.bottom,left:cs.left,right:cs.right};uiBase.set(e,b)}return b};
+ const reset=(e,b)=>{if(b.css)e.setAttribute('style',b.css);else e.removeAttribute('style')};
+ UI_SHELLS.forEach(id=>{const e=document.getElementById(id);if(!e)return;const b=base(e);
+  reset(e,b);if(v===1)return;
+  e.style.position='fixed';e.style.top='0';e.style.bottom='auto';
+  if(rtl){e.style.right='0';e.style.left='auto'}else{e.style.left='0';e.style.right='auto'}
+  e.style.width=(100/v)+'%';e.style.height=(100/v)+'%';
+  e.style.transformOrigin=rtl?'top right':'top left';e.style.transform='scale('+v+')'});
+ UI_STRIPS.forEach(id=>{const e=document.getElementById(id);if(!e)return;const b=base(e);
+  reset(e,b);if(v===1)return;
+  const atTop=b.top!=='auto'&&b.bottom==='auto',full=b.left!=='auto'&&b.right!=='auto';
+  e.style.transformOrigin=(atTop?'top':'bottom')+(rtl?' right':' left');
+  e.style.transform='scale('+v+')';
+  if(full){if(rtl){e.style.right=b.right;e.style.width='calc('+(100/v)+'% - '+(parseFloat(b.right)||0)+'px)'}
+   else{e.style.left=b.left;e.style.width='calc('+(100/v)+'% - '+(parseFloat(b.left)||0)+'px)'}}})
+}
 function applySet(){
  window.__hints=SET.hints?1:0;
  window.__gizK=+SET.giz||1;window.__undoMax=+SET.undo||80;window.__healOn=SET.heal?1:0;
@@ -17,7 +41,7 @@ function applySet(){
  try{if(SET.accent){document.documentElement.style.setProperty('--accent',SET.accent);document.documentElement.style.setProperty('--ac',SET.accent)}
   else{document.documentElement.style.removeProperty('--accent');document.documentElement.style.removeProperty('--ac')}}catch(e){}
  try{if(window.kkSaveApi&&kkSaveApi.setGap){kkSaveApi.setGap(+SET.saveGap||2500);kkSaveApi.enable(SET.save!==0)}}catch(e){}
- try{['rs-top','rs-modes','rs-vm','rs-tabs','rs-sheet','ed-bar','rs-nav'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.zoom=+SET.ui&&+SET.ui!==1?String(SET.ui):''})}catch(e){}
+ try{applyUIScale()}catch(e){}
  try{if(window.edApi&&edApi.snap)edApi.snap(!!SET.snap,SET.snapStep)}catch(e){}
 }
 function keyLight(){let L=null;try{S.traverse(o=>{if(o.isDirectionalLight&&o.castShadow&&!L)L=o})}catch(e){}return L}
@@ -32,9 +56,8 @@ function gateToast(){
  g.__gated=1;window.rsToast=g;
 }
 setInterval(gateToast,400);gateToast();applySet();
-let langFixed=0;
-setInterval(()=>{if(langFixed||!window.kuT||!kuT.set)return;langFixed=1;
- try{if(kuT.cur()!=='ar')kuT.set('ar')}catch(e){}},500);
+// الشِل بيتولد بعد الموديول ده، فالمقياس بيتطبق أول ما #rs يبان (أو بعد ١٠ ث على الأكثر)
+(function uiBoot(){let n=0;const t=setInterval(()=>{if(document.getElementById('rs')||++n>40){clearInterval(t);applySet()}},250)})();
 const $=(t,c,p,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;if(p)p.appendChild(e);return e};
 const G=[
 ['build','🧱','ابنِ',[['➕','إضافة','#add'],['🏺','واقعي','🏺 واقعي'],['🚗','عربيات','🚗 عربيات'],['📥','استيراد GLB','#glb'],['🔷','مودلينج+','🔷 مودلينج+'],['🧱','خامة فيس','🧱 خامة فيس'],['🔶','محرر الفيسات','#qdopen'],['🗂','طبقات','#lyopen'],['🎨','خامات','#mtopen'],['🧰','أدوات','🧰 أدوات']]],
@@ -125,6 +148,12 @@ q.oninput=()=>draw(q.value.trim());draw('')}
 function mkRoom(){const ids=['W','L','H','rshp','renv'];if(!document.getElementById('W'))return false;[['العرض','W'],['الطول','L'],['الارتفاع','H'],['الشكل','rshp'],['البيئة','renv']].forEach(([l,i])=>{const e=document.getElementById(i);if(!e)return;const lb=$('label',0,room,l+' ');lb.style.cssText='font-size:12px;color:#9aa';lb.appendChild(e)});return true}
 function setUI(){set.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">⚙ الإعدادات</b></div>';
 const x=$('button',0,set,'✕');x.style.cssText='position:absolute;inset-inline-end:10px;top:10px';x.onclick=close;
+// اللغة: عربي/إنجليزي بس، والسويتش هنا في الإعدادات (قرار كريم، ١١ ديسمبر ٢٠٢٦). الافتراضي إنجليزي.
+$('h3',0,set,'اللغة');
+{const row=$('div',0,set);row.style.cssText='display:flex;gap:8px;padding:2px 0 8px';
+ [['ar','العربية'],['en','English']].forEach(([code,label])=>{const b=$('button',window.kuT&&kuT.cur()===code?'on':'',row,label);
+  b.style.cssText='flex:1;min-height:44px;font-size:14px';b.dataset.lang=code;
+  b.onclick=()=>{try{kuT.set(code)}catch(e){}setUI()}})}
 $('h3',0,set,'التنبيهات');
 [['toast','تنبيهات على الشاشة'],['hints','تلميحات الأزرار']].forEach(([k,l])=>{const c=$('label',0,set,`<input type=checkbox ${SET[k]?'checked':''}> ${l}`);c.firstChild.onchange=e=>{SET[k]=e.target.checked?1:0;saveSet();applySet()}});
 $('h3',0,set,'السناب');
@@ -149,8 +178,16 @@ $('h3',0,set,'الحفظ والحجم');
 {const sv=$('label',0,set,`<input type=checkbox ${SET.save!==0?'checked':''}> الحفظ التلقائي`);sv.firstChild.onchange=e=>{SET.save=e.target.checked?1:0;saveSet();applySet()};
  const sg=$('label',0,set,'كل <select style="flex:1"><option value="2500">2.5 ث</option><option value="5000">5 ث</option><option value="10000">10 ث</option><option value="30000">30 ث</option></select>');
  const sgs=sg.querySelector('select');sgs.value=String(SET.saveGap||2500);sgs.onchange=()=>{SET.saveGap=+sgs.value;saveSet();applySet()};
- const ui=$('label',0,set,'حجم الواجهة <select style="flex:1"><option value="1">عادي</option><option value="1.15">أكبر 15%</option><option value="1.3">أكبر 30%</option></select>');
- const uis=ui.querySelector('select');uis.value=String(SET.ui||1);uis.onchange=()=>{SET.ui=+uis.value;saveSet();applySet()}}
+ const ui=$('label',0,set,'مقياس الواجهة');
+ const uiBox=$('div',0,ui);uiBox.style.cssText='display:flex;align-items:center;gap:6px;flex:1';
+ const uiM=$('button',0,uiBox,'−'),uiR=$('input',0,uiBox),uiP=$('button',0,uiBox,'+'),uiV=$('b',0,uiBox);
+ uiR.type='range';uiR.min='70';uiR.max='150';uiR.step='5';uiR.style.flex='1';
+ uiM.style.cssText='min-width:34px;min-height:34px;padding:0;font-size:16px';
+ uiP.style.cssText='min-width:34px;min-height:34px;padding:0;font-size:16px';
+ uiV.style.cssText='min-width:40px;text-align:center;font-size:12px;color:#9aa';
+ const uiNow=Math.round((+SET.ui||1)*100);uiR.value=String(uiNow);uiV.textContent=uiNow+'%';
+ const uiSet=p=>{p=Math.max(70,Math.min(150,Math.round(p/5)*5));SET.ui=p/100;saveSet();applySet();uiR.value=String(p);uiV.textContent=p+'%'};
+ uiM.onclick=()=>uiSet(+uiR.value-5);uiP.onclick=()=>uiSet(+uiR.value+5);uiR.oninput=()=>uiSet(+uiR.value)}
 }
 bs.onclick=()=>{const w=set.classList.contains('show');close();if(!w){setUI();set.classList.add('show')}};
 // selection bar
@@ -170,7 +207,8 @@ const tl=find('~تايم لاين');if(tl&&!tl.dataset.ku){tl.dataset.ku='1';tl.
 const cn=cards();if(cn>(window.__kuCn|0)){grid.classList.remove('show');sheet.classList.remove('show')}window.__kuCn=cn}
 if(document.getElementById('W'))mkRoom();else setTimeout(mkRoom,1500);
 build();paint();setInterval(tick,300);
-window.addEventListener('kk-lang',()=>{paint()});window.kuApi={st,find,close,G,paint,showGrid};
+window.addEventListener('kk-lang',()=>{paint();try{applyUIScale()}catch(e){}});
+window.kuApi={st,find,close,G,paint,showGrid,openSet:()=>{close();setUI();set.classList.add('show')}};
 })();
 
 ;(function(){var s=document.createElement("script");s.src="models-data/md-i18n-d1.js";document.body.appendChild(s)})();

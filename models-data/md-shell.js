@@ -195,7 +195,7 @@ bEx.onclick=()=>{const w=popEx.classList.contains('show');popClose();if(!w)popEx
 bMore.onclick=()=>{const w=popMore.classList.contains('show');popClose();if(!w)popMore.classList.add('show')};
 EXPORT.forEach(t=>{const b=$('button',null,popEx,t[0]);b.onclick=()=>{popClose();runT(t[1])}});
 const bOpen=$('button',null,popMore,'فتح ملف');bOpen.onclick=()=>{popClose();runT('#bl')};
-const bSet=$('button',null,popMore,'الإعدادات واللغة');bSet.onclick=()=>{popClose();const g=document.querySelector('#ku-top>button');g&&g.click()};
+const bSet=$('button',null,popMore,'الإعدادات واللغة');bSet.onclick=()=>{popClose();if(window.kuApi&&kuApi.openSet)return kuApi.openSet();const g=document.querySelector('#ku-top>button');g&&g.click()};
 const sheet=$('div','rs-sheet',R);const grab=$('div','rs-grab',sheet);const title=$('div','rs-title',grab);const chev=$('button','rs-chev',grab,IC.up);
 const fab=$('button','rs-fab',grab);grab.insertBefore(fab,chev);
 const body=$('div','rs-body',sheet);const grid=$('div','rs-grid',body);const extra=$('div','rs-extra',body);const roomBox=$('div','rs-roombox',extra);roomBox.style.display='none';const vw=$('div','rs-view',body);const live=$('div','rs-live',body);

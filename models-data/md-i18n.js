@@ -1,6 +1,8 @@
 (function(){
 if(window.kuT)return;
-const LANGS=[['ar','العربية'],['en','English'],['es','Español'],['it','Italiano'],['de','Deutsch'],['fr','Français'],['zh','简体中文'],['ja','日本語'],['ko','한국어']];
+// kube is bilingual: Arabic or English, one language per screen. The other seven dictionaries are still
+// in md-i18n-d1/d2 but are not offered anywhere (قرار كريم، ١١ ديسمبر ٢٠٢٦).
+const LANGS=[['ar','العربية'],['en','English']];
 const D=window.__kuD;
 const LS='kk_lang',CODES=LANGS.map(x=>x[0]);
 const BCP={ar:'ar',en:'en',es:'es',it:'it',de:'de',fr:'fr',zh:'zh-Hans',ja:'ja',ko:'ko'};
@@ -15,7 +17,7 @@ function detect(list){
   if(CODES.includes(b))return b}
  return 'ar'}
 let cur=null;try{cur=localStorage.getItem(LS)}catch(e){}
-let chosen=CODES.includes(cur);if(!chosen)cur='ar'; // Arabic is the default; the menu still switches
+let chosen=CODES.includes(cur);if(!chosen)cur='en'; // English is the default (كريم، ١١ ديسمبر ٢٠٢٦); the settings switch changes it
 const AR=/[\u0600-\u06FF]/;
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
 const rx={};
@@ -37,6 +39,34 @@ const XA={en:{"شيل القماش":"Remove cloth","المكونات":"Component
  ja:{"شيل القماش":"布を外す","المكونات":"コンポーネント","حقوق وتراخيص":"クレジットとライセンス"},
  ko:{"شيل القماش":"천 제거","المكونات":"구성 요소","حقوق وتراخيص":"크레딧 및 라이선스"}};
 for(const l in XA){D[l]=Object.assign({},D[l]||{},XA[l]);if(rx[l])delete rx[l]}
+// نصوص الشِل والإعدادات اللي كانت بتفضل عربي في وضع English: اللي بيبان منها في الشاشة
+// الرئيسية، وشريط الأدوات، والتابات، وبانل الإعدادات. الباقي (1199 نص) لسه محتاج ترجمة.
+const XS={en:{
+ "إنشاء":"Create","أنيميشن":"Animation","الشخصيات":"Characters","قياس":"Measure",
+ "مستوى":"Plane","دايرة":"Circle","Sphere أيقو":"Sphere icon","مخروط":"Cone","طارة":"Torus","Mesh مسطحة":"Flat mesh",
+ "شخصيات جاهزة":"Ready-made characters","Loop cut ضلوع":"Loop cut edges","Merge النقط القريبة":"Merge nearby points",
+ "لحم Points T":"Weld points T","Clear أوجه":"Clear faces","حل الأوجه":"Dissolve faces","حاد":"Sharp",
+ "أوتو سموث":"Auto smooth","سبديفيجن":"Subdivision","تقليل ساب":"Decimate","Edit الشبكة":"Edit mesh",
+ "Add غرفة":"Add room","وش خارجي":"Outside face","خط الزمن":"Timeline","الفيسات":"Faces",
+ "الإضاءة":"Lighting","الجودة":"Quality","الحركة":"Motion","التصدير":"Export",
+ "كل الأدوات":"All tools","الكل":"All","المزيد":"More",
+ "الإعدادات":"Settings","اللغة":"Language","العربية":"Arabic",
+ "الإعدادات واللغة":"Settings & language","فتح ملف":"Open file","تصدير":"Export","إغلاق":"Close",
+ "التنبيهات":"Notifications","تنبيهات على الشاشة":"On-screen toasts","تلميحات الأزرار":"Button hints",
+ "السناب":"Snap","السناب شغال":"Snap on","الخطوة":"Step",
+ "المحاور والتراجع":"Gizmo and undo","حجم المحاور":"Gizmo size","صغير":"Small","وسط":"Medium","كبير":"Large",
+ "خطوات التراجع":"Undo steps","تصليح الخامة تلقائيًا":"Auto texture repair",
+ "الإضاءة والعرض":"Lighting and display","الإضاءة الرئيسية":"Key light","قوتها":"Strength",
+ "خفيفة":"Low","عادية":"Normal","قوية":"High","العرض":"Display",
+ "رمادي":"Grey","ملوّن":"Shaded","رندر":"Render","لون التمييز":"Accent colour",
+ "الحفظ والحجم":"Save and size","الحفظ التلقائي":"Autosave","كل":"Every",
+ "2.5 ث":"2.5 s","5 ث":"5 s","10 ث":"10 s","30 ث":"30 s",
+ "مقياس الواجهة":"Interface scale","عادي":"Normal","أكبر 15%":"15% bigger","أكبر 30%":"30% bigger",
+ // كلمات بتتبني كأجزاء نص منفصلة في الشِل، فمحتاجة مدخل لوحدها
+ "أيقو":"icon","مسطحة":"flat","ضلوع":"edges","أوجه":"faces","النقط القريبة":"nearby points","لحم":"weld",
+ "الشبكة":"mesh","غرفة":"room","الرندر":"render","الإضافات":"Add-ons","المعدّلات":"Modifiers",
+ "النسخ":"Versions","⤓ نزّل نسخة":"⤓ Download a copy","⤒ رجّع من ملف":"⤒ Restore from a file"}};
+for(const l in XS){D[l]=Object.assign({},D[l]||{},XS[l]);if(rx[l])delete rx[l]}
 const RV={},RX={};
 function revFor(l){
  if(RV[l])return RV[l];
