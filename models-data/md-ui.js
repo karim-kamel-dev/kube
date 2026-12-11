@@ -61,7 +61,7 @@ function applyUIScale(){
  w.style.transformOrigin=rtl?'top right':'top left';
  w.style.transform=v===1?'':'scale('+v+')';
  // الشرايط اللي بتتحرك بالجافاسكريبت بتحسب مكانها من الشاشة، فلازم تتظبط تاني بعد أي تغيير مقياس
- try{window.dispatchEvent(new Event('resize'))}catch(e){}
+ try{if(window.__kkPlace)window.__kkPlace()}catch(e){} // ممنوع dispatchEvent('resize') هنا: فيه مستمع resize بينادي applyUIScale فتلف على نفسها
  // فوق ١٢٠٪ شريط التابات أيقونات بس (قرار كريم): التنقّل الأساسي يفضل ظاهر كله من غير سحب
  const tb=document.getElementById('rs-tabs');
  if(tb){if(v>1.2){tb.setAttribute('data-icononly','1');tb.style.gap='0px';tb.style.paddingInline='2px';
