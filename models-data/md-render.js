@@ -499,6 +499,29 @@ function setGap(){
   return h;
 }
 
+/* المساحة اللي الكانفس بيسيبها للوحة: وهو مفتوحة الكانفس بيقف عند أعلى اللوحة والمجسم بيفضل كامل
+   قدامه، ولما تتقفل بيرجع لطوله. نفس المسار اللي وضع التعديل بيستخدمه: window.edInset + size()،
+   فالإسقاط والكاميرا بيتظبطوا مع الارتفاع الجديد من غير أي حساب تاني من عندنا. */
+var insetMine=0;
+function setInset(){
+  var want=null;
+  try{
+    var shown=(panel.style.display!=='none')&&!panel.classList.contains('collapsed');
+    if(shown){
+      var r=panel.getBoundingClientRect();
+      want=(r.height>4&&r.top>0)?Math.max(0,Math.min(Math.round(innerHeight-r.top),Math.round(innerHeight-200))):0;
+    }
+  }catch(e){want=null}
+  if(want===null){
+    if(insetMine){insetMine=0;try{window.edInset=0;if(typeof size==='function')size();if(typeof draw==='function')draw()}catch(e){}}
+    return;
+  }
+  if(!insetMine||Math.abs((window.edInset|0)-want)>2){
+    insetMine=1;window.edInset=want;
+    try{if(typeof size==='function')size();if(typeof draw==='function')draw()}catch(e){}
+  }
+}
+
 /* اللوحة تظهر في «رندر» بس */
 function sync(){
   dbg.sync++;
@@ -546,6 +569,7 @@ function sync(){
     if(blob)blob.visible=false;
     restoreRough();roughDone=-1;
   }
+  setInset();
 }
 setInterval(sync,500);
 /* في وضع «رندر» الإطار نفسه بياخد وقت طويل، فالـsetInterval بيتأخر أو يقف. بنشغّل sync من الـrAF كمان
@@ -585,13 +609,13 @@ function camInfo(){
 }
 
 window.hdrApi={
-  open:function(v){OPEN=(v==null)?!OPEN:!!v;sync();return OPEN},cam:camInfo,redraw:cleanDraw,dump:dump,setHemi:function(v){HEMI=Math.max(0,Math.min(2,+v||0));if(damped)damp(true);poke()},setSun:function(v){SUNK=Math.max(0,Math.min(3,+v||0));if(damped)damp(true);poke()},get lights(){return {hemi:HEMI,sun:SUNK}},
+  open:function(v){OPEN=(v==null)?!OPEN:!!v;sync();return OPEN},setInset:setInset,cam:camInfo,redraw:cleanDraw,dump:dump,setHemi:function(v){HEMI=Math.max(0,Math.min(2,+v||0));if(damped)damp(true);poke()},setSun:function(v){SUNK=Math.max(0,Math.min(3,+v||0));if(damped)damp(true);poke()},get lights(){return {hemi:HEMI,sun:SUNK}},
   load:load, setEnv:setEnv, setIntensity:setIntensity, setExposure:setExposure, setTone:setTone, setSoft:setSoft,
   setContact:setContact, setRough:setRough, blob:function(){return blob},
   list:LIST, parse:parseHDR,
   get state(){var R=getR();return {cur:cur&&cur.id,applied:applied,intensity:INT,exposure:EXPO,tone:TONE,err:lastErr,soft:SOFT,shadowType:(function(){try{return R&&R.shadowMap.type}catch(e){return null}})(),
     pr:R?R.getPixelRatio():null,rExposure:R?R.toneMappingExposure:null,toneMap:R?R.toneMapping:null,
-    contact:CONTACT,rough:ROUGH,blob:!!(blob&&blob.visible),gap:(function(){try{return panel.querySelector('#rr-gap').style.height}catch(e){return null}})(),
+    contact:CONTACT,rough:ROUGH,blob:!!(blob&&blob.visible),inset:(window.edInset|0),gap:(function(){try{return panel.querySelector('#rr-gap').style.height}catch(e){return null}})(),
     env:(function(){try{return !!S.environment}catch(e){return 'noS'}})(),want:wantOn(),dbg:dbg}}
 };
 window.rrApi=window.hdrApi;
