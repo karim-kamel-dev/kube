@@ -44,15 +44,18 @@
 
  function mode(k){var M=window.rsShell&&window.rsShell.MODES;if(!M)return null;return M.find(function(m){return m.k===k})||null}
  function tool(mk,tk){var m=mode(mk);if(!m)return null;return (m.tools||[]).find(function(t){return t.k===tk})||null}
- function addItem(mk,tk,label,target){
+ function addItem(mk,tk,label,target,at){
   var t=tool(mk,tk);if(!t||!t.items)return false;
   if(t.items.some(function(x){return x[1]===target}))return false;
-  t.items.push([label,target]);return true;
+  if(typeof at==='number')t.items.splice(at,0,[label,target]);
+  else t.items.push([label,target]);
+  return true;
  }
 
  /* ---- 1) بانل الشخصيات (#cp): باروكات، هدوم، مفاصل، مسح الوش، الأنيميشن، باب العربية ---- */
  /* الزرار اللي بيفتحه (#bchar) موجود في #top المخفي من زمان، فالبانل كله كان مقفول. */
- addItem('create','char','تعديل الشخصية','#bchar');
+ /* مكانه تاني عنصر: الشريط بيبان منه أربع-خمس عناصر بس على 360، وأخره كان هيخلي الزرار محتاج سحب */
+ addItem('create','char','تعديل الشخصية','#bchar',1);
 
  /* ---- 2) الإضافات (#addp): مفتاح واحد بيفتح سينما/مؤثرات/طقس/نص/تتبع ---- */
  addItem('create','add','الإضافات','#addopen');
