@@ -24,7 +24,8 @@ function uiWrap(){
   if(!document.getElementById('ui-scale-css')){const st=document.createElement('style');st.id='ui-scale-css';
    st.textContent='#ui-scale>#rs,#ui-scale>#ku{pointer-events:none}#ui-scale>#rs *,#ui-scale>#ku *{pointer-events:auto}'+
    '#ui-scale #rs-modes,#ui-scale #rs-tabs,#ui-scale #rs-vm{scroll-snap-type:x proximity;scrollbar-width:none}'+
-   '#ui-scale #rs-modes>*,#ui-scale #rs-tabs>*,#ui-scale #rs-vm>*{scroll-snap-align:start}';
+   '#ui-scale #rs-modes>*,#ui-scale #rs-tabs>*,#ui-scale #rs-vm>*{scroll-snap-align:start}'+
+   '#rs-tabs[data-icononly] button span{display:none}#rs-tabs[data-icononly] button{font-size:20px;gap:0}';
    document.head.appendChild(st)}
  }
  return UIW;
@@ -56,7 +57,13 @@ function applyUIScale(){
  w.style.width=v===1?'100%':(100/v)+'%';w.style.height=v===1?'100%':(100/v)+'%';
  w.style.transformOrigin=rtl?'top right':'top left';
  w.style.transform=v===1?'':'scale('+v+')';
- UI_FIT.forEach(id=>fitStrip(document.getElementById(id)));
+ // فوق ١٢٠٪ شريط التابات أيقونات بس (قرار كريم): التنقّل الأساسي يفضل ظاهر كله من غير سحب
+ const tb=document.getElementById('rs-tabs');
+ if(tb){if(v>1.2)tb.setAttribute('data-icononly','1');else tb.removeAttribute('data-icononly')}
+ UI_FIT.forEach(id=>{const e=document.getElementById(id);if(!e)return;fitStrip(e);
+  // تلاشي خفيف على الحواف لما في محتوى زيادة، بدل القطع الحاد
+  if(e.scrollWidth>e.clientWidth+1)e.style.maskImage='linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)';
+  else e.style.maskImage=''});
 }
 function applySet(){
  window.__hints=SET.hints?1:0;
