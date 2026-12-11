@@ -1,6 +1,6 @@
 # kube — English translation worklist
 
-Generated from the source modules. 842 of 1563 Arabic strings have no English entry yet.
+Generated from the source modules. 800 of 1563 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
@@ -30,39 +30,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🚗 عربيات
 - 🛞 لفّ العجل: شغال
 - 🛞 لفّ العجل: مقفول
-
-## md-cine.js (30)
-
-- الألوان والطبقات
-- الجودة: خفيفة (نص الدقة، من غير تنعيم حواف)
-- الجودة: سريعة (12 عينة)
-- الجودة: عالية (24 عينة)
-- الفتحة (f)
-- بريق البوكيه
-- تباين
-- تسريب ضوء
-- تشبع
-- تعريض
-- حبيبات فيلم
-- دفا/برودة
-- سينما
-- عمق الميدان (DOF)
-- فينييت (تغميق الأطراف)
-- قوة البلور (مبالغة)
-- مسافة الفوكس
-- ⚫ أبيض وأسود فيلم
-- 🌙 ليل بارد
-- 🌫 بدون
-- 🎨 تصحيح الألوان والطبقات
-- 🎬 تيل وبرتقالي
-- 🎯 فوكس على المحدد
-- 👆 دوس على أي حاجة في المشهد...
-- 👆 دوس على المشهد عشان تاخد الفوكس
-- 📼 قديم دافي
-- 🔍 عمق الميدان
-- 🔑 مفتاح فوكس هنا (عند رأس التشغيل)
-- 🗑 امسح مفاتيح الفوكس
-- 🟢 عرض منطقة الفوكس
 
 ## md-debug.js (6)
 
@@ -349,16 +316,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🤖 تلقائي مع مسار العربية: شغال
 - 🤖 تلقائي مع مسار العربية: مقفول
 
-## md-fx.js (7)
-
-- اختار حاجة الأول (مثلاً إزازة أو فازة) وبعدين دوس كسر
-- 🎯 غطّي المحدد بالقماش
-- 💥 كسر
-- 🔨 رجّع
-- 🧣 قماش
-- 🧣 قماش: ساكن
-- 🧣 قماش: هوا شغال
-
 ## md-gizmo.js (2)
 
 - الأداة: 
@@ -458,10 +415,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 
 - الحد الأقصى 
 - مصادر الضوء: 
-
-## md-lod.js (1)
-
-- لا يوجد simplifier
 
 ## md-mat.js (1)
 
@@ -905,11 +858,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - 🛤 المسار: شغال
 - 🛤 المسار: مقفول
 
-## md-st.js (2)
-
-- ⭐ نجوم: شغال
-- ⭐ نجوم: مقفول
-
 ## md-subd.js (4)
 
 -  رأس · 
@@ -961,11 +909,6 @@ Strings whose meaning is unclear are listed at the end under "needs the owner".
 - فيديو مكعب
 - مفيش فيديو محمّل — دوس «فيديو من جهازك» واختار ملف.
 - 🎬 فيديو
-
-## md-view.js (2)
-
-- ريندر
-- شبكي
 
 ## md-vmode.js (1)
 
