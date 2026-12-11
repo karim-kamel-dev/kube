@@ -1,78 +1,34 @@
 # kube — English translation worklist
 
-Generated from the source modules. 554 of 1591 Arabic strings have no English entry yet.
+Generated from the source modules. 516 of 1591 Arabic strings have no English entry yet.
 Add entries to the `XS` block in `models-data/md-i18n.js` (Arabic → English), Blender terminology, then run `node tools/bundle-startup.js`.
 
 Strings whose meaning is unclear are listed at the end under "needs the owner".
 
-## md-ak.js (3)
+## md-ak.js (1)
 
--  ث
--  ث</span>
 - اتضاف مفتاح عند 
 
 ## md-cache.js (1)
 
 - بيحمّل الشخصية…
 
-## md-cam.js (4)
+## md-cam.js (1)
 
--  م (بيقف عند الحيطة أو آخر المسافة، دوس الحركة تاني يبدأ من الأول)
--  م من 
-- العدسة 
 - مشيت 
 
-## md-car.js (6)
-
--  م)
-- ... تحميل
-- مقدرتش أحمّل: 
-- 🚗 عربيات
-- 🛞 لفّ العجل: شغال
-- 🛞 لفّ العجل: مقفول
-
-## md-debug.js (6)
+## md-debug.js (3)
 
 - </div><pre id="kk-dbgOut">جاهز</pre>
 - <div class="hd">تشخيص</div><div class="rw">
-- سياق: 
-- فشل الالتقاط: 
-- فشل الكونسول: 
 - لم يصل 
 
-## md-decal.js (2)
+## md-decal.js (1)
 
-- خط بخرطوم
 - ☀ بدون تظليل: 
 
-## md-door.js (7)
+## md-edit.js (207)
 
-- العربية: 
-- باب العربية
-- باب شمال
-- باب يمين
-- زاوية الفتح
-- مفتوح
-- ٦٨°
-
-## md-edit.js (223)
-
--  · تكرار 
--  · خروج عن المستوى 
--  · زاوية مسطحة 
--  · زر
--  أوجه
--  الأول
--  بعده)، اترجع زي ما كان
--  تكرار
--  تلقائي
--  رأس · مساحة 
--  راس
--  ضلع
--  ضلع مسطّح (مفيش زاوية يتشطف عليها)
--  ضلع و 
--  ضلع)
--  ضلع، والدايرة محتاجة 
 -  طلع)، اترجع زي ما كان
 -  لـ
 -  م
