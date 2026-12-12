@@ -57,7 +57,7 @@ const XS={en:{
  "المحاور والتراجع":"Gizmo and undo","حجم المحاور":"Gizmo size","صغير":"Small","وسط":"Medium","كبير":"Large",
  "خطوات التراجع":"Undo steps","تصليح الخامة تلقائيًا":"Auto texture repair",
  "الإضاءة والعرض":"Lighting and display","الإضاءة الرئيسية":"Key light","قوتها":"Strength",
- "خفيفة":"Low","عادية":"Normal","قوية":"High","العرض":"Display",
+ "خفيفة":"Low","عادية":"Normal","قوية":"High","العرض":"Width",
  "رمادي":"Grey","ملوّن":"Shaded","رندر":"Render","لون التمييز":"Accent colour",
  "الحفظ والحجم":"Save and size","الحفظ التلقائي":"Autosave","كل":"Every",
  "2.5 ث":"2.5 s","5 ث":"5 s","10 ث":"10 s","30 ث":"30 s",
