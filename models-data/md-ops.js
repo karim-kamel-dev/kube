@@ -235,7 +235,8 @@ function build(){pd.innerHTML='';
   pd.style.setProperty('left',L+'px','important');pd.style.setProperty('top',T+'px','important');
   pd.style.setProperty('right','auto','important');pd.style.setProperty('bottom','auto','important')};
  h.onpointerup=()=>{dr=null};pd.appendChild(h);
- const t=document.createElement('div');t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🧰 <span>أدوات المشهد</span></b>';const x=B('×',()=>pd.style.display='none','min-height:0');t.appendChild(x);pd.appendChild(t);
+ const t=document.createElement('div');t.id='kk-opphead';t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🧰 <span>أدوات المشهد</span></b>';const x=B('×',()=>pd.style.display='none','min-height:0');x.id='kk-oppx';t.appendChild(x);pd.appendChild(t);
+
  uB=B('↶ تراجع',undo);rB=B('↷ إعادة',redo);
  pd.appendChild(row(uB,rB,B('الكل',selAll),B('تفريغ',()=>{const m=multi;setMulti(0);if(m)setMulti(1)})));
  mB=B('☑ اختيار متعدد',()=>setMulti(!multi));pd.appendChild(mB);

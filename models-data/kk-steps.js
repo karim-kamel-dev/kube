@@ -105,6 +105,11 @@
      so the X is reachable and nothing is cut off at the top edge */
   '#rs #rs-live>.rs-cur#opp>#kk-oppgrab{position:sticky!important;top:0!important;z-index:3!important;background:rgba(22,27,36,.99)!important}',
   '#rs #rs-live>.rs-cur#opp>#kk-oppgrab+div{position:sticky!important;top:26px!important;z-index:3!important;background:rgba(22,27,36,.99)!important}',
+  /* one line for the title and the X: the app's own button rules pushed the X under the title and gave it a
+     box of its own, so the row is pinned to a fixed height with both children on the same axis */
+  '#rs #rs-live>.rs-cur#opp>#kk-opphead{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;height:34px!important;min-height:34px!important;max-height:34px!important;padding:0 2px!important;gap:8px!important;box-sizing:border-box!important}',
+  '#rs #rs-live>.rs-cur#opp>#kk-opphead>b{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;line-height:1!important;font-size:12px!important;white-space:nowrap!important;overflow:hidden!important}',
+  '#rs #rs-live>.rs-cur#opp>#kk-opphead>button,#rs #rs-live>.rs-cur#opp>#kk-oppx{flex:0 0 30px!important;width:30px!important;height:30px!important;min-height:0!important;max-height:30px!important;margin:0!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:center!important;align-self:center!important;font-size:16px!important;line-height:1!important;border-radius:10px!important}',
   '#ks-chipmore{position:absolute;top:5px;width:30px;height:46px;border-radius:13px;border:1px solid rgba(255,255,255,.18);background:rgba(16,20,28,.97);color:#e6e9ef;font:700 18px/1 system-ui,sans-serif;display:none;align-items:center;justify-content:center;padding:0;min-height:0;z-index:6}',
   '#ks-axrow button{flex:0 0 auto;height:36px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(22,27,36,.92);color:#cfe0ff;font:600 12px/1 system-ui,sans-serif}',
   '#ks-axrow button.on{background:rgba(58,120,255,.85);color:#fff}',
