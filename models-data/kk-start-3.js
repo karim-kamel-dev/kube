@@ -64,7 +64,7 @@ body>.panel:not(#rs),body>.ku-card{opacity:0!important;pointer-events:none!impor
 #rs-fab svg{width:16px;height:16px}
 #rs-srch,#rs-sheet input[type=search]{color:#f4f4f6!important;-webkit-text-fill-color:#f4f4f6!important;opacity:1!important;font-size:15px!important;background:#16161a!important;border:1px solid rgba(255,255,255,.28)!important}
 #rs-srch::placeholder{color:#a9a9b3!important;-webkit-text-fill-color:#a9a9b3!important;opacity:1}
-#kksvtoast{top:calc(56px + env(safe-area-inset-top))!important;z-index:2147482000!important}
+#kksvtoast{top:auto!important;bottom:calc(150px + env(safe-area-inset-bottom))!important;z-index:2147482000!important}
 #ku-set{z-index:95!important}
 /* ===== v2.1 visual language ===== */
 html,body{background:#0B0C0E!important}

@@ -16,7 +16,7 @@ const $=id=>document.getElementById(id);
  /* left:50% + translateX(-50%) capped the shrink-to-fit width at half the screen, so the message
     column was squeezed to a few characters and the buttons overflowed the card. Anchoring both
     edges and letting the card size itself inside them keeps the text inside a box that fits. */
- '#kksvtoast{position:fixed!important;left:8px!important;right:8px!important;top:112px!important;bottom:auto!important;transform:none!important;width:fit-content!important;max-width:calc(100% - 16px)!important;margin:0 auto!important;display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center!important;justify-content:center!important}'+
+ '#kksvtoast{position:fixed!important;left:auto!important;right:10px!important;top:auto!important;bottom:calc(150px + env(safe-area-inset-bottom))!important;transform:none!important;width:auto!important;max-width:min(80%,320px)!important;margin:0!important;padding:5px 9px!important;font-size:11px!important;line-height:1.35!important;border-radius:10px!important;gap:4px!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-end!important;height:auto!important;min-height:0!important;max-height:96px!important;overflow:hidden!important;align-content:flex-start!important}'+
  '#kksvtoast>span{flex:1 1 14ch!important;min-width:0!important;overflow-wrap:anywhere!important}'+
  '#kksvtoast>button{flex:0 0 auto!important;white-space:nowrap!important}'+
  '#kksvlist{position:fixed!important;left:8px!important;right:8px!important;top:170px!important;bottom:auto!important;max-height:42vh!important;overflow:auto!important}'+
@@ -26,7 +26,7 @@ const $=id=>document.getElementById(id);
     never be answered. An id beats that class rule at equal !important, so they come back. */
  '#kksvtoast,#kksvlist,#kksvbar{opacity:1!important;pointer-events:auto!important}'+
  /* under the app's two chrome rows (mode row to ~95, tool row to ~145 at 360x648), not on top of them */
- '#kksvtoast{top:calc(172px + env(safe-area-inset-top))!important;background:#101a24!important;box-shadow:0 6px 24px #000a!important}'+
+ '#kksvtoast{top:auto!important;bottom:calc(150px + env(safe-area-inset-bottom))!important;background:#101a24!important;box-shadow:0 6px 24px #000a!important}'+
  '#kksvlist{background:#0b1116!important}';
  document.head.appendChild(st)})();
 
@@ -143,7 +143,7 @@ function ui(){
 function toast(msg,ms,actions){
   let t=$('kksvtoast');
   if(!t){t=document.createElement('div');t.id='kksvtoast';t.className='ku-card';
-   t.style.cssText='position:fixed;left:8px;right:8px;width:fit-content;max-width:calc(100% - 16px);margin:0 auto;top:112px;z-index:2147482000;background:#101a24;border:1px solid #2f8a4e;border-radius:12px;padding:8px 12px;color:#dfffe9;font-size:12px;display:flex;gap:6px;align-items:center';
+   t.style.cssText='position:fixed;left:auto;right:10px;bottom:150px;top:auto;width:auto;max-width:min(80%,320px);z-index:2147482000;background:#101a24;border:1px solid #2f8a4e;border-radius:10px;padding:5px 9px;color:#dfffe9;font-size:11px;line-height:1.35;display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;height:auto;min-height:0;max-height:96px;overflow:hidden;align-content:flex-start';
    document.body.appendChild(t)}
   t.innerHTML='';
   const s=document.createElement('span');s.textContent=msg;t.appendChild(s);
