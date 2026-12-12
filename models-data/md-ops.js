@@ -169,6 +169,29 @@ function align(ax,mode){const g=group();if(g.length<2){msg('اختار 2 أو أ
 function spread(ax){const g=group();if(g.length<3){msg('التوزيع محتاج 3 أو أكتر');return}
  const a=g.map(o=>({o,c:(bx(o).min[ax]+bx(o).max[ax])/2})).sort((x,y)=>x.c-y.c);const s=a[0].c,e=a[a.length-1].c;
  a.forEach((x,i)=>{x.o.position[ax]+=s+(e-s)*i/(a.length-1)-x.c})}
+
+// ---------- مرايا ----------
+// Mirror exists twice, the way Blender splits it: a placement mirror that swaps the selected objects
+// around the middle of their own bounding box, and a mirror that keeps a mirrored copy. The copy goes
+// through the room's own copy/paste path so it keeps every hook a duplicated object has, then its scale
+// on the axis is negated; a negated scale flips the triangle winding, so the copy's materials are
+// cloned as double sided or it would render inside out.
+function bboxAll(ax){const g=group();const B=g.map(bx);const lo=Math.min.apply(null,B.map(b=>b.min[ax])),hi=Math.max.apply(null,B.map(b=>b.max[ax]));
+ return{g:g,B:B,c:(lo+hi)/2}}
+function mirrorPos(ax){if(!group().length){msg('اختار مجسم الأول');return}
+ const s=bboxAll(ax);
+ s.g.forEach((o,i)=>{const b=s.B[i];const ci=(b.min[ax]+b.max[ax])/2;o.position[ax]+=2*(s.c-ci)});
+ try{window.opsApi.commit()}catch(e){}
+ msg('مرايا '+ax.toUpperCase()+' ✓');ui()}
+function mirrorCopy(ax){if(!group().length){msg('اختار مجسم الأول');return}
+ const s=bboxAll(ax);if(!copyNow())return;
+ const made=pasteSel(0,0,1);
+ setTimeout(()=>{made.forEach(o=>{/* the pasted copies come back in room order, not selection order, so each copy is measured itself instead of being paired with the i-th original */try{o.updateMatrixWorld(true)}catch(e){}const b=bx(o);const ci=(b.min[ax]+b.max[ax])/2;
+   o.position[ax]+=2*(s.c-ci);o.scale[ax]=-Math.abs(o.scale[ax]);
+   o.traverse(m=>{if(!m.isMesh||!m.material)return;const one=x=>{const y=x.clone();y.side=THREE.DoubleSide;return y};
+    m.material=Array.isArray(m.material)?m.material.map(one):one(m.material)})});
+  try{window.opsApi.commit()}catch(e){}
+  msg('نسخة مرايا '+ax.toUpperCase()+' ✓');ui()},140)}
 function selAll(){if(!multi)setMulti(1);items.filter(o=>o.visible).forEach(o=>MS.add(o));if(!sel&&items[0])sel=items[0];paint();ui()}
 // ---------- الواجهة ----------
 const pd=document.createElement('div');pd.id='opp';
@@ -182,17 +205,19 @@ function build(){pd.innerHTML='';
  h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
  h.onpointermove=e=>{if(!dr)return;pd.style.left=Math.max(0,e.clientX-dr.dx)+'px';pd.style.top=Math.max(0,e.clientY-dr.dy)+'px';pd.style.right='auto'};h.onpointerup=()=>{dr=null};pd.appendChild(h);
  const t=document.createElement('div');t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🧰 <span>أدوات المشهد</span></b>';const x=B('×',()=>pd.style.display='none','min-height:0');t.appendChild(x);pd.appendChild(t);
- uB=B('↶ تراجع',undo);rB=B('↷ إعادة',redo);pd.appendChild(row(uB,rB));
+ uB=B('↶ تراجع',undo);rB=B('↷ إعادة',redo);
+ pd.appendChild(row(uB,rB,B('الكل',selAll),B('تفريغ',()=>{const m=multi;setMulti(0);if(m)setMulti(1)})));
  mB=B('☑ اختيار متعدد',()=>setMulti(!multi));pd.appendChild(mB);
- pd.appendChild(row(B('الكل',selAll),B('تفريغ',()=>{const m=multi;setMulti(0);if(m)setMulti(1)})));
- pd.appendChild(row(B('📋 نسخ',copyNow),B('📥 لصق',()=>pasteSel()),B('⧉ تكرار',dupNow)));
- pd.appendChild(row(B('▦ نسخ مصفوفة',()=>{pd.style.display='none';try{window.kkAct['#array']()}catch(e){}})));
+ pd.appendChild(row(B('📋 نسخ',copyNow),B('📥 لصق',()=>pasteSel()),B('⧉ تكرار',dupNow),B('▦ مصفوفة',()=>{pd.style.display='none';try{window.kkAct['#array']()}catch(e){}})));
  
  pd.appendChild(B('🗑 احذف المحدد كله',delGroup));
  const a=document.createElement('div');a.textContent='محاذاة (للمحدد)';a.style.cssText='font-size:11px;color:#9ab';pd.appendChild(a);
  pd.appendChild(row(B('X يسار',()=>align('x','min')),B('X وسط',()=>align('x','c')),B('X يمين',()=>align('x','max'))));
  pd.appendChild(row(B('Z قدام',()=>align('z','min')),B('Z وسط',()=>align('z','c')),B('Z ورا',()=>align('z','max'))));
  pd.appendChild(row(B('وزّع X',()=>spread('x')),B('وزّع Z',()=>spread('z'))));
+ const m2=document.createElement('div');m2.textContent='مرايا (للمحدد)';m2.style.cssText='font-size:11px;color:#9ab';pd.appendChild(m2);
+ pd.appendChild(row(B('↔ مرايا X',()=>mirrorPos('x')),B('↔ مرايا Z',()=>mirrorPos('z'))));
+ pd.appendChild(row(B('⧉ مرايا + نسخة X',()=>mirrorCopy('x')),B('⧉ مرايا + نسخة Z',()=>mirrorCopy('z'))));
  st1=document.createElement('div');st1.style.cssText='font-size:11px;color:#9ab';pd.appendChild(st1);ui()}
 function ui(){if(!st1)return;st1.textContent='محدد: '+group().length+' | تراجع: '+U.length+' | إعادة: '+R.length+(clip?' | منسوخ: '+clip.items.length:'');
  mB.style.background=multi?'#2b6a3a':'';uB.disabled=!U.length;rB.disabled=!R.length;if(ub){ub.disabled=!U.length;rb.disabled=!R.length}}
@@ -207,7 +232,7 @@ ob.onclick=()=>{if(pd.style.display==='flex'){pd.style.display='none';return}
  pd.style.maxHeight=Math.max(180,innerHeight-bh-16)+'px';pd.style.overflowY='auto';
  pd.style.display='flex';ui()};
 window.opsTools=()=>ob.onclick();
-try{window.kuT&&kuT.add({en:{'\ud83e\uddf0 \u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0645\u0634\u0647\u062f':'Scene tools','\u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0645\u0634\u0647\u062f':'Scene tools'}})}catch(e){}
+try{window.kuT&&kuT.add({en:{'\ud83e\uddf0 \u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0645\u0634\u0647\u062f':'Scene tools','\u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0645\u0634\u0647\u062f':'Scene tools','\u0645\u0631\u0627\u064a\u0627 (\u0644\u0644\u0645\u062d\u062f\u062f)':'Mirror (selection)','\u2194 \u0645\u0631\u0627\u064a\u0627 X':'Mirror X','\u2194 \u0645\u0631\u0627\u064a\u0627 Z':'Mirror Z','\u29c9 \u0645\u0631\u0627\u064a\u0627 + \u0646\u0633\u062e\u0629 X':'Mirror + copy X','\u29c9 \u0645\u0631\u0627\u064a\u0627 + \u0646\u0633\u062e\u0629 Z':'Mirror + copy Z','\u0645\u0631\u0627\u064a\u0627 X':'Mirror X','\u0645\u0631\u0627\u064a\u0627 Z':'Mirror Z'}})}catch(e){}
 window.__kkMulti=()=>!!multi;
 [ub,rb,ob].forEach(b=>dl.parentNode.insertBefore(b,dl));
 document.addEventListener('keydown',e=>{const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;const k=e.key.toLowerCase();
@@ -216,6 +241,6 @@ document.addEventListener('keydown',e=>{const t=e.target.tagName;if(t==='INPUT'|
 // التقاط بيانات الحفظ + تصفير التراجع عند فتح غرفة
 const _js=JSON.stringify;JSON.stringify=function(v,...a){const r=_js.call(this,v,...a);if(window.__opsCap&&v&&typeof v==='object'&&Array.isArray(v.items)&&v.W!==undefined)window.__opsCap(v);return r};
 const _lr=window.loadRoom;window.loadRoom=function(d){const r=_lr(d);if(!window.__opsClone){U=[];R=[];MS.clear();paint();busy=1;setTimeout(()=>{resync();busy=0;ui()},1500)}return r};
-window.opsItems=()=>items;window.opsGroup=group;window.opsDump=()=>({U:U.length,R:R.length,MS:MS.size,multi});window.opsUndo=undo;window.opsRedo=redo;window.opsCopy=copyNow;window.opsPaste=pasteSel;window.opsDup=dupNow;window.opsMulti=setMulti;window.opsSelAll=selAll;window.opsAlign=align;window.opsSpread=spread;window.opsTick=tick;window.opsDelG=delGroup;
+window.opsItems=()=>items;window.opsGroup=group;window.opsDump=()=>({U:U.length,R:R.length,MS:MS.size,multi});window.opsUndo=undo;window.opsRedo=redo;window.opsCopy=copyNow;window.opsPaste=pasteSel;window.opsDup=dupNow;window.opsMulti=setMulti;window.opsSelAll=selAll;window.opsAlign=align;window.opsSpread=spread;window.opsMirror=mirrorPos;window.opsMirrorCopy=mirrorCopy;window.opsTick=tick;window.opsDelG=delGroup;
 })();
 ;(function(){const s=document.createElement("script");s.src="models-data/md-qx.js";document.body.appendChild(s)})();
