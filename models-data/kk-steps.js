@@ -443,6 +443,20 @@
    // an object's size is not a tool operation, and Main asked for it to be added deliberately later
    meshFields.push({mine:inp,src:pair[1]});
   });
+  // إحداثيات المجسم: X/Y/Z جنب المقاسات. الكتابة بتحرك المجسم على طول.
+  var posFields=[];
+  [['X',0],['Y',1],['Z',2]].forEach(function(pair){
+   var box=mk('div','',meshRow,'ks-num');
+   var lab=mk('span','',box);lab.textContent=pair[0];
+   var inp=document.createElement('input');inp.type='number';inp.inputMode='decimal';inp.step='0.05';
+   inp.dataset.ns='1';inp.dataset.ax=String(pair[1]);inp.title=pair[0];
+   box.appendChild(inp);
+   inp.addEventListener('pointerdown',function(e){e.stopPropagation()});
+   var apply=function(){var o=null;try{o=(typeof sel!=='undefined'&&sel&&sel.parent)?sel:null}catch(e){}if(!o)return;var v=parseFloat(inp.value);if(isNaN(v))return;o.position.setComponent(pair[1],v)};
+   inp.addEventListener('change',apply);
+   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();apply();inp.blur()}});
+   posFields.push({inp:inp,ax:pair[1]});
+  });
   var moreBtn=mk('button','',meshRow,'ks-more');moreBtn.type='button';moreBtn.title='باقي الإعدادات';moreBtn.textContent='⋯';
   moreBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();meshMore=true;paint()});
   var meshMore=false,matMore=false,lightMore=false,lmir=null,mmir=null,qmir=null,qualOpen=false,qualMore=false,pmir=null,perfOpen=false,perfMore=false,qualWas=false,perfWas=false;
@@ -458,6 +472,12 @@
    meshFields.forEach(function(f){
     var src=document.getElementById(f.src);if(!src)return;
     if(document.activeElement!==f.mine){var v=fmtNum(src.value);if(f.mine.value!==v)f.mine.value=v}
+   });
+   var o=null;try{o=(typeof sel!=='undefined'&&sel&&sel.parent)?sel:null}catch(e){}
+   posFields.forEach(function(f){
+    if(document.activeElement===f.inp)return;
+    var v=o?fmtNum(o.position.getComponent(f.ax)):'';
+    if(f.inp.value!==v)f.inp.value=v;
    });
   }
   setInterval(function(){try{if(meshRow.style.display!=='none')syncMesh()}catch(e){}},250);
