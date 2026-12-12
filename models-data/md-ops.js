@@ -180,7 +180,12 @@ function bboxAll(ax){const g=group();const B=g.map(bx);const lo=Math.min.apply(n
  return{g:g,B:B,c:(lo+hi)/2}}
 function mirrorPos(ax){if(!group().length){msg('اختار مجسم الأول');return}
  const s=bboxAll(ax);
- s.g.forEach((o,i)=>{const b=s.B[i];const ci=(b.min[ax]+b.max[ax])/2;o.position[ax]+=2*(s.c-ci)});
+ const targets=s.g.map((o,i)=>{const b=s.B[i];const ci=(b.min[ax]+b.max[ax])/2;return o.position[ax]+2*(s.c-ci)});
+ // a copy pasted afterwards rebuilds objects, and a rebuilt object can come back on the position the
+ // room file holds, so the mirrored positions are written again a moment later, re-reading the
+ // selection instead of holding on to objects that may no longer be in the scene
+ const put=()=>{const g=group();g.forEach((o,i)=>{const tv=targets[i];if(tv!==undefined)o.position[ax]=tv})};
+ [0,700,1600].forEach(ms=>setTimeout(put,ms));
  try{window.opsApi.commit()}catch(e){}
  msg('مرايا '+ax.toUpperCase()+' ✓');ui()}
 function mirrorCopy(ax){if(!group().length){msg('اختار مجسم الأول');return}
@@ -191,7 +196,8 @@ function mirrorCopy(ax){if(!group().length){msg('اختار مجسم الأول'
  const targets=s.g.map(o=>2*s.c-o.position[ax]);
  if(!copyNow())return;
  const made=pasteSel(0,0,1);
- setTimeout(()=>{made.forEach((o,i)=>{/* the pasted copies come back in room order, not selection order, so each copy is measured itself instead of being paired with the i-th original */   const tx=targets[i];if(tx!==undefined)o.position[ax]=tx;
+ setTimeout(()=>{made.forEach((o,i)=>{/* the pasted copies come back in room order, not selection order, so each copy is measured itself instead of being paired with the i-th original */   const tx=targets[i];
+   if(tx!==undefined)[0,700,1600].forEach(ms=>setTimeout(()=>{if(items.indexOf(o)>=0)o.position[ax]=tx},ms));
    o.scale[ax]=-Math.abs(o.scale[ax]);
    o.traverse(m=>{if(!m.isMesh||!m.material)return;const one=x=>{const y=x.clone();y.side=THREE.DoubleSide;return y};
     m.material=Array.isArray(m.material)?m.material.map(one):one(m.material)})});
