@@ -403,19 +403,19 @@
   /* ---------- the size step for the mesh panel ---------- */
   var meshRow=mk('div','ks-mesh',step);
   var axRow=mk('div','ks-axrow',step);
-  var snapBtn=mk('button','kk-snap2',axRow);snapBtn.type='button';snapBtn.textContent='SNAP';snapBtn.dataset.noTr='1';
+  var snapBtn=mk('button','kk-snap2',axRow);snapBtn.type='button';snapBtn.textContent='سناب';
   snapBtn.title='سناب: شبكة ٢٥سم · ١٥° · ٠.١';
   snapBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
    try{window.xfApi.setSnap(!window.xfApi.snap())}catch(e){}});
-  var axBtn=mk('button','kk-axis2',axRow);axBtn.type='button';axBtn.textContent='AX:ALL';axBtn.dataset.noTr='1';
+  var axBtn=mk('button','kk-axis2',axRow);axBtn.type='button';axBtn.textContent='محور: الكل';
   axBtn.title='قفل المحور وقت السحب';
   axBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
    try{var a=window.xfApi.axis();window.xfApi.setAxis(a===''?'x':a==='x'?'y':a==='y'?'z':'')}catch(e){}});
-  var dupBtn=mk('button','kk-dup',axRow);dupBtn.type='button';dupBtn.textContent='⧉ DUP';dupBtn.dataset.noTr='1';
+  var dupBtn=mk('button','kk-dup',axRow);dupBtn.type='button';dupBtn.textContent='⧉ تكرار';
   dupBtn.title='تكرار المجسم المحدد';
   dupBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
    try{window.opsDup()}catch(e){}});
-  var toolsBtn=mk('button','kk-tools',axRow);toolsBtn.type='button';toolsBtn.textContent='TOOLS';toolsBtn.dataset.noTr='1';
+  var toolsBtn=mk('button','kk-tools',axRow);toolsBtn.type='button';toolsBtn.textContent='أدوات';
   toolsBtn.title='أدوات المشهد: اختيار متعدد، محاذاة، توزيع، مرايا، نسخ مصفوفة';
   toolsBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
    try{window.opsTools()}catch(e){}
@@ -432,7 +432,7 @@
     S('max-height',Math.max(180,innerHeight-bh-16)+'px');S('overflow-y','auto');S('z-index','95');S('display','flex')});});
   function axSync(){
    try{var sn=window.xfApi.snap();snapBtn.classList.toggle('on',!!sn)}catch(e){}
-   try{var ax=window.xfApi.axis();axBtn.textContent='AX:'+(ax?ax.toUpperCase():'ALL');axBtn.classList.toggle('on',!!ax)}catch(e){}}
+   try{var ax=window.xfApi.axis();axBtn.textContent='محور: '+(ax?ax.toUpperCase():'الكل');axBtn.classList.toggle('on',!!ax)}catch(e){}}
   var okBtn=mk('button','',meshRow,'ks-ok');okBtn.type='button';okBtn.title='تم';
   okBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 6.5"/></svg>';
   okBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();try{var x=document.getElementById('mdx');if(x)x.click()}catch(e){}meshMore=false;setTimeout(paint,30)});
@@ -508,12 +508,19 @@
   });
   var matOpenNow=false;
   function fmtNum(v){var n=+v;if(!isFinite(n))return '';return String(Math.round(n*1000)/1000)}
+  function objSize(o){try{o.updateMatrixWorld(true);var b=new THREE.Box3().setFromObject(o),s=new THREE.Vector3();b.getSize(s);return s}catch(e){return null}}
   function syncMesh(){
-   meshFields.forEach(function(f){
-    var src=document.getElementById(f.src);if(!src)return;
-    if(document.activeElement!==f.mine){var v=fmtNum(src.value);if(f.mine.value!==v)f.mine.value=v}
-   });
    var o=null;try{o=(typeof sel!=='undefined'&&sel&&sel.parent)?sel:null}catch(e){}
+   meshFields.forEach(function(f,i){
+    if(document.activeElement===f.mine)return;
+    var src=document.getElementById(f.src);
+    // the modelling panel only owns the three sizes while the selection is a modelling shape. A plain cube
+    // from the Add tab leaves those fields empty, and an empty field used to leave this row showing the
+    // previous object's numbers, so the object itself is the fallback.
+    var v=src?fmtNum(src.value):'';
+    if(v===''&&o){var s=objSize(o);if(s)v=fmtNum(s.getComponent(i))}
+    if(f.mine.value!==v)f.mine.value=v
+   });
    posFields.forEach(function(f){
     if(document.activeElement===f.inp)return;
     var v=o?fmtNum(o.position.getComponent(f.ax)):'';
@@ -521,6 +528,9 @@
    });
   }
   setInterval(function(){try{if(meshRow.style.display!=='none')syncMesh()}catch(e){}},250);
+  // every path that changes the selection (tap, Add, duplicate, paste, undo) ends in select(), so the row
+  // refreshes there instead of waiting for the next tick and showing the previous object's numbers.
+  try{var _selK=select;select=function(o){_selK(o);try{if(meshRow.style.display!=='none')syncMesh()}catch(e){}}}catch(e){}
 
   /* ---------- the card ---------- */
   var card=mk('div','ks-card',R);

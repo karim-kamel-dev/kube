@@ -116,9 +116,27 @@ window.fcSet=o=>{Object.assign(FC,o);build()};
   function apply(){try{window.updCam();window.draw()}catch(e){window.__kkErr&&window.__kkErr('md-cam:zoom',e)}}
   function zoom(f){var d=curDist()*f;d=Math.max(1.2,Math.min(80,d));setOrbit(d,(typeof pit!=='undefined')?pit:0.45,(typeof yaw!=='undefined')?yaw:0.6);apply()}
   function reset(){setOrbit(5,0.45,0.6);apply()}
-  mk('kk-zoomin','+','تكبير',()=>zoom(0.8));
-  mk('kk-zoomout','−','تصغير',()=>zoom(1.25));
-  mk('kk-zoomreset','⟲','إعادة ضبط الكاميرا',reset);
+  // frame every object in the scene: the bbox of everything the room holds, then the distance that fits
+  // its width and height in the lens with a little air around it
+  function fitAll(){
+   var box=null;
+   try{box=new THREE.Box3();var any=false;items.forEach(function(o){if(o&&o.visible){box.expandByObject(o);any=true}});
+    if(!any){msg('مفيش مجسمات في المشهد');return}}catch(e){return}
+   var c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3());
+   var fov=(typeof cam!=='undefined'&&cam.fov?cam.fov:55)*Math.PI/180;
+   var aspect=(innerWidth&&innerHeight)?innerWidth/innerHeight:0.6;
+   var halfH=Math.max(s.y,0.8)/2, halfW=Math.max(s.x,s.z,0.8)/2;
+   var d=Math.max(halfH/Math.tan(fov/2),halfW/Math.tan(fov/2)/Math.max(aspect,0.2))*1.35+Math.max(s.x,s.y,s.z)*0.15;
+   d=Math.max(1.5,Math.min(120,d));
+   setOrbit(d,(typeof pit!=='undefined')?Math.max(0.35,Math.min(1.1,pit)):0.6,(typeof yaw!=='undefined')?yaw:0.6);
+   try{if(window.tgt){window.tgt.x=c.x;window.tgt.y=c.y;window.tgt.z=c.z}}catch(e){}
+   apply();
+  }
+  window.kkFitAll=fitAll;
+  mk('kk-zoomin','+','زوم +',()=>zoom(0.8));
+  mk('kk-zoomout','−','زوم −',()=>zoom(1.25));
+  mk('kk-fitall','⛶','اعرض الكل',fitAll);
+  mk('kk-zoomreset','⟲','زوم: من الأول',reset);
   window.kkZoom={in:()=>zoom(0.8),out:()=>zoom(1.25),reset:reset};
  }
  place();
