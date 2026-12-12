@@ -190,19 +190,30 @@ function mirrorPos(ax){if(!group().length){msg('اختار مجسم الأول')
  msg('مرايا '+ax.toUpperCase()+' ✓');ui()}
 function mirrorCopy(ax){if(!group().length){msg('اختار مجسم الأول');return}
  const s=bboxAll(ax);
- // the mirrored positions are worked out from the selection as it is now, before the paste: the room's
- // own copy path rebuilds the copies from a saved snapshot, so a copy can come back on an older position
- // than the one on screen, and measuring it there would mirror the wrong layout.
  const targets=s.g.map(o=>2*s.c-o.position[ax]);
+ const orig=new Set(s.g);
  if(!copyNow())return;
- const made=pasteSel(0,0,1);
- setTimeout(()=>{made.forEach((o,i)=>{/* the pasted copies come back in room order, not selection order, so each copy is measured itself instead of being paired with the i-th original */   const tx=targets[i];
-   if(tx!==undefined)[0,700,1600].forEach(ms=>setTimeout(()=>{if(items.indexOf(o)>=0)o.position[ax]=tx},ms));
-   o.scale[ax]=-Math.abs(o.scale[ax]);
-   o.traverse(m=>{if(!m.isMesh||!m.material)return;const one=x=>{const y=x.clone();y.side=THREE.DoubleSide;return y};
-    m.material=Array.isArray(m.material)?m.material.map(one):one(m.material)})});
-  try{window.opsApi.commit()}catch(e){}
-  msg('نسخة مرايا '+ax.toUpperCase()+' ✓');ui()},140)}
+ pasteSel(0,0,1);
+ // the paste rebuilds the objects from the room file and can put them down on the file's positions, so
+ // nothing is written until the copies stop moving: the room has finished loading when two polls in a
+ // row report the same positions. Only then are the mirrored positions written, once.
+ const copies=()=>items.filter(o=>!orig.has(o)&&!o.userData.glb);
+ let last=null,tries=0;
+ const iv=setInterval(()=>{
+  tries++;
+  const c=copies();
+  const key=c.map(o=>o.position[ax].toFixed(3)).join(',');
+  if(c.length===targets.length&&key===last){
+   clearInterval(iv);
+   c.forEach((o,i)=>{if(targets[i]!==undefined){o.position[ax]=targets[i];o.scale[ax]=-Math.abs(o.scale[ax]);
+     o.traverse(m=>{if(!m.isMesh||!m.material)return;const one=x=>{const y=x.clone();y.side=THREE.DoubleSide;return y};
+      m.material=Array.isArray(m.material)?m.material.map(one):one(m.material)})}});
+   try{window.opsApi.commit()}catch(e){}
+   msg('نسخة مرايا '+ax.toUpperCase()+' ✓');ui();return;
+  }
+  last=key;
+  if(tries>50){clearInterval(iv);msg('اللصق خد وقت طويل — جرّب تاني')}
+ },80)}
 function selAll(){if(!multi)setMulti(1);items.filter(o=>o.visible).forEach(o=>MS.add(o));if(!sel&&items[0])sel=items[0];paint();ui()}
 // ---------- الواجهة ----------
 const pd=document.createElement('div');pd.id='opp';
