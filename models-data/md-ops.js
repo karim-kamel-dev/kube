@@ -228,12 +228,12 @@ const row=(...a)=>{const r=document.createElement('div');r.style.cssText='displa
 let st1,mB,uB,rB;
 function build(){pd.innerHTML='';
  const h=document.createElement('div');h.id='kk-oppgrab';h.textContent='⠿ اسحب من هنا';h.style.cssText='background:#2a3550;border-radius:6px;text-align:center;padding:6px;font-size:11px;color:#9ab;touch-action:none;cursor:grab';
- h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
+ h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={y:e.clientY,h0:r.height};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
  // the panel's default place comes from kk-steps as !important, so a drag has to write !important too or
  // the pointer moves the handle and the panel stays put
- h.onpointermove=e=>{if(!dr)return;const L=Math.max(0,Math.min(innerWidth-60,e.clientX-dr.dx)),T=Math.max(0,Math.min(innerHeight-60,e.clientY-dr.dy));
-  pd.style.setProperty('left',L+'px','important');pd.style.setProperty('top',T+'px','important');
-  pd.style.setProperty('right','auto','important');pd.style.setProperty('bottom','auto','important')};
+ // dragging the handle makes the sheet taller or shorter, from 25% up to 55% of the screen, and the height
+ // is kept for next time; the panel itself never moves away from the bottom bars
+ h.onpointermove=e=>{if(!dr)return;setSheetRatio((dr.h0+(dr.y-e.clientY))/innerHeight,true)};
  h.onpointerup=()=>{dr=null};pd.appendChild(h);
  const t=document.createElement('div');t.id='kk-opphead';t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🧰 <span>أدوات المشهد</span></b>';const x=B('×',()=>pd.style.display='none','min-height:0');x.id='kk-oppx';t.appendChild(x);pd.appendChild(t);
 
@@ -262,7 +262,13 @@ function bottomBarsHeight(){
   var cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden')return;
   var r=e.getBoundingClientRect();if(r.height>0&&r.top>innerHeight*0.4)h+=Math.round(r.height)}catch(err){}});
  return h+6}
-function placeSheet(){try{if(pd.style.display!=='flex')return;pd.style.setProperty('bottom',bottomBarsHeight()+'px','important')}catch(e){}}
+function placeSheet(){try{if(pd.style.display!=='flex')return;pd.style.setProperty('bottom',bottomBarsHeight()+'px','important');pd.style.setProperty('height',Math.round(sheetH())+'px','important')}catch(e){}}
+// the sheet's height: a share of the screen he sets by dragging the handle, remembered between visits.
+// 35% on the first visit (50% covered too much of the scene), and never under 25% or over 55%.
+const SHEET_KEY='kk_opp_h', SHEET_MIN=0.20, SHEET_MAX=0.55, SHEET_DEF=0.25;
+function sheetRatio(){try{var v=parseFloat(localStorage.getItem(SHEET_KEY));if(isFinite(v)&&v>0)return Math.max(SHEET_MIN,Math.min(SHEET_MAX,v))}catch(e){}return SHEET_DEF}
+function sheetH(){return Math.round(innerHeight*sheetRatio())}
+function setSheetRatio(r,save){var v=Math.max(SHEET_MIN,Math.min(SHEET_MAX,r));try{localStorage.setItem(SHEET_KEY,String(v))}catch(e){}pd.style.setProperty('height',Math.round(innerHeight*v)+'px','important');return v}
 setInterval(placeSheet,400);
 const dl=$('del'),ub=document.createElement('button'),rb=document.createElement('button'),ob=document.createElement('button');
 ub.textContent='↶';rb.textContent='↷';ob.textContent='🧰 أدوات';ub.onclick=undo;rb.onclick=redo;
@@ -276,7 +282,7 @@ ob.onclick=()=>{if(pd.style.display==='flex'){pd.style.display='none';return}
  pd.style.setProperty('top','auto','important');pd.style.setProperty('bottom',bh+'px','important');
  // never more than 55% of the screen, so the scene stays visible behind the panel (his call), and never
  // taller than the gap above the two bottom rows
- pd.style.maxHeight=Math.min(Math.round(innerHeight*0.55),Math.max(180,innerHeight-bh-16))+'px';pd.style.overflowY='auto';
+ pd.style.maxHeight='none';pd.style.setProperty('height',sheetH()+'px','important');pd.style.overflowY='auto';
  pd.style.display='flex';ui()};
 window.opsTools=()=>ob.onclick();
 // a tap on the canvas closes the panel without touching what is selected

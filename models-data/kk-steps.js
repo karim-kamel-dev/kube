@@ -97,7 +97,7 @@
      row, about 110px) and the two at the bottom (about 180px) leave less than that, so the panel keeps the
      smaller of the two and never slides under either. Its own background is repeated here because the app's
      .rs-cur styling made the adopted panel translucent and the text unreadable over the cube. */
-  '#rs #rs-live>.rs-cur#opp{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:calc('+(BAR+GAP+STEP*2+10)+'px + env(safe-area-inset-bottom))!important;max-height:min(50vh,calc(100vh - '+(BAR+GAP+STEP*2+96)+'px))!important;overflow-y:auto!important;z-index:95!important;background:rgba(22,27,36,.97)!important}',
+  '#rs #rs-live>.rs-cur#opp{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:calc('+(BAR+GAP+STEP*2+10)+'px + env(safe-area-inset-bottom))!important;max-height:55vh!important;overflow-y:auto!important;z-index:95!important;background:rgba(22,27,36,.97)!important}',
   /* the drag handle of the scene-tools panel: once the app adopts the panel its own rules collapse the
      children, and the handle measured 0x0 - invisible, nothing to grab. It is given a real box back. */
   '#rs #rs-live>.rs-cur#opp>#kk-oppgrab{display:block!important;height:26px!important;min-height:26px!important;visibility:visible!important;opacity:1!important;overflow:visible!important}',
