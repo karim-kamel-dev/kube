@@ -83,7 +83,10 @@
   /* snap + axis lock sit on their own line above the size fields (item 7) */
   '#ks-step.ax2{height:calc('+(STEP*2+GAP)+'px + env(safe-area-inset-bottom));align-items:flex-start;padding-top:4px}',
   '#ks-card.ax2{bottom:calc('+(BAR+GAP+STEP*2+8)+'px + env(safe-area-inset-bottom))}',
-  '#ks-axrow{position:absolute;left:0;right:0;bottom:2px;height:46px;display:none;align-items:center;gap:6px;padding:0 6px;box-sizing:border-box}',
+  '#ks-axrow{position:absolute;left:0;right:0;bottom:2px;height:46px;display:none;align-items:center;gap:6px;padding:0 6px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}',
+  '#ks-axrow::-webkit-scrollbar{display:none}',
+  /* scene tools panel: keep it above the two bottom rows and let it scroll */
+  '#opp{top:auto!important;left:8px!important;right:8px!important;bottom:calc('+(BAR+GAP+STEP*2+10)+'px + env(safe-area-inset-bottom))!important;max-height:calc(100vh - '+(BAR+GAP+STEP*2+70)+'px)!important;overflow-y:auto!important;z-index:95!important}',
   '#ks-axrow button{flex:0 0 auto;height:36px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(22,27,36,.92);color:#cfe0ff;font:600 12px/1 system-ui,sans-serif}',
   '#ks-axrow button.on{background:rgba(58,120,255,.85);color:#fff}',
   '#ks-mat{position:absolute;left:0;right:0;bottom:2px;height:46px;min-width:0;display:none;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;padding:0 8px;box-sizing:border-box}',
@@ -412,6 +415,21 @@
   dupBtn.title='تكرار المجسم المحدد';
   dupBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
    try{window.opsDup()}catch(e){}});
+  var toolsBtn=mk('button','kk-tools',axRow);toolsBtn.type='button';toolsBtn.textContent='TOOLS';toolsBtn.dataset.noTr='1';
+  toolsBtn.title='أدوات المشهد: اختيار متعدد، محاذاة، توزيع، مرايا، نسخ مصفوفة';
+  toolsBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
+   try{window.opsTools()}catch(e){}
+   var stEl=document.getElementById('ks-step');
+   var bh=(stEl?stEl.getBoundingClientRect().height:56)+58+12;
+   // The app's own stylesheet forces `#rs-live>*` to position:static and display:none with !important, so a
+   // panel that ends up under #rs-live is laid out in normal flow and overflows the screen. Move it above
+   // <body> and write the placement with inline !important, which outranks that rule.
+   Array.prototype.forEach.call(document.querySelectorAll('#opp'),function(p){
+    if(p.parentElement!==document.body.parentNode)document.body.parentNode.appendChild(p);
+    var S=function(k,v){p.style.setProperty(k,v,'important')};
+    S('position','fixed');S('top','auto');S('bottom',bh+'px');
+    if(innerWidth<600){S('left','8px');S('right','8px');S('width','auto')}else{S('left','auto');S('right','12px');S('width','280px')}
+    S('max-height',Math.max(180,innerHeight-bh-16)+'px');S('overflow-y','auto');S('z-index','95');S('display','flex')});});
   function axSync(){
    try{var sn=window.xfApi.snap();snapBtn.classList.toggle('on',!!sn)}catch(e){}
    try{var ax=window.xfApi.axis();axBtn.textContent='AX:'+(ax?ax.toUpperCase():'ALL');axBtn.classList.toggle('on',!!ax)}catch(e){}}

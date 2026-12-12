@@ -144,7 +144,12 @@ function arrPanel(){
  const go=B('اعمل الصف',()=>arrApply(+iN.value,+iD.value,ax,+iF.value));
  rw.appendChild(bx2);rw.appendChild(go);d.appendChild(rw);
  d.appendChild(B('امسح الصف',()=>{arrClear();msg('اتمسح')}));
- document.body.appendChild(d);arrP=d;return d;
+ /* same trap as the tools panel: anything the app parks under #rs-live is forced position:static, so the
+ array panel is mounted above <body> and placed with inline !important */
+ d.style.setProperty('position','fixed','important');d.style.setProperty('top','auto','important');
+ d.style.setProperty('right','8px','important');d.style.setProperty('bottom','190px','important');
+ d.style.setProperty('z-index','96','important');
+ document.body.parentNode.appendChild(d);arrP=d;return d;
 }
 window.kkAct=window.kkAct||{};
 window.kkAct['#array']=()=>{const d=arrPanel();d.style.display=d.style.display==='flex'?'none':'flex'};
@@ -167,20 +172,21 @@ function spread(ax){const g=group();if(g.length<3){msg('التوزيع محتا�
 function selAll(){if(!multi)setMulti(1);items.filter(o=>o.visible).forEach(o=>MS.add(o));if(!sel&&items[0])sel=items[0];paint();ui()}
 // ---------- الواجهة ----------
 const pd=document.createElement('div');pd.id='opp';
-pd.style.cssText='display:none;position:fixed;top:110px;right:12px;z-index:7;background:#161b24ee;border:1px solid #2a3550;border-radius:10px;padding:8px;flex-direction:column;gap:5px;color:#dde;font-size:13px;width:236px;max-height:70vh;overflow-y:auto';
+pd.style.cssText='display:none;position:fixed;top:110px;right:12px;z-index:7;background:#161b24ee;border:1px solid #2a3550;border-radius:10px;padding:8px;flex-direction:column;gap:3px;color:#dde;font-size:12px;width:236px;max-height:70vh;overflow-y:auto';
 document.body.appendChild(pd);let dr=null;
-const B=(t,f,x)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;b.style.cssText='min-height:38px;'+(x||'');return b};
-const row=(...a)=>{const r=document.createElement('div');r.style.cssText='display:flex;gap:4px;flex-wrap:wrap';a.forEach(x=>{x.style.flex='1 1 60px';r.appendChild(x)});return r};
+const B=(t,f,x)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;b.style.cssText='min-height:31px;padding:2px 6px;font-size:12px;'+(x||'');return b};
+const row=(...a)=>{const r=document.createElement('div');r.style.cssText='display:flex;gap:3px;flex-wrap:wrap';a.forEach(x=>{x.style.flex='1 1 56px';r.appendChild(x)});return r};
 let st1,mB,uB,rB;
 function build(){pd.innerHTML='';
  const h=document.createElement('div');h.textContent='⠿ اسحب من هنا';h.style.cssText='background:#2a3550;border-radius:6px;text-align:center;padding:6px;font-size:11px;color:#9ab;touch-action:none;cursor:grab';
  h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
  h.onpointermove=e=>{if(!dr)return;pd.style.left=Math.max(0,e.clientX-dr.dx)+'px';pd.style.top=Math.max(0,e.clientY-dr.dy)+'px';pd.style.right='auto'};h.onpointerup=()=>{dr=null};pd.appendChild(h);
- const t=document.createElement('div');t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🧰 أدوات المشهد</b>';const x=B('×',()=>pd.style.display='none','min-height:0');t.appendChild(x);pd.appendChild(t);
+ const t=document.createElement('div');t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🧰 <span>أدوات المشهد</span></b>';const x=B('×',()=>pd.style.display='none','min-height:0');t.appendChild(x);pd.appendChild(t);
  uB=B('↶ تراجع',undo);rB=B('↷ إعادة',redo);pd.appendChild(row(uB,rB));
  mB=B('☑ اختيار متعدد',()=>setMulti(!multi));pd.appendChild(mB);
  pd.appendChild(row(B('الكل',selAll),B('تفريغ',()=>{const m=multi;setMulti(0);if(m)setMulti(1)})));
  pd.appendChild(row(B('📋 نسخ',copyNow),B('📥 لصق',()=>pasteSel()),B('⧉ تكرار',dupNow)));
+ pd.appendChild(row(B('▦ نسخ مصفوفة',()=>{pd.style.display='none';try{window.kkAct['#array']()}catch(e){}})));
  
  pd.appendChild(B('🗑 احذف المحدد كله',delGroup));
  const a=document.createElement('div');a.textContent='محاذاة (للمحدد)';a.style.cssText='font-size:11px;color:#9ab';pd.appendChild(a);
@@ -193,7 +199,16 @@ function ui(){if(!st1)return;st1.textContent='محدد: '+group().length+' | ت�
 let tm;function msg(t){if(st1){st1.textContent=t;clearTimeout(tm);tm=setTimeout(ui,1500)}}
 const dl=$('del'),ub=document.createElement('button'),rb=document.createElement('button'),ob=document.createElement('button');
 ub.textContent='↶';rb.textContent='↷';ob.textContent='🧰 أدوات';ub.onclick=undo;rb.onclick=redo;
-ob.onclick=()=>{if(pd.style.display==='flex')pd.style.display='none';else{if(!st1)build();pd.style.display='flex';ui()}};
+ob.onclick=()=>{if(pd.style.display==='flex'){pd.style.display='none';return}
+ if(!st1)build();
+ const stEl=document.getElementById('ks-step');
+ const bh=(stEl?stEl.getBoundingClientRect().height:56)+58+12;
+ pd.style.left='8px';pd.style.right='8px';pd.style.top='auto';pd.style.bottom=bh+'px';
+ pd.style.maxHeight=Math.max(180,innerHeight-bh-16)+'px';pd.style.overflowY='auto';
+ pd.style.display='flex';ui()};
+window.opsTools=()=>ob.onclick();
+try{window.kuT&&kuT.add({en:{'\ud83e\uddf0 \u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0645\u0634\u0647\u062f':'Scene tools','\u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0645\u0634\u0647\u062f':'Scene tools'}})}catch(e){}
+window.__kkMulti=()=>!!multi;
 [ub,rb,ob].forEach(b=>dl.parentNode.insertBefore(b,dl));
 document.addEventListener('keydown',e=>{const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;const k=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo()}
