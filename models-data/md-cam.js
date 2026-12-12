@@ -123,3 +123,28 @@ window.fcSet=o=>{Object.assign(FC,o);build()};
  }
  place();
 })();
+
+// ---- تنبيه واضح لما السحب يبقى حركة كاميرا بدل تحريك المجسم (البند ٥) ----
+(function(){
+ let dn=null,last=0;
+ const orb=()=>({d:(typeof dist!=='undefined')?dist:0,p:(typeof pit!=='undefined')?pit:0,w:(typeof yaw!=='undefined')?yaw:0});
+ document.addEventListener('pointerdown',e=>{
+  if(e.target&&e.target.id!=='c'){dn=null;return}
+  const o=orb();dn={x:e.clientX,y:e.clientY,d:o.d,p:o.p,w:o.w,t:Date.now()}
+ },true);
+ document.addEventListener('pointerup',()=>{dn=null},true);
+ document.addEventListener('pointermove',e=>{
+  if(!dn)return;
+  if(Math.hypot(e.clientX-dn.x,e.clientY-dn.y)<10)return;
+  const o=orb(),moved=Math.abs(o.d-dn.d)>1e-4||Math.abs(o.p-dn.p)>1e-4||Math.abs(o.w-dn.w)>1e-4;
+  if(!moved)return;
+  let hasSel=false;try{hasSel=!!(typeof sel!=='undefined'&&sel&&sel.parent)}catch(_){}
+  if(!hasSel)return;
+  const now=Date.now();if(now-last<8000)return;last=now;
+  try{if(window.rsToast)rsToast('دي حركة كاميرا. عشان تحرك المجسم، اسحب من المجسم نفسه أو من سهم الحركة')}catch(_){}
+ },true);
+})();
+
+// ---- قاموس نص تنبيه الكاميرا (إنجليزي/عربي) ----
+;(function(){const D={"en":{"دي حركة كاميرا. عشان تحرك المجسم، اسحب من المجسم نفسه أو من سهم الحركة":"That is a camera move. To move the object, drag from the object itself or from the move arrow"}};
+ function go(){if(window.kuT&&kuT.add)kuT.add(D);else setTimeout(go,300)}go()})();
