@@ -109,6 +109,7 @@ function onDown(e){
  if(kind==='scl'&&axis!=='all'){const aw=axisWorld(axis);const a=w2s(piv.clone().addScaledVector(aw,sc)),b=drag.c;
   const dx=a.x-b.x,dy=a.y-b.y,len=Math.hypot(dx,dy)||1;drag.ux=dx/len;drag.uy=dy/len;drag.proj0=0}
  if(kind==='move'&&axis==='all'){const wpp=2*Math.tan(cam.fov*D/2)*cam.position.distanceTo(piv)/innerHeight;drag.wpp=wpp}
+ {const LK=window.__kkAxis;if(kind==='move'&&axis==='all'&&(LK==='x'||LK==='y'||LK==='z')){const aw=axisWorld(LK);const a=w2s(piv.clone().addScaledVector(aw,sc)),b=drag.c;const dx=a.x-b.x,dy=a.y-b.y,len=Math.hypot(dx,dy)||1;drag.ax=aw;drag.ux=dx/len;drag.uy=dy/len;drag.len=len;drag.axis=LK}}
  window.addEventListener('pointermove',onMove,true);window.addEventListener('pointerup',onUp,true);window.addEventListener('pointercancel',onUp,true);
  try{window.viewApi&&viewApi.poke&&viewApi.poke()}catch(err){/* probe: intentional, nothing to report */}
 }

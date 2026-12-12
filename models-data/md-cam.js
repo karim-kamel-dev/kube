@@ -148,3 +148,7 @@ window.fcSet=o=>{Object.assign(FC,o);build()};
 // ---- قاموس نص تنبيه الكاميرا (إنجليزي/عربي) ----
 ;(function(){const D={"en":{"دي حركة كاميرا. عشان تحرك المجسم، اسحب من المجسم نفسه أو من سهم الحركة":"That is a camera move. To move the object, drag from the object itself or from the move arrow"}};
  function go(){if(window.kuT&&kuT.add)kuT.add(D);else setTimeout(go,300)}go()})();
+
+// ---- عنوان لوحة المجسم بالعربي (Modelling: → نمذجة:) ----
+;(function(){const D={"ar":{"Modelling":"نمذجة"}};
+ function go(){if(window.kuT&&kuT.add)kuT.add(D);else setTimeout(go,300)}go()})();
