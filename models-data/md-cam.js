@@ -96,3 +96,30 @@ window.fcSet=o=>{Object.assign(FC,o);build()};
   }catch(e){}
  };
 })();
+
+// ---- زوم وإعادة ضبط الكاميرا في الواجهة (البند ٤) ----
+(function(){
+ function place(){
+  const host=document.getElementById('rs-vm')||document.getElementById('rs-top');
+  if(!host){setTimeout(place,300);return}
+  if(document.getElementById('kk-zoomin'))return;
+  const mk=(id,label,title,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=label;b.title=title;
+   b.style.cssText='width:32px;height:32px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(22,27,36,.92);color:#eef0f4;font:600 16px/1 system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:0 0 auto';
+   b.onclick=fn;host.appendChild(b);return b};
+  // dist/pit/yaw/yaw معرّفة كمتغيرات عامة (lexical) مش على window، فالكتابة لازم تكون بالاسم المجرد
+  function gv(n,d){try{return (typeof window[n]!=='undefined'&&window[n]!=null)?window[n]:d}catch(e){return d}}
+  function setOrbit(d2,p2,y2){try{if(typeof dist!=='undefined')dist=d2}catch(e){}
+   try{if(typeof pit!=='undefined')pit=p2}catch(e){}
+   try{if(typeof yaw!=='undefined')yaw=y2}catch(e){}
+   try{if(window.tgt){window.tgt.x=0;window.tgt.y=0.45;window.tgt.z=0}}catch(e){}}
+  function curDist(){try{return (typeof dist!=='undefined')?dist:5}catch(e){return 5}}
+  function apply(){try{window.updCam();window.draw()}catch(e){window.__kkErr&&window.__kkErr('md-cam:zoom',e)}}
+  function zoom(f){var d=curDist()*f;d=Math.max(1.2,Math.min(80,d));setOrbit(d,(typeof pit!=='undefined')?pit:0.45,(typeof yaw!=='undefined')?yaw:0.6);apply()}
+  function reset(){setOrbit(5,0.45,0.6);apply()}
+  mk('kk-zoomin','+','تكبير',()=>zoom(0.8));
+  mk('kk-zoomout','−','تصغير',()=>zoom(1.25));
+  mk('kk-zoomreset','⟲','إعادة ضبط الكاميرا',reset);
+  window.kkZoom={in:()=>zoom(0.8),out:()=>zoom(1.25),reset:reset};
+ }
+ place();
+})();
