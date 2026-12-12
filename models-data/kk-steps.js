@@ -408,6 +408,10 @@
   axBtn.title='قفل المحور وقت السحب';
   axBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
    try{var a=window.xfApi.axis();window.xfApi.setAxis(a===''?'x':a==='x'?'y':a==='y'?'z':'')}catch(e){}});
+  var dupBtn=mk('button','kk-dup',axRow);dupBtn.type='button';dupBtn.textContent='⧉ DUP';dupBtn.dataset.noTr='1';
+  dupBtn.title='تكرار المجسم المحدد';
+  dupBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
+   try{window.opsDup()}catch(e){}});
   function axSync(){
    try{var sn=window.xfApi.snap();snapBtn.classList.toggle('on',!!sn)}catch(e){}
    try{var ax=window.xfApi.axis();axBtn.textContent='AX:'+(ax?ax.toUpperCase():'ALL');axBtn.classList.toggle('on',!!ax)}catch(e){}}
