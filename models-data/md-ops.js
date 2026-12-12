@@ -184,9 +184,15 @@ function mirrorPos(ax){if(!group().length){msg('اختار مجسم الأول')
  try{window.opsApi.commit()}catch(e){}
  msg('مرايا '+ax.toUpperCase()+' ✓');ui()}
 function mirrorCopy(ax){if(!group().length){msg('اختار مجسم الأول');return}
- const s=bboxAll(ax);if(!copyNow())return;
+ const s=bboxAll(ax);
+ // the mirrored positions are worked out from the selection as it is now, before the paste: the room's
+ // own copy path rebuilds the copies from a saved snapshot, so a copy can come back on an older position
+ // than the one on screen, and measuring it there would mirror the wrong layout.
+ const targets=s.g.map(o=>2*s.c-o.position[ax]);
+ if(!copyNow())return;
  const made=pasteSel(0,0,1);
- setTimeout(()=>{made.forEach(o=>{/* the pasted copies come back in room order, not selection order, so each copy is measured itself instead of being paired with the i-th original */   o.position[ax]=2*s.c-o.position[ax];o.scale[ax]=-Math.abs(o.scale[ax]);
+ setTimeout(()=>{made.forEach((o,i)=>{/* the pasted copies come back in room order, not selection order, so each copy is measured itself instead of being paired with the i-th original */   const tx=targets[i];if(tx!==undefined)o.position[ax]=tx;
+   o.scale[ax]=-Math.abs(o.scale[ax]);
    o.traverse(m=>{if(!m.isMesh||!m.material)return;const one=x=>{const y=x.clone();y.side=THREE.DoubleSide;return y};
     m.material=Array.isArray(m.material)?m.material.map(one):one(m.material)})});
   try{window.opsApi.commit()}catch(e){}
