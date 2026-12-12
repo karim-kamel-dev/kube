@@ -45,7 +45,7 @@
   '#rs-vm>button{padding-left:3px!important;padding-right:3px!important}',
 
   /* ---- row 1: the selector ---- */
-  '#ks-bar{position:fixed;left:0;right:0;bottom:0;height:calc('+BAR+'px + env(safe-area-inset-bottom));',
+  '#ks-bar{position:fixed;left:0;right:0;bottom:0;height:calc('+BAR+'px + env(safe-area-inset-bottom));overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;',
   '  padding:0 6px env(safe-area-inset-bottom);display:flex;align-items:center;gap:6px;z-index:92;',
   '  background:rgba(11,12,14,.94);border-top:1px solid rgba(255,255,255,.10);box-sizing:border-box}',
   '#ks-bar .ks-fx{flex:0 0 auto;width:44px;height:44px;border-radius:13px;display:flex;align-items:center;',
@@ -86,7 +86,19 @@
   '#ks-axrow{position:absolute;left:0;right:0;bottom:2px;height:46px;display:none;align-items:center;gap:6px;padding:0 6px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}',
   '#ks-axrow::-webkit-scrollbar{display:none}',
   /* scene tools panel: keep it above the two bottom rows and let it scroll */
-  '#opp{top:auto!important;left:8px!important;right:8px!important;bottom:calc('+(BAR+GAP+STEP*2+10)+'px + env(safe-area-inset-bottom))!important;max-height:calc(100vh - '+(BAR+GAP+STEP*2+70)+'px)!important;overflow-y:auto!important;z-index:95!important}',
+  /* never more than 55% of the screen, so the scene stays visible behind it, and never so tall that it
+     climbs under the two bottom rows on a short screen */
+  '#opp{top:auto!important;left:8px!important;right:8px!important;bottom:calc('+(BAR+GAP+STEP*2+10)+'px + env(safe-area-inset-bottom))!important;max-height:min(55vh,calc(100vh - '+(BAR+GAP+STEP*2+70)+'px))!important;overflow-y:auto!important;z-index:95!important}',
+  /* The app adopts the last panel it sees as its current one and moves it into #rs-live, where its own
+     rule (#rs #rs-live>.rs-cur{max-height:100%!important}) takes the cap away again a moment after the
+     panel opens: that is the whole of the tools panel covering the canvas. This selector outranks that
+     rule, so the panel keeps its 55% wherever the app puts it. */
+  /* 55vh is the ceiling he asked for, but the two rows at the top of the phone (the mode strip and the tool
+     row, about 110px) and the two at the bottom (about 180px) leave less than that, so the panel keeps the
+     smaller of the two and never slides under either. Its own background is repeated here because the app's
+     .rs-cur styling made the adopted panel translucent and the text unreadable over the cube. */
+  '#rs #rs-live>.rs-cur#opp{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:calc('+(BAR+GAP+STEP*2+10)+'px + env(safe-area-inset-bottom))!important;max-height:min(50vh,calc(100vh - '+(BAR+GAP+STEP*2+96)+'px))!important;overflow-y:auto!important;z-index:95!important;background:rgba(22,27,36,.97)!important}',
+  '#ks-chipmore{position:absolute;top:5px;width:30px;height:46px;border-radius:13px;border:1px solid rgba(255,255,255,.18);background:rgba(16,20,28,.97);color:#e6e9ef;font:700 18px/1 system-ui,sans-serif;display:none;align-items:center;justify-content:center;padding:0;min-height:0;z-index:6}',
   '#ks-axrow button{flex:0 0 auto;height:36px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(22,27,36,.92);color:#cfe0ff;font:600 12px/1 system-ui,sans-serif}',
   '#ks-axrow button.on{background:rgba(58,120,255,.85);color:#fff}',
   '#ks-mat{position:absolute;left:0;right:0;bottom:2px;height:46px;min-width:0;display:none;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;padding:0 8px;box-sizing:border-box}',
@@ -260,6 +272,7 @@
   var sw=mk('div','ks-sw',bar);     // the swatch list takes the selector's place in materials
   var sep2=mk('div','',bar,'ks-sep');
   var bLayers=fx(IC.layers,'الطبقات',function(){act('#lyopen')});
+
   /* the report sheet (kk-diag) is fixed at bottom:58 with z-index 89, so its bottom buttons sit
      under these rows and stop taking taps. Watching its display moves the rows out of its way
      without touching that file. */
@@ -391,6 +404,32 @@
   }
   var chips=mk('div','ks-chips',step);
   chips.appendChild(grid);          // the app's own item grid, on its side
+  /* The shape strip holds more chips than a 360 screen shows (the grid inside it is 1493px wide in a
+     348px window) and nothing said so: the chip half off the right edge looked like the end of the list.
+     A chevron sits on that edge while there is more to scroll, the strip fades under it, and a tap
+     scrolls a screenful. It disappears at the end of the list, and while the strip is hidden. */
+  var moreBar=mk('button','ks-chipmore',step);moreBar.type='button';moreBar.textContent='\u2039';
+  moreBar.title='فيه أشكال كمان';
+  moreBar.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
+   try{var rtl=getComputedStyle(chips).direction==='rtl';chips.scrollBy({left:(rtl?-1:1)*Math.round(chips.clientWidth*0.8)})}catch(e){}});
+  /* The strip is RTL on the Arabic page: scrollLeft runs from 0 at the first chip down to -max at the
+     last, so "more to see" is on the left and the chevron and its fade swap sides with the language. */
+  function syncBarMore(){
+   try{
+    var vis=chips.offsetParent!==null&&getComputedStyle(chips).display!=='none';
+    var rtl=getComputedStyle(chips).direction==='rtl';
+    var room=chips.scrollWidth-chips.clientWidth;
+    var left=rtl?(room+chips.scrollLeft):(room-chips.scrollLeft);
+    var more=vis&&(left>8);
+    moreBar.style.display=more?'flex':'none';
+    moreBar.textContent=rtl?'\u2039':'\u203a';
+    moreBar.style.left=rtl?'4px':'auto';moreBar.style.right=rtl?'auto':'4px';
+    var mask=more?(rtl?'linear-gradient(270deg,#000 80%,transparent 100%)':'linear-gradient(90deg,#000 80%,transparent 100%)'):'';
+    chips.style.webkitMaskImage=mask;chips.style.maskImage=mask;
+   }catch(e){}
+  }
+  chips.addEventListener('scroll',syncBarMore);
+  setInterval(syncBarMore,400);setTimeout(syncBarMore,600);
   chips.addEventListener('click',function(ev){
    var b=ev.target&&ev.target.closest?ev.target.closest('button'):null;if(!b)return;
    var t=(b.textContent||'').trim();
@@ -429,7 +468,7 @@
     var S=function(k,v){p.style.setProperty(k,v,'important')};
     S('position','fixed');S('top','auto');S('bottom',bh+'px');
     if(innerWidth<600){S('left','8px');S('right','8px');S('width','auto')}else{S('left','auto');S('right','12px');S('width','280px')}
-    S('max-height',Math.max(180,innerHeight-bh-16)+'px');S('overflow-y','auto');S('z-index','95');S('display','flex')});});
+    S('max-height',Math.max(180,Math.min(innerHeight-bh-16,Math.round(innerHeight*0.55)))+'px');S('overflow-y','auto');S('z-index','95');S('display','flex')});});
   function axSync(){
    try{var sn=window.xfApi.snap();snapBtn.classList.toggle('on',!!sn)}catch(e){}
    try{var ax=window.xfApi.axis();axBtn.textContent='محور: '+(ax?ax.toUpperCase():'الكل');axBtn.classList.toggle('on',!!ax)}catch(e){}}
@@ -470,15 +509,17 @@
    inp.addEventListener('pointerdown',function(e){e.stopPropagation()});
    // the panel commits on 'change' (its own fields use onchange), so that is what a typed value
    // sends; the poll above keeps this field showing whatever the panel settled on
+   var flash2=function(){try{box.style.boxShadow='0 0 0 2px rgba(76,201,240,.85)';setTimeout(function(){box.style.boxShadow=''},650)}catch(e){}};
    var push=function(){
     var src=document.getElementById(pair[1]);if(!src)return;
     if(inp.value==='')return;
     src.value=inp.value;
     try{src.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){}
     try{src.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}
+    flash2()
    };
    inp.addEventListener('change',push);
-   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();push();inp.blur()}});
+   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();push()}});
    // the drag plumbing below stays in the file but is deliberately not wired to these three:
    // an object's size is not a tool operation, and Main asked for it to be added deliberately later
    meshFields.push({mine:inp,src:pair[1]});
@@ -492,9 +533,12 @@
    inp.dataset.ns='1';inp.dataset.ax=String(pair[1]);inp.title=pair[0];
    box.appendChild(inp);
    inp.addEventListener('pointerdown',function(e){e.stopPropagation()});
-   var apply=function(){var o=null;try{o=(typeof sel!=='undefined'&&sel&&sel.parent)?sel:null}catch(e){}if(!o)return;var v=parseFloat(inp.value);if(isNaN(v))return;o.position.setComponent(pair[1],v)};
+   // Enter takes the value straight away instead of waiting for the field to lose focus, and the field
+   // flashes so it is clear the number was taken
+   var flash=function(){try{box.style.boxShadow='0 0 0 2px rgba(76,201,240,.85)';setTimeout(function(){box.style.boxShadow=''},650)}catch(e){}};
+   var apply=function(){var o=null;try{o=(typeof sel!=='undefined'&&sel&&sel.parent)?sel:null}catch(e){}if(!o)return;var v=parseFloat(inp.value);if(isNaN(v))return;o.position.setComponent(pair[1],v);flash()};
    inp.addEventListener('change',apply);
-   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();apply();inp.blur()}});
+   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();apply()}});
    posFields.push({inp:inp,ax:pair[1]});
   });
   var moreBtn=mk('button','',meshRow,'ks-more');moreBtn.type='button';moreBtn.title='باقي الإعدادات';moreBtn.textContent='⋯';

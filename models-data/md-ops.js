@@ -118,6 +118,10 @@ function arrApply(n,d,axis,fit){
   }
   try{paint()}catch(e){}
  }
+ // the row stays selected: the copies are what was just made, and the last one is the handle for adjusting
+ // them. Without this the selection was dropped, the size row vanished with it and the shape strip came back.
+ try{const last=arrS&&arrS.copies&&arrS.copies[arrS.copies.length-1];
+  if(last&&items.includes(last)){if(multi){MS.clear();MS.add(last);paint()}select(last)}}catch(e){}
  try{if(window.opsApi)window.opsApi.commit()}catch(e){}
  msg('صف: '+cnt+' × '+step.toFixed(3)+'م على '+ax.toUpperCase());
  return true;
@@ -225,7 +229,12 @@ let st1,mB,uB,rB;
 function build(){pd.innerHTML='';
  const h=document.createElement('div');h.textContent='⠿ اسحب من هنا';h.style.cssText='background:#2a3550;border-radius:6px;text-align:center;padding:6px;font-size:11px;color:#9ab;touch-action:none;cursor:grab';
  h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
- h.onpointermove=e=>{if(!dr)return;pd.style.left=Math.max(0,e.clientX-dr.dx)+'px';pd.style.top=Math.max(0,e.clientY-dr.dy)+'px';pd.style.right='auto'};h.onpointerup=()=>{dr=null};pd.appendChild(h);
+ // the panel's default place comes from kk-steps as !important, so a drag has to write !important too or
+ // the pointer moves the handle and the panel stays put
+ h.onpointermove=e=>{if(!dr)return;const L=Math.max(0,Math.min(innerWidth-60,e.clientX-dr.dx)),T=Math.max(0,Math.min(innerHeight-60,e.clientY-dr.dy));
+  pd.style.setProperty('left',L+'px','important');pd.style.setProperty('top',T+'px','important');
+  pd.style.setProperty('right','auto','important');pd.style.setProperty('bottom','auto','important')};
+ h.onpointerup=()=>{dr=null};pd.appendChild(h);
  const t=document.createElement('div');t.style.cssText='display:flex;justify-content:space-between';t.innerHTML='<b>🧰 <span>أدوات المشهد</span></b>';const x=B('×',()=>pd.style.display='none','min-height:0');t.appendChild(x);pd.appendChild(t);
  uB=B('↶ تراجع',undo);rB=B('↷ إعادة',redo);
  pd.appendChild(row(uB,rB,B('الكل',selAll),B('تفريغ',()=>{const m=multi;setMulti(0);if(m)setMulti(1)})));
@@ -251,9 +260,16 @@ ob.onclick=()=>{if(pd.style.display==='flex'){pd.style.display='none';return}
  const stEl=document.getElementById('ks-step');
  const bh=(stEl?stEl.getBoundingClientRect().height:56)+58+12;
  pd.style.left='8px';pd.style.right='8px';pd.style.top='auto';pd.style.bottom=bh+'px';
- pd.style.maxHeight=Math.max(180,innerHeight-bh-16)+'px';pd.style.overflowY='auto';
+ // never more than 55% of the screen, so the scene stays visible behind the panel (his call), and never
+ // taller than the gap above the two bottom rows
+ pd.style.maxHeight=Math.min(Math.round(innerHeight*0.55),Math.max(180,innerHeight-bh-16))+'px';pd.style.overflowY='auto';
  pd.style.display='flex';ui()};
 window.opsTools=()=>ob.onclick();
+// a tap on the canvas closes the panel without touching what is selected
+try{document.addEventListener('pointerdown',function(ev){try{if(pd.style.display!=='flex')return;
+ if(ev.target===pd||pd.contains(ev.target))return;
+ if(!ev.target||ev.target.id!=='c')return;
+ pd.style.display='none'}catch(e){}},true)}catch(e){}
 try{window.kuT&&kuT.add({en:{'\ud83e\uddf0 \u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0645\u0634\u0647\u062f':'Scene tools','\u0623\u062f\u0648\u0627\u062a \u0627\u0644\u0645\u0634\u0647\u062f':'Scene tools','\u0645\u0631\u0627\u064a\u0627 (\u0644\u0644\u0645\u062d\u062f\u062f)':'Mirror (selection)','\u2194 \u0645\u0631\u0627\u064a\u0627 X':'Mirror X','\u2194 \u0645\u0631\u0627\u064a\u0627 Z':'Mirror Z','\u29c9 \u0645\u0631\u0627\u064a\u0627 + \u0646\u0633\u062e\u0629 X':'Mirror + copy X','\u29c9 \u0645\u0631\u0627\u064a\u0627 + \u0646\u0633\u062e\u0629 Z':'Mirror + copy Z','\u0645\u0631\u0627\u064a\u0627 X':'Mirror X','\u0645\u0631\u0627\u064a\u0627 Z':'Mirror Z','\u062f\u0642\u0629 \u0627\u0644\u0631\u0633\u0645':'Render resolution'}})}catch(e){}
 window.__kkMulti=()=>!!multi;
 [ub,rb,ob].forEach(b=>dl.parentNode.insertBefore(b,dl));
