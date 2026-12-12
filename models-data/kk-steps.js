@@ -98,6 +98,13 @@
      smaller of the two and never slides under either. Its own background is repeated here because the app's
      .rs-cur styling made the adopted panel translucent and the text unreadable over the cube. */
   '#rs #rs-live>.rs-cur#opp{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:calc('+(BAR+GAP+STEP*2+10)+'px + env(safe-area-inset-bottom))!important;max-height:min(50vh,calc(100vh - '+(BAR+GAP+STEP*2+96)+'px))!important;overflow-y:auto!important;z-index:95!important;background:rgba(22,27,36,.97)!important}',
+  /* the drag handle of the scene-tools panel: once the app adopts the panel its own rules collapse the
+     children, and the handle measured 0x0 - invisible, nothing to grab. It is given a real box back. */
+  '#rs #rs-live>.rs-cur#opp>#kk-oppgrab{display:block!important;height:26px!important;min-height:26px!important;visibility:visible!important;opacity:1!important;overflow:visible!important}',
+  /* bottom sheet: the handle and the title row stay where they are while the body scrolls under them,
+     so the X is reachable and nothing is cut off at the top edge */
+  '#rs #rs-live>.rs-cur#opp>#kk-oppgrab{position:sticky!important;top:0!important;z-index:3!important;background:rgba(22,27,36,.99)!important}',
+  '#rs #rs-live>.rs-cur#opp>#kk-oppgrab+div{position:sticky!important;top:26px!important;z-index:3!important;background:rgba(22,27,36,.99)!important}',
   '#ks-chipmore{position:absolute;top:5px;width:30px;height:46px;border-radius:13px;border:1px solid rgba(255,255,255,.18);background:rgba(16,20,28,.97);color:#e6e9ef;font:700 18px/1 system-ui,sans-serif;display:none;align-items:center;justify-content:center;padding:0;min-height:0;z-index:6}',
   '#ks-axrow button{flex:0 0 auto;height:36px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(22,27,36,.92);color:#cfe0ff;font:600 12px/1 system-ui,sans-serif}',
   '#ks-axrow button.on{background:rgba(58,120,255,.85);color:#fff}',

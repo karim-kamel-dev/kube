@@ -227,7 +227,7 @@ const B=(t,f,x)=>{const b=document.createElement('button');b.textContent=t;b.onc
 const row=(...a)=>{const r=document.createElement('div');r.style.cssText='display:flex;gap:3px;flex-wrap:wrap';a.forEach(x=>{x.style.flex='1 1 56px';r.appendChild(x)});return r};
 let st1,mB,uB,rB;
 function build(){pd.innerHTML='';
- const h=document.createElement('div');h.textContent='⠿ اسحب من هنا';h.style.cssText='background:#2a3550;border-radius:6px;text-align:center;padding:6px;font-size:11px;color:#9ab;touch-action:none;cursor:grab';
+ const h=document.createElement('div');h.id='kk-oppgrab';h.textContent='⠿ اسحب من هنا';h.style.cssText='background:#2a3550;border-radius:6px;text-align:center;padding:6px;font-size:11px;color:#9ab;touch-action:none;cursor:grab';
  h.onpointerdown=e=>{const r=pd.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};h.setPointerCapture&&h.setPointerCapture(e.pointerId)};
  // the panel's default place comes from kk-steps as !important, so a drag has to write !important too or
  // the pointer moves the handle and the panel stays put
@@ -253,13 +253,26 @@ function build(){pd.innerHTML='';
 function ui(){if(!st1)return;st1.textContent='محدد: '+group().length+' | تراجع: '+U.length+' | إعادة: '+R.length+(clip?' | منسوخ: '+clip.items.length:'');
  mB.style.background=multi?'#2b6a3a':'';uB.disabled=!U.length;rB.disabled=!R.length;if(ub){ub.disabled=!U.length;rb.disabled=!R.length}}
 let tm;function msg(t){if(st1){st1.textContent=t;clearTimeout(tm);tm=setTimeout(ui,1500)}}
+// how tall the rows at the bottom of the screen are right now: one row, two rows, or none of them.
+// The panel's lower edge sits on top of them, so there is no bare canvas between the sheet and the bars.
+function bottomBarsHeight(){
+ let h=0;
+ ['ks-bar','ks-step'].forEach(function(id){try{var e=document.getElementById(id);if(!e)return;
+  var cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden')return;
+  var r=e.getBoundingClientRect();if(r.height>0&&r.top>innerHeight*0.4)h+=Math.round(r.height)}catch(err){}});
+ return h+6}
+function placeSheet(){try{if(pd.style.display!=='flex')return;pd.style.setProperty('bottom',bottomBarsHeight()+'px','important')}catch(e){}}
+setInterval(placeSheet,400);
 const dl=$('del'),ub=document.createElement('button'),rb=document.createElement('button'),ob=document.createElement('button');
 ub.textContent='↶';rb.textContent='↷';ob.textContent='🧰 أدوات';ub.onclick=undo;rb.onclick=redo;
 ob.onclick=()=>{if(pd.style.display==='flex'){pd.style.display='none';return}
  if(!st1)build();
- const stEl=document.getElementById('ks-step');
- const bh=(stEl?stEl.getBoundingClientRect().height:56)+58+12;
- pd.style.left='8px';pd.style.right='8px';pd.style.top='auto';pd.style.bottom=bh+'px';
+ // the panel is a bottom sheet: its lower edge sits on the bottom bars, measured from where those bars
+ // actually are right now, because the step row grows to two lines when something is selected. The old
+ // offset was a guess (row1 + 2*row2 + 10) and left 60-80px of bare canvas between the panel and the bars.
+ const bh=bottomBarsHeight();
+ pd.style.setProperty('left','8px','important');pd.style.setProperty('right','8px','important');
+ pd.style.setProperty('top','auto','important');pd.style.setProperty('bottom',bh+'px','important');
  // never more than 55% of the screen, so the scene stays visible behind the panel (his call), and never
  // taller than the gap above the two bottom rows
  pd.style.maxHeight=Math.min(Math.round(innerHeight*0.55),Math.max(180,innerHeight-bh-16))+'px';pd.style.overflowY='auto';
