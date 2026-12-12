@@ -186,8 +186,7 @@ function mirrorPos(ax){if(!group().length){msg('اختار مجسم الأول')
 function mirrorCopy(ax){if(!group().length){msg('اختار مجسم الأول');return}
  const s=bboxAll(ax);if(!copyNow())return;
  const made=pasteSel(0,0,1);
- setTimeout(()=>{made.forEach(o=>{/* the pasted copies come back in room order, not selection order, so each copy is measured itself instead of being paired with the i-th original */try{o.updateMatrixWorld(true)}catch(e){}const b=bx(o);const ci=(b.min[ax]+b.max[ax])/2;
-   o.position[ax]+=2*(s.c-ci);o.scale[ax]=-Math.abs(o.scale[ax]);
+ setTimeout(()=>{made.forEach(o=>{/* the pasted copies come back in room order, not selection order, so each copy is measured itself instead of being paired with the i-th original */   o.position[ax]=2*s.c-o.position[ax];o.scale[ax]=-Math.abs(o.scale[ax]);
    o.traverse(m=>{if(!m.isMesh||!m.material)return;const one=x=>{const y=x.clone();y.side=THREE.DoubleSide;return y};
     m.material=Array.isArray(m.material)?m.material.map(one):one(m.material)})});
   try{window.opsApi.commit()}catch(e){}
