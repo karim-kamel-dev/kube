@@ -80,6 +80,12 @@
   '#ks-step.hide{display:none!important}',
   /* the material step adds a second line above the nav row instead of replacing it */
   '#ks-step.mat2{height:calc('+(STEP*2+GAP)+'px + env(safe-area-inset-bottom));align-items:flex-start;padding-top:3px}',
+  /* snap + axis lock sit on their own line above the size fields (item 7) */
+  '#ks-step.ax2{height:calc('+(STEP*2+GAP)+'px + env(safe-area-inset-bottom));align-items:flex-start;padding-top:4px}',
+  '#ks-card.ax2{bottom:calc('+(BAR+GAP+STEP*2+8)+'px + env(safe-area-inset-bottom))}',
+  '#ks-axrow{position:absolute;left:0;right:0;bottom:2px;height:46px;display:none;align-items:center;gap:6px;padding:0 6px;box-sizing:border-box}',
+  '#ks-axrow button{flex:0 0 auto;height:36px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(22,27,36,.92);color:#cfe0ff;font:600 12px/1 system-ui,sans-serif}',
+  '#ks-axrow button.on{background:rgba(58,120,255,.85);color:#fff}',
   '#ks-mat{position:absolute;left:0;right:0;bottom:2px;height:46px;min-width:0;display:none;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;padding:0 8px;box-sizing:border-box}',
   '#ks-mat::-webkit-scrollbar{display:none}',
   '#ks-card.mat2{bottom:calc('+(BAR+GAP+STEP*2+8)+'px + env(safe-area-inset-bottom))}',
@@ -393,6 +399,18 @@
 
   /* ---------- the size step for the mesh panel ---------- */
   var meshRow=mk('div','ks-mesh',step);
+  var axRow=mk('div','ks-axrow',step);
+  var snapBtn=mk('button','kk-snap2',axRow);snapBtn.type='button';snapBtn.textContent='SNAP';snapBtn.dataset.noTr='1';
+  snapBtn.title='سناب: شبكة ٢٥سم · ١٥° · ٠.١';
+  snapBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
+   try{window.xfApi.setSnap(!window.xfApi.snap())}catch(e){}});
+  var axBtn=mk('button','kk-axis2',axRow);axBtn.type='button';axBtn.textContent='AX:ALL';axBtn.dataset.noTr='1';
+  axBtn.title='قفل المحور وقت السحب';
+  axBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
+   try{var a=window.xfApi.axis();window.xfApi.setAxis(a===''?'x':a==='x'?'y':a==='y'?'z':'')}catch(e){}});
+  function axSync(){
+   try{var sn=window.xfApi.snap();snapBtn.classList.toggle('on',!!sn)}catch(e){}
+   try{var ax=window.xfApi.axis();axBtn.textContent='AX:'+(ax?ax.toUpperCase():'ALL');axBtn.classList.toggle('on',!!ax)}catch(e){}}
   var okBtn=mk('button','',meshRow,'ks-ok');okBtn.type='button';okBtn.title='تم';
   okBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 6.5"/></svg>';
   okBtn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();try{var x=document.getElementById('mdx');if(x)x.click()}catch(e){}meshMore=false;setTimeout(paint,30)});
@@ -800,6 +818,10 @@
    listMore.style.display=listRow?'flex':'none';
    var sizeStep=meshPanel&&!meshMore&&!meshVis;
    meshRow.style.display=sizeStep?'flex':'none';
+   axRow.style.display=sizeStep?'flex':'none';
+   var axOn=sizeStep&&!step.classList.contains('mat2');
+   step.classList.toggle('ax2',axOn);card.classList.toggle('ax2',axOn);
+   if(axOn)axSync();
    // while the categories are in the step row, the tool's own item chips must not share it
    chips.style.display=(sizeStep||listRow)?'none':'flex';
    step.classList.toggle('hide',((meshVis||!items)&&!sizeStep&&!listRow)||(listRow&&!cats.children.length));

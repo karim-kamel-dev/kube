@@ -46,7 +46,7 @@ function build(){
 function paint(){
  if(bar)[...bar.querySelectorAll('button[data-m]')].forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
  const sb=document.getElementById('kk-snap');if(sb)sb.classList.toggle('on',snapOn);
- paintVis();
+
  const n=meshName(),t=document.getElementById('kk-mt');if(t)t.textContent=n?('ميش · '+n):'ميش';
  document.body.classList.toggle('kk-mesh',!!n);
 }
@@ -107,32 +107,9 @@ if(C)C.addEventListener('pointermove',()=>{
 build();
 const iv=setInterval(()=>{if(build())clearInterval(iv);paint()},400);
 // الواجهة الظاهرة للسناب وقفل المحور: لسه بتتدوّر على مكان ظاهر (شوف تقرير البند ٧)
-// const iv2=setInterval(()=>{if(mountVis())clearInterval(iv2)},500);
 setInterval(paint,700);
 addEventListener('kk-lang',()=>paint());
 
-function mountVis(){
- const fps=document.getElementById('qfps');if(!fps||!fps.parentElement)return false;
- if(document.getElementById('kk-snap2'))return true;
- const host=fps.parentElement;
- const cs='font:600 11px/1 system-ui,sans-serif;padding:0 8px;height:26px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(22,27,36,.92);color:#cfe0ff;display:inline-flex;align-items:center;white-space:nowrap';
- const w=document.createElement('div');w.id='kk-axc';
- w.style.cssText='position:absolute;left:'+(fps.offsetLeft)+'px;top:'+(fps.offsetTop+fps.offsetHeight+6)+'px;display:flex;gap:4px;z-index:30';
- const sb=document.createElement('button');sb.type='button';sb.id='kk-snap2';sb.textContent='سناب';
- sb.title='سناب: شبكة ٢٥سم · ١٥° · ٠.١';sb.style.cssText=cs;
- sb.onclick=()=>{snapOn=!snapOn;save();paint()};w.appendChild(sb);
- const ab=document.createElement('button');ab.type='button';ab.id='kk-axis2';ab.textContent='المحور: حر';
- ab.title='قفل المحور وقت السحب';ab.style.cssText=cs;
- ab.onclick=()=>{axis=axis===''?'x':axis==='x'?'y':axis==='y'?'z':'';save();paint()};w.appendChild(ab);
- host.appendChild(w);paintVis();return true}
-function axisLabel(){return 'المحور: '+(axis===''?'حر':axis.toUpperCase())}
-function axisLabel(){return 'قفل: '+(axis===''?'حر':axis.toUpperCase())}
-function paintVis(){
- const sb=document.getElementById('kk-snap2');
- if(sb){sb.style.background=snapOn?'rgba(58,120,255,.85)':'rgba(22,27,36,.92)';sb.style.color=snapOn?'#fff':'#cfe0ff'}
- const ab=document.getElementById('kk-axis2');
- if(ab){ab.textContent=axisLabel();ab.style.background=axis?'rgba(58,120,255,.85)':'rgba(22,27,36,.92)';ab.style.color=axis?'#fff':'#cfe0ff'}
- window.__kkAxis=axis}
 window.xfApi={mode:()=>mode,snap:()=>snapOn,set(m){mode=m;save();paint()},setSnap(v){snapOn=!!v;save();paint()},axis:()=>axis,setAxis(v){axis=(v==='x'||v==='y'||v==='z')?v:'';save();paint()},meshName};
 })();
 ;(function(){var s=document.createElement("script");s.src="models-data/md-icons.js";document.body.appendChild(s)})();
