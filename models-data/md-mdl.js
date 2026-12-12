@@ -162,7 +162,8 @@ pd.innerHTML='<div style="display:flex;align-items:center;justify-content:space-
  +'<button id="mdsegm">−</button><button id="mdsegp">+</button></div>'
  +'<button id="mxrs">استعادة الشكل الأصلي</button>';
 document.body.appendChild(pd);
-function mdUI(){const on=!!(sel&&sel.userData.shape);pd.style.display=on?'flex':'none';if(on){$('mdname').textContent=sel.userData.shape;mdUIv()}}
+// التاب اللي مش نمذجة بياخد الأولوية على خطوة النمذجة
+function mdUI(){const on=!!(sel&&sel.userData.shape)&&!window.__kkNoMd;pd.style.display=on?'flex':'none';if(on){$('mdname').textContent=sel.userData.shape;mdUIv()}}
 function mdUIv(){if(!sel||!sel.userData.shape)return;const a=sel.userData.ax;
  // the three axis fields are metres you can type into, not labels: the +/- buttons scale by 15% a tap, so
  // landing a real size (1.4 m for a TV body) was luck. The buttons stay as a coarse nudge around the typed value.
@@ -186,6 +187,7 @@ const axWire=(id,a)=>{const e=document.getElementById(id);if(!e)return;
  e.onchange=()=>{if(e.value==='')return;if(!axSet(a,+e.value)){try{if(window.toast)toast('من 0.05 لـ 200 متر بس')}catch(_){}}mdUIv()};
  e.addEventListener('focus',()=>{e.select&&e.select()})};
 axWire('mxv',0);axWire('myv',1);axWire('mzv',2);
+window.mdUI=mdUI;   // كي-ستيبس بينده عليها ترجّع بانل النمذجة بعد ما تاب تاني ياخد الأولوية
 $('mxp').onclick=()=>axStep(0,1.15);$('mxm').onclick=()=>axStep(0,1/1.15);
 $('myp').onclick=()=>axStep(1,1.15);$('mym').onclick=()=>axStep(1,1/1.15);
 $('mzp').onclick=()=>axStep(2,1.15);$('mzm').onclick=()=>axStep(2,1/1.15);

@@ -505,8 +505,21 @@
    if(!tb)return;
    // tapping الخامات is the one deliberate way to open the material step, so it lifts the lock below
    if((tb.textContent||'').indexOf('خامات')>=0){matClosedMode=null;matMode=null}
-   if(meshOn()){forceChips=true;setTimeout(paint,0)}
+   var lbl=(tb.textContent||'');
+   var modellingTab=/نمذجة|مودلينج|Modelling|أدوات/.test(lbl);
+   var mdEl=document.getElementById('mdit');
+   var mdOpen=!!(mdEl&&getComputedStyle(mdEl).display!=='none');
+   if(mdOpen&&modellingTab){forceChips=true;window.__kkNoMd=0;setTimeout(paint,0);return}
+   // تاب تاني (إضافة/شخصيات/طبقات/قياس): بياخد أولوية على خطوة النمذجة،
+   // فالخطوة بتقفل وشيت التاب بيبان بدل ما يفضل مستخبي ورا صف المقاسات
+   if(mdOpen){
+    window.__kkNoMd=1;
+    try{var mx=document.getElementById('mdx');if(mx)mx.click()}catch(e){}
+    setTimeout(paint,0);
+   }
   },true);
+  // أي لمسة في المشهد بترجّع السلوك العادي (المجسم المحدد بيوريك صف المقاسات تاني)
+  try{document.getElementById('c').addEventListener('pointerdown',function(){window.__kkNoMd=0;setTimeout(function(){try{window.mdUI&&window.mdUI()}catch(e){}},180)},{passive:true})}catch(e){}
   /* A tap that switches mode ends whatever step the old mode had open, and it does it here, on the tap
      itself, instead of waiting for a paint to notice the app's marker. The app never clears that marker
      on a mode change and its repaint is not ordered against ours, so the close used to be a race: it won
