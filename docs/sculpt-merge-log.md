@@ -409,3 +409,23 @@ Measured through the real app save (`kkSaveApi.save`, the same call autosave mak
 Note for later: in this build the boot prompt's «رجّع» button was not among the visible buttons after a
 reload, so the restore was invoked through `kkSaveApi.restore` - the same function that button calls. That is
 kube's own save UI, not part of the sculpt work.
+
+## Phase 6, fifth slice: the restore path was never missing, and the panel is opaque
+
+Two things were reported as blockers and both turned out to be smaller than they looked.
+
+The restore prompt exists and works by touch: after a reload the app shows `#kksvtoast` reading "Autosaved work
+from 20:34 — restore it?" with **Revert** and **New**. Earlier searches missed it because kube's dictionary
+renders the Arabic «رجّع» as English "Revert", not "Restore". That wording is the only real problem left in it:
+in English "Revert" reads like undo or discard rather than "put my work back", and changing it means changing
+kube's shared dictionary, which is not the sculpt work's to change.
+
+Autosave was checked at its trigger rather than through its helper: one mask stroke, then nine seconds of
+waiting with no manual call, wrote three records about 2.5 s apart, the newest 812,836 bytes with exactly one
+item carrying `scl`. A full touch path then worked: reload, tap **Revert**, and the body came back with its
+layer and its 1,148 masked vertices, and a clay stroke continued on it.
+
+The overlap in the earlier screenshot was the Create sheet showing through: the panel and the sheets were 97%
+opaque (`#0d1420f8`), and bright icons behind them read as another panel underneath. They are fully opaque now
+(`#0d1420`). Nothing moved: at 360 the panel is 523-668 with the step row 686-742 and the bar at 744; at 412
+the panel is 638-783, the row 801-857 and the bar 859.
