@@ -211,7 +211,7 @@ which scales with the vertex count. On a real GPU the absolute numbers are far h
 the cost is the same. Turning the body's shadow off while the hand is sculpting would roughly double the
 frame rate at 10k and triple it at 164k; not done, because it changes what the user sees.
 
-## Phase 5, fourth slice: UV (projection, not an unwrap)
+## Phase 5, fourth slice: UV (projection, not an unwrap) - **experimental, architecture undecided**
 
 `projectUV(o)` gives the body a spherical projection: u from the angle around its vertical axis, v from its
 height, both normalised to the body's own bounds. A face that crosses the seam at the back gets duplicated
@@ -265,7 +265,23 @@ preview still works after the change (checker on the projected body, u from 0 to
    sculpt itself never finished.
 
 Each of these changes what a UV *is* in this app, which is why the current slice keeps the simple projection
-and the weld, and why the choice belongs to Karim.
+and the weld, and why the choice belongs to Karim. **The spherical projection is recorded as experimental:
+it is usable, saved and previewable, but it is not the unwrap the sculpt workspace will settle on, and the
+decision above stays open in this file rather than being made in a conversation.**
+
+## Failures leave everything as it was
+
+`solidInput` prepares the welded arrays for an operation without touching the body, so a refused or failed
+operation cannot leave a half-welded body behind. Measured with a body that had a layer, a mask and UVs
+(10,466 vertices, 20,932 uv floats) and a second sculpt body beside it:
+
+- a boolean with no tool chosen: refused, both bodies identical (same base sum, same layers, same UVs);
+- a boolean against an open mesh (a single quad): refused with "Not manifold", both bodies identical and the
+  quad still visible;
+- a dab followed by leaving sculpt mode: the body is identical to before the dab (same base sum, same UVs).
+
+The UV loss is now announced in the sheet *before* the press: a fourth line appears in the warning block only
+when the body has UVs - "الـUV: هيتلغى - الإسقاط متخزن لكل رأس، والشبكة الجديدة رؤوسها مختلفة".
 
 ## Decisions, with reasons
 
