@@ -870,6 +870,7 @@ function refine(scl,o,sel,n,R){
     }
   }
   scl.base=base2;scl.mask=mask2;scl.layers=lays;scl.idx=out.slice(0,o2);
+  if(scl.uv)scl.uv=null;   // new vertices: the old u,v names the wrong ones
   // Levels and new vertices: at the level the levels were started on, the split is simply the new level 0,
   // so the stack stays valid. Above it the added vertices are not midpoints of the level below, and nothing
   // that goes back down could land on this shape again - so the levels go, and the body keeps what is on
@@ -1013,6 +1014,7 @@ function mrGo(o,t){
     }
   }
   scl.base=P;scl.idx=mr.I[t];scl.mask=mask2;
+  if(scl.uv)scl.uv=null;   // a level is a different set of vertices
   scl.layers=[{n:"طبقة ١",d:new Float32Array(P.length),v:1,s:1}];scl.act=0;
   mrSetCur(scl,t);
   rebuild(o);
@@ -1392,6 +1394,7 @@ function meshDiagnose(pos,idx){
 function remesh(o,res){
   const scl=o&&o.userData&&o.userData.scl;
   if(!scl||!window.opsApi||!opsApi.pushCustom)return null;
+  const preWeld=closeForOps(o);
   const m=meshOf(o);
   if(!m)return null;
   const srcPos=new Float32Array(m.geometry.attributes.position.array);
@@ -1402,11 +1405,12 @@ function remesh(o,res){
   const refine=refineToSource(r.pos,r.idx,srcPos,srcIdx);
   const diag=meshDiagnose(r.pos,r.idx);
   const nV=r.pos.length/3;
-  const before={base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
-  const after={base:r.pos,idx:r.idx,mask:new Float32Array(nV),
+  const before=preWeld||{base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
+  const after={base:r.pos,idx:r.idx,mask:new Float32Array(nV),uv:null,
     layers:[{n:"طبقة ١",d:new Float32Array(r.pos.length),v:1,s:1}],mr:null,act:0};
   const put=st=>{
     scl.base=st.base;scl.idx=st.idx;scl.mask=st.mask;scl.layers=st.layers;scl.mr=st.mr||null;scl.act=st.act||0;
+    scl.uv=st.uv||null;
     scl.__layG=null;
     if(window.Hist){Hist.entry(posG(scl));scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)))}
     rebuild(o);
@@ -1459,6 +1463,7 @@ function quadErr(Q,a,b,x,y,z){
 function decimate(o,targetTris){
   const scl=o&&o.userData&&o.userData.scl;
   if(!scl||!window.opsApi||!opsApi.pushCustom)return null;
+  const preWeld=closeForOps(o);
   const m=meshOf(o);
   if(!m)return null;
   const t0=performance.now();
@@ -1611,11 +1616,12 @@ function decimate(o,targetTris){
   const base=new Float32Array(newPos),idx=new Uint32Array(newIdx);
   const diag=meshDiagnose(base,idx);
   const nV=base.length/3;
-  const before={base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
-  const after={base,idx,mask:new Float32Array(nV),
+  const before=preWeld||{base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
+  const after={base,idx,mask:new Float32Array(nV),uv:null,
     layers:[{n:"طبقة ١",d:new Float32Array(base.length),v:1,s:1}],mr:null,act:0};
   const put=st=>{
     scl.base=st.base;scl.idx=st.idx;scl.mask=st.mask;scl.layers=st.layers;scl.mr=st.mr||null;scl.act=st.act||0;
+    scl.uv=st.uv||null;
     scl.__layG=null;
     if(window.Hist){Hist.entry(posG(scl));scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)))}
     rebuild(o);
@@ -1650,6 +1656,7 @@ async function boolWith(o,op,target){
   if(!scl)return {error:"مفيش جسم نحت مختار"};
   if(!target)return {error:"اختار جسم تاني للقطع"};
   if(!window.edApi||!edApi.bool)return {error:"مكتبة القطع مش محمّلة"};
+  const preWeld=closeForOps(o);
   const body=meshOf(o);
   if(!body)return {error:"مفيش شبكة للجسم"};
   // the viewport shows a sculpt body at a reduced level of detail (md-lod), and cutting that proxy would
@@ -1693,11 +1700,12 @@ async function boolWith(o,op,target){
   const idx=new Uint32Array(res.indices);
   const diag=meshDiagnose(pos,idx);
   const nV=pos.length/3;
-  const before={base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
-  const after={base:pos,idx,mask:new Float32Array(nV),
+  const before=preWeld||{base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
+  const after={base:pos,idx,mask:new Float32Array(nV),uv:null,
     layers:[{n:"طبقة ١",d:new Float32Array(pos.length),v:1,s:1}],mr:null,act:0};
   const put=st=>{
     scl.base=st.base;scl.idx=st.idx;scl.mask=st.mask;scl.layers=st.layers;scl.mr=st.mr||null;scl.act=st.act||0;
+    scl.uv=st.uv||null;
     scl.__layG=null;
     if(window.Hist){Hist.entry(posG(scl));scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)))}
     rebuild(o);
@@ -1833,6 +1841,60 @@ function uvPreview(o,on){
     m.material.needsUpdate=true;
   }
   return true;
+}
+
+/* ---------- the UV seam, and what a topology change does to the UVs ---------- */
+// A projected body carries duplicated vertices along the seam, which is how a texture gets a clean edge
+// there - but it also leaves the mesh open along that line, and a boolean or a remesh would see an open
+// surface instead of the solid it is. So the seam is welded back before any operation that needs a closed
+// solid, and the UVs are dropped at the same time: the welded mesh has fewer vertices and the old u,v
+// values would name the wrong ones. Any change to the topology invalidates the UVs; a stroke does not.
+function weldSeam(o){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl)return 0;
+  const pos=scl.base,V=pos.length/3;
+  const key=(i)=>Math.round(pos[i*3]*1e5)+','+Math.round(pos[i*3+1]*1e5)+','+Math.round(pos[i*3+2]*1e5);
+  const byKey=new Map(),remap=new Int32Array(V).fill(-1);
+  const newPos=[],newMask=[];
+  for(let i=0;i<V;i++){
+    const k=key(i);
+    let id=byKey.get(k);
+    if(id===undefined){
+      id=newPos.length/3;
+      byKey.set(k,id);
+      newPos.push(pos[i*3],pos[i*3+1],pos[i*3+2]);
+      newMask.push(scl.mask?scl.mask[i]||0:0);
+    }
+    remap[i]=id;
+  }
+  const merged=V-newPos.length/3;
+  if(merged<=0)return 0;
+  const idx=[];
+  for(let f=0;f<scl.idx.length;f+=3){
+    const a=remap[scl.idx[f]],b=remap[scl.idx[f+1]],c=remap[scl.idx[f+2]];
+    if(a===b||b===c||a===c)continue;
+    idx.push(a,b,c);
+  }
+  if(idx.length<12)return 0;
+  scl.base=new Float32Array(newPos);
+  scl.mask=new Float32Array(newMask);
+  scl.idx=new Uint32Array(idx);
+  scl.layers=scl.layers.map(L=>({n:L.n,v:L.v,s:L.s,d:new Float32Array(scl.base.length)}));
+  scl.act=0;
+  scl.uv=null;
+  scl.__layG=null;scl.__topo=null;scl.__spatial=null;
+  return merged;
+}
+// called before anything that needs the body to be a closed solid
+function closeForOps(o){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl)return null;
+  if(!scl.uv)return null;
+  // the state before the weld, so an undo gives the body back with its UVs and not only its shape
+  const pre={base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act,uv:scl.uv};
+  weldSeam(o);
+  if(typeof toast==="function")toast("الـUV اتلغى: الشبكة اتغيّرت");
+  return pre;
 }
 
 /* ---------- sheets: the layers and the detail ---------- */
@@ -2140,7 +2202,7 @@ window.Scl={
   },
   sclToObj,sclFromObj,sclStrokeEnd,sclInvalidate,data:sclData,
   layerAdd,layerPick,layerVis,layerDel,layerBake,layerMerge,layerStrength,syncLayers,
-  refine,mrUp,mrDown,mrDrop,syncDetail,remesh,decimate,boolWith,boolTargets,projectUV,uvPreview,voxelQuads,meshDiagnose,
+  refine,mrUp,mrDown,mrDrop,syncDetail,weldSeam,closeForOps,remesh,decimate,boolWith,boolTargets,projectUV,uvPreview,voxelQuads,meshDiagnose,
   importScene,exportScene,
   // one dab at a local point, for a test or a script: the same path a finger takes
   dab:(o,p,R,strength,brush,delta)=>dab(o,p,R,strength,brush,delta),

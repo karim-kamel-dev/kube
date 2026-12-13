@@ -225,9 +225,47 @@ seam, triangles unchanged at 20,480, u from 0.003 to 1.162 (past 1 is the duplic
 from 0 to 1, 157 ms. Undo returns the 10,242-vertex body with no UVs, redo brings them back. The UVs are
 saved with the body (packed) and a reload restores them exactly (20,674 floats for 10,337 vertices).
 
-**Known limit, measured:** the seam duplicates vertices, so the body now has 192 open edges along the seam -
-it is topologically open there. A boolean or a remesh on a UV'd body would treat it as an open surface. The
-next UV slice has to keep the mesh closed: per-face-corner UVs, or an atlas that does not split vertices.
+**The seam and follow-on operations.** The seam duplicates vertices, so a projected body has 192 open edges
+along it - it is topologically open there, and a boolean or a remesh would see an open surface instead of the
+solid it is. `closeForOps` welds the duplicated vertices back (positions are identical, so the weld is exact)
+at the start of every operation that needs a closed solid: remesh, decimate, boolean. Measured after that:
+
+| after a projection | result | boundary edges | non-manifold | pieces |
+| --- | --- | --- | --- | --- |
+| remesh at 48 | 10,842 verts / 21,680 tris | 0 | 0 | 1 |
+| boolean union with a second sphere | 14,724 verts / 29,444 tris, volume 6.5649, NoError | 0 | 0 | 1 |
+| decimate to 50% | 5,122 verts / 10,240 tris | 0 | 0 | 1 |
+
+Undo of any of those three gives the body back *with its UVs* (10,337 vertices, 192 seam edges, u,v present),
+because the weld's own snapshot is what the step restores; redo returns to the welded result. The textured
+preview still works after the change (checker on the projected body, u from 0 to 1.162).
+
+**What a mesh edit keeps and what it invalidates:**
+
+- kept: a stroke (positions move, the vertex count does not), a layer add/hide/merge/bake, a save and a
+  reload (the UVs are packed with the body and come back exact - 10,337 both sides);
+- invalidated, with a notice: dynamic detail (it adds vertices), a level change, remesh, decimate, boolean,
+  and the projection itself replaces the previous UVs. The reason is the same in every case: u,v is stored
+  per vertex, so a different vertex set means the old values name the wrong points. Saving after such an
+  operation saves a body with no UVs (measured: uv absent from the item and from the reload).
+
+**A lasting fix needs a decision, so these are the options rather than a choice made here:**
+
+1. **Per-corner UVs with a render-only expansion.** Keep the sculpt mesh closed and indexed, store u,v per
+   face corner (3 per triangle), and build a separate non-indexed geometry for drawing and for the texture
+   preview. Nothing splits, UVs survive every topology change that keeps the corner order - but the sculpt
+   pipeline writes into the indexed geometry, so every brush, normal rebuild and history entry would need a
+   second path for the expanded mesh.
+2. **A shader-computed projection.** No seam at all: the material derives u from the local position
+   (atan2), so the texture wraps continuously and no vertex is duplicated. Cheapest on the mesh, but the UVs
+   are not data - they cannot be exported, edited, or packed with other islands, and this build already
+   showed that a patched `MeshStandardMaterial` can compile without the attribute it was given.
+3. **A real unwrap with an atlas (LSCM on marked seams).** The proper answer, and the largest: seams become
+   edges rather than duplicated vertices, islands are packed, and the mesh stays closed. It is the piece kk
+   sculpt itself never finished.
+
+Each of these changes what a UV *is* in this app, which is why the current slice keeps the simple projection
+and the weld, and why the choice belongs to Karim.
 
 ## Decisions, with reasons
 
