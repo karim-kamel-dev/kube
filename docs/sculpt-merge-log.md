@@ -75,6 +75,10 @@ Three faults the screenshots caught, all of them real:
 - **A level change replaced the body mesh and its geometry.** Anything that had cached them - kube's shell,
   the raycast tree - went stale. A level now fills the geometry that is already there (`fillGeometry` +
   `fillColours`), so the mesh, its material and its geometry keep their identity.
+- **A stroke that added vertices turned the body black.** Dynamic detail built a fresh normal array and
+  filled in only the vertices near the brush, so every other vertex kept a zero normal and rendered black -
+  the surface looked almost black with a pale spot where the stroke was. The new normals now start from the
+  ones the body already had.
 - **The sheets could not open at all.** Their `display` was set with `!important` and toggled without it, so
   the important `none` always won. `toggleSheet` sets and clears it the same way.
 

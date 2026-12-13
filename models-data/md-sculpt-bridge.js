@@ -884,8 +884,12 @@ function refine(scl,o,sel,n,R){
   }
   // hand the new arrays to the geometry and to the history's wrappers, then take fresh baselines: the
   // refinement itself is not a step, so the stroke that caused it undoes onto the refined mesh
+  // the new normals start from the ones the body already had: only the vertices near the brush are
+  // recomputed, and a normal left at zero would render the surface black
+  const nor2=new Float32Array(V1*3);
+  nor2.set(g.attributes.normal.array);
   g.setAttribute("position",new THREE.BufferAttribute(pos2,3));
-  g.setAttribute("normal",new THREE.BufferAttribute(new Float32Array(V1*3),3));
+  g.setAttribute("normal",new THREE.BufferAttribute(nor2,3));
   g.setAttribute("color",new THREE.BufferAttribute(col2,3));
   g.setIndex(new THREE.BufferAttribute(scl.idx,1));
   const pg=posG(scl);pg.attributes.position.array=pos2;
@@ -896,7 +900,7 @@ function refine(scl,o,sel,n,R){
   const touched=[];
   for(let i=V0;i<V1;i++)touched.push(i);
   for(let q=0;q<n;q++)touched.push(sel[q]);
-  normalsFor(scl,pos2,g.attributes.normal.array,Int32Array.from(touched),touched.length);
+  normalsFor(scl,pos2,nor2,Int32Array.from(touched),touched.length);
   g.attributes.normal.needsUpdate=true;g.attributes.color.needsUpdate=true;g.attributes.position.needsUpdate=true;
   g.computeBoundingSphere();g.computeBoundingBox();
   if(window.Hist){Hist.forget(pg);Hist.entry(pg);scl.layers.forEach((L,i)=>{Hist.forget(layG(scl,i));Hist.entry(layG(scl,i))})}
