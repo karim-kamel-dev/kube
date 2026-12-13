@@ -1127,7 +1127,9 @@ function ui(){
   dt.textContent="تفاصيل";dt.style.cssText="flex:0 0 62px;height:34px;border-radius:9px;border:1px solid #3a4560;background:#141c2a;color:#c9d6e8;font:600 11px system-ui";
   dt.onclick=()=>toggleSheet(detailSheet(),syncDetail);
   foot.appendChild(u);foot.appendChild(ly);foot.appendChild(dt);foot.appendChild(x);d.appendChild(foot);
-  document.body.appendChild(d);
+  // not on body: kube's shell adopts body's cards into its own fixed, 16 px tall, overflow:auto card, and a
+  // fixed panel inside that is clipped to a sliver. On the root element it stays a panel of the viewport.
+  document.documentElement.appendChild(d);
   panel=d;
   return d;
 }
@@ -1145,7 +1147,7 @@ function sheetBox(id){
    ["direction","rtl"],["font","12px system-ui"],["color","#e9edf2"],["box-sizing","border-box"],
    ["max-width","calc(100vw - 16px)"],["max-height","46vh"],["overflow","auto"]]
     .forEach(([k,v])=>d.style.setProperty(k,v,"important"));
-  document.body.appendChild(d);
+  document.documentElement.appendChild(d);
   return d;
 }
 function lbtn(label,fn,style){
@@ -1161,14 +1163,23 @@ function sheetHead(d,title){
   t.textContent=title;
   t.style.cssText="flex:1;font:600 12px system-ui;color:#c9d6e8";
   head.appendChild(t);
-  head.appendChild(lbtn("✕",()=>{d.style.setProperty("display","none","important")},";flex:0 0 34px"));
+  head.appendChild(lbtn("✕",()=>closeSheet(d),";flex:0 0 34px"));
   d.appendChild(head);
 }
 // the display is set with !important too, so toggling it has to be done the same way or the sheet never shows
 function toggleSheet(sh,fill){
   const open=sh.style.getPropertyValue("display")==="flex";
   sh.style.setProperty("display",open?"none":"flex","important");
-  if(!open&&fill)fill();
+  if(open)closeSheet(sh);
+  else{
+    if(panel)panel.style.setProperty("display","none","important");
+    if(fill)fill();
+  }
+}
+// closing a sheet brings the brush panel back: the two are alternatives, not a stack
+function closeSheet(sh){
+  if(sh)sh.style.setProperty("display","none","important");
+  if(panel&&ST.on)panel.style.setProperty("display","flex","important");
 }
 function layersSheet(){if(!sheet)sheet=sheetBox("scllay");return sheet}
 function detailSheet(){if(!dsheet)dsheet=sheetBox("scldet");return dsheet}
@@ -1182,7 +1193,8 @@ function syncLayers(){
     const row=document.createElement("div");
     row.style.cssText="display:flex;align-items:center;gap:4px;padding:3px;border-radius:8px;box-sizing:border-box;background:"+
       (i===scl.act?"#1b2b40":"#111926")+";border:1px solid "+(i===scl.act?"#3f6ea8":"#212c3c");
-    row.appendChild(lbtn(L.v?"👁":"🚫",()=>layerVis(o,i),";flex:0 0 34px;padding:0"));
+    row.appendChild(lbtn(L.v?"ظاهر":"مخفي",()=>layerVis(o,i),
+      ";flex:0 0 46px;padding:0 2px;color:"+(L.v?"#c9d6e8":"#ff9d9d")+";background:"+(L.v?"#182231":"#241820")));
     row.appendChild(lbtn(L.n+(L.s!==undefined&&L.s!==1?" ×"+L.s.toFixed(2):""),()=>layerPick(o,i),
       ";flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;background:transparent;border-color:transparent"));
     row.appendChild(lbtn("✕",()=>{if(scl.layers.length>1)layerDel(o,i)},";flex:0 0 30px;padding:0;color:#ff9d9d"));

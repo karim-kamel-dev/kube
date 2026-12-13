@@ -85,6 +85,31 @@ Three faults the screenshots caught, all of them real:
 The panels and sheets are anchored at the bottom (`bottom:74px`), above the shell's own bar, so the body
 stays visible above them while a sheet is open.
 
+## Why the panels were invisible in a capture (and would have been in real use)
+
+kube's shell adopts the cards it finds on `document.body` into `#rs-live` inside `#ks-card`, which is
+`position:fixed`, `overflow:auto` and, when no step is showing, 16 px tall. A `position:fixed` panel
+parented there is clipped to that sliver: the layout says it is 219 px tall at the right place, and
+almost none of it paints. The panel and both sheets are now appended to `document.documentElement`
+instead, and a sheet and the brush panel are alternatives - opening one puts the other away - so
+nothing is stacked on top of the thing the user needs to see. Both are anchored at `bottom:74px`, above
+the shell's bar (measured: sheet bottom 726, bar top 744, no overlap).
+
+A second capture lesson: a screenshot taken a few hundred milliseconds after a programmatic
+`element.click()` can catch the frame before the sheet paints. The captures wait for the sheet's box and
+its rows before shooting, and the saved PNG is checked by its pixels (bright content inside the sheet's
+rectangle, and the two shots must differ) before it is sent anywhere.
+
+## Performance, measured in this harness
+
+Headless Chrome with `--use-gl=swiftshader`, so these are software-rendering numbers and not a phone's:
+room with no sculpt body 53 fps; sculpt mode with the 10,242-vertex sphere 14 fps; the same body hidden
+55 fps; the same body with `castShadow`/`receiveShadow` off 29 fps; a three-level 163,842-vertex body
+3 fps, and 9 fps with the shadows off. So the cost is the body itself and half of it is the shadow pass,
+which scales with the vertex count. On a real GPU the absolute numbers are far higher, but the shape of
+the cost is the same. Turning the body's shadow off while the hand is sculpting would roughly double the
+frame rate at 10k and triple it at 164k; not done, because it changes what the user sees.
+
 ## Decisions, with reasons
 
 - **The marker is `userData.sculpt`, not `userData.shape`.** `shape` is kube's parametric shape name,
