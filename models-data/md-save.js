@@ -209,7 +209,11 @@ function list(){
       lives on the root, and its close button was unreachable behind the sculpt panel */
    document.documentElement.appendChild(o)}
   if(o.style.display!=='none'&&o.innerHTML){o.style.display='none';return}
-  o.style.display='block';
+  o.style.display='block';renderList(o);
+}
+/* The list is a snapshot of the store at the moment it opened; a save that lands while it is open would leave
+   its count behind the strip's. Rendering it again on every save keeps the two numbers the same number. */
+function renderList(o){
   /* the list is its own panel: scoped labels in the app's language (not the shared dictionary, which only
      covers part of these sentences and left the header half translated), an opaque background the shell's
      card rule cannot wash out, and a place below the menu it was opened from instead of on top of it. */
@@ -231,8 +235,11 @@ function list(){
   all().then(a=>{
     /* the count is the plan this scene earns, not the constant: a heavy scene keeps three, a light one forty */
     const plan=keepPlan(a.length?(a[0].size||0):0);
-    o.innerHTML='<b style="display:block;margin-bottom:6px">'+L('🕘 النسخ المحفوظة (آخر '+plan.c+' من الجلسة دي + '+plan.o+' من اللي قبلها)',
-      '🕘 Saved versions (last '+plan.c+' from this session + '+plan.o+' from before)')+'</b>';
+    /* The two numbers here are different things and used to read as one: `plan` is the retention cap for a
+       scene of this size (keepPlan above), while the list holds `a.length` records right now. The header says
+       both, each with the word that makes it what it is, so the count and the rows cannot disagree. */
+    o.innerHTML='<b style="display:block;margin-bottom:6px">'+L('🕘 النسخ المحفوظة · '+a.length+' دلوقتي · بيسيب لحد '+plan.c+' من الجلسة دي + '+plan.o+' من اللي قبلها',
+      '🕘 Saved versions · '+a.length+' now · keeps up to '+plan.c+' from this session + '+plan.o+' from before')+'</b>';
     if(!a.length){o.innerHTML+='<div style="color:#8fa3bd">'+L('مفيش نسخ لسه — أول تعديل بيتحفظ لوحده.','No versions yet - the first edit saves itself.')+'</div>';return}
     a.forEach(r=>{const d=document.createElement('div');d.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #1d2733';
       const s=document.createElement('span');
@@ -330,7 +337,9 @@ async function save(){
   const ms=Math.round(performance.now()-t0);
   saving=false;
   if(done&&fails){fails=0}
-  if(done){lastSaveAt=Date.now();refreshCount();stripLabels()}
+  if(done){lastSaveAt=Date.now();refreshCount();stripLabels();
+    const lo=document.getElementById('kksvlist');
+    if(lo&&getComputedStyle(lo).display!=='none')renderList(lo)}
   if(ms>400&&gap<12000){gap=Math.min(12000,gap*2);restart()}
 }
 function paintLost(){

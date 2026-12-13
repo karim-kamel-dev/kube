@@ -519,3 +519,19 @@ Measured at 360x800: on load in English the prompt reads "💾 Autosaved work fr
 "Revert"/"New"; after switching the app to Arabic the same prompt reads «💾 فيه شغل محفوظ تلقائياً من 21:13 —
 ترجعه؟» with «رجّع»/«جديد»; tapping «رجّع» after the switch restores the scene (2 items, 1 sculpt body, 1,194
 masked vertices) and the confirmation reads «✅ رجعت نسخة 21:13».
+
+## Phase 6, tenth slice: the versions header cannot be read as a count
+
+The header read "Saved versions (last 16 from this session + 4 from before)" above a list holding 7 rows. Both
+numbers came from the code, but they meant different things: `keepPlan(size)` returns a **retention cap** for a
+scene of that size (`{c:16,o:4}` for a scene between 512 KB and 2 MB, `{c:8,o:2}` up to 2 MB, `{c:3,o:1}`
+above 8 MB, else `KEEP`/`OLDKEEP`), while the list holds however many records exist right now. Written as
+"(last 16 ... + 4 ...)" the cap read as a count and contradicted both the rows and the strip.
+
+The header now carries both facts, each with the word that makes it what it is, and the count is the same
+array the rows are drawn from: "Saved versions · 7 now · keeps up to 16 from this session + 4 from before" /
+«النسخ المحفوظة · 7 دلوقتي · بيسيب لحد 16 من الجلسة دي + 4 من اللي قبلها». The list is also re-rendered when a
+save lands while it is open, so the strip's number and the header's number cannot drift apart.
+
+Measured at 360x800 with real taps, in both languages: English strip "🕘 Versions (6)", header "· 6 now ·",
+6 rows, store 6; Arabic strip «🕘 النسخ (7)», header «· 7 دلوقتي ·», 7 rows, store 7.
