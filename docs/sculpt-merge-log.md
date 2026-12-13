@@ -453,3 +453,28 @@ Measured with real touch at 360x800, in a disposable scene:
 Wording gap in the app's own save UI (not sculpt's, and not to be fixed by editing the shared dictionary): the
 versions header reads "🕘 Versions المحفوظة (آخر 16 from this session + 4 From اللي قبلها)" - kube's translator
 only covers part of that sentence, so the English build shows a half-translated line.
+
+## Phase 6, seventh slice: the Versions panel itself
+
+Scoped fix inside kube's own saved-versions list, no shared dictionary change:
+
+- **one language**: the header and the rows are built from the list's own two strings in the app's language
+  (the dictionary covered only part of that sentence, which left "🕘 Versions المحفوظة (آخر 16 from this
+  session + 4 From اللي قبلها)"), and the panel opts out of the translator so it cannot be half-translated
+  again. Sizes read "794 KB" in English and «794 كيلو» in Arabic; the row action reads "Restore" or «رجّع».
+- **no overlap**: it opens below the «⋯» menu it comes from (its own rect decides, since that menu is fixed and
+  `offsetParent` is null), and it is attached to the root element instead of `body` - inside body's stacking
+  context it could not outrank the sculpt panel that lives on the root, and its close button sat behind it.
+  Its z-index is 2147483600, above every tool panel.
+- **no clipping**: `left`/`right`/`width` are set with `!important` (the shell's card rule was overriding them
+  and the rows ran 4 px past the screen edge), and each row's text is ellipsised inside its own box.
+
+Measured with real touch at 360x800 (English) and 412x915 (Arabic): the list starts 8 px under the menu (313 vs
+305; 265 vs 257), is 344 px and 396 px wide, no row is clipped, every Restore button and the ✕ Close are inside
+the screen, and `document.elementFromPoint` at the close button and at the first Restore returns those buttons
+themselves - before the fix it returned the sculpt panel's «Clear mask» and «امسح الماسك».
+
+The «⤒ Restore from a file» button was verified as wired, not merely present: a tap on it reaches `#bl` (1
+click) and then the hidden `#lf` file input (1 click). Chrome's native picker itself does not surface to the
+automation, so the OS dialog is unverified here; the load path behind it was verified separately by handing a
+real `room.json` to `#lf`, which brought the sculpt body back with its layer and its 1,148 masked vertices.

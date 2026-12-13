@@ -165,20 +165,44 @@ function list(){
   let o=$('kksvlist');
   if(!o){o=document.createElement('div');o.id='kksvlist';o.className='ku-card';
    o.style.cssText='position:fixed;left:8px;right:8px;top:170px;max-height:46vh;overflow:auto;z-index:2147481500;background:#0b1116;border:1px solid #2a3648;border-radius:12px;padding:8px;direction:rtl;color:#cfe0f5;font-size:12px';
-   document.body.appendChild(o)}
+   /* on the root element, not on body: body's own stacking context put this list under a tool panel that
+      lives on the root, and its close button was unreachable behind the sculpt panel */
+   document.documentElement.appendChild(o)}
   if(o.style.display!=='none'&&o.innerHTML){o.style.display='none';return}
-  o.style.display='block';o.innerHTML='<b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة</b>';
+  o.style.display='block';
+  /* the list is its own panel: scoped labels in the app's language (not the shared dictionary, which only
+     covers part of these sentences and left the header half translated), an opaque background the shell's
+     card rule cannot wash out, and a place below the menu it was opened from instead of on top of it. */
+  const L=(ar,en)=>{try{return window.kuT&&kuT.cur&&kuT.cur()==='en'?en:ar}catch(e){return ar}};
+  const sizeText=n=>L(n<2048?n+' بايت':Math.round(n/1024)+' كيلو', n<2048?n+' B':Math.round(n/1024)+' KB');
+  o.setAttribute('data-no-tr','1');
+  // the menu it was opened from is fixed, so offsetParent is null: its own display is what says whether it
+  // is on screen, and its rect is where the list has to start
+  const pop=document.getElementById('rs-pop-more');
+  const popOn=!!pop&&getComputedStyle(pop).display!=='none';
+  const popBottom=popOn?Math.round(pop.getBoundingClientRect().bottom):0;
+  [['background','#0b1116'],['direction',L('rtl','ltr')],['left','8px'],['right','8px'],
+   ['width','auto'],['max-width','calc(100vw - 16px)'],['top',(popBottom>0?popBottom+8:170)+'px'],
+   /* above every tool panel, the sculpt one included (2147483000): a list whose close button sits under a
+      panel is a list you cannot close */
+   ['z-index','2147483600']]
+    .forEach(([k,v])=>o.style.setProperty(k,v,'important'));
+  o.innerHTML='<b style="display:block;margin-bottom:6px">'+L('🕘 النسخ المحفوظة','🕘 Saved versions')+'</b>';
   all().then(a=>{
     /* the count is the plan this scene earns, not the constant: a heavy scene keeps three, a light one forty */
     const plan=keepPlan(a.length?(a[0].size||0):0);
-    o.innerHTML='<b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة (آخر '+plan.c+' من الجلسة دي + '+plan.o+' من اللي قبلها)</b>';
-    if(!a.length){o.innerHTML+='<div style="color:#8fa3bd">مفيش نسخ لسه — أول تعديل بيتحفظ لوحده.</div>';return}
+    o.innerHTML='<b style="display:block;margin-bottom:6px">'+L('🕘 النسخ المحفوظة (آخر '+plan.c+' من الجلسة دي + '+plan.o+' من اللي قبلها)',
+      '🕘 Saved versions (last '+plan.c+' from this session + '+plan.o+' from before)')+'</b>';
+    if(!a.length){o.innerHTML+='<div style="color:#8fa3bd">'+L('مفيش نسخ لسه — أول تعديل بيتحفظ لوحده.','No versions yet - the first edit saves itself.')+'</div>';return}
     a.forEach(r=>{const d=document.createElement('div');d.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #1d2733';
-      const s=document.createElement('span');s.textContent=hhmm(r.t)+' · '+kb(r.size||0)+(r.s&&r.s!==SID?' · جلسة قبلها':'');s.style.cssText='flex:1';
-      const b=document.createElement('button');b.textContent='رجّع';b.style.cssText='border:1px solid #2f8a4e;background:#1f5c33;color:#dfffe9;border-radius:7px;padding:3px 8px;font-size:11px';
+      const s=document.createElement('span');
+      s.textContent=hhmm(r.t)+' · '+sizeText(r.size||0)+(r.s&&r.s!==SID?' · '+L('جلسة قبلها','earlier session'):'');
+      // a long line is ellipsised inside its own box instead of running past the panel's edge
+      s.style.cssText='flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      const b=document.createElement('button');b.textContent=L('رجّع','Restore');b.style.flex='0 0 auto';b.style.cssText='border:1px solid #2f8a4e;background:#1f5c33;color:#dfffe9;border-radius:7px;padding:3px 8px;font-size:11px';
       b.onclick=()=>restore(r);
       d.appendChild(s);d.appendChild(b);o.appendChild(d)});
-    const c=document.createElement('button');c.textContent='✕ قفل';c.style.cssText='margin-top:6px;border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 8px;font-size:11px';
+    const c=document.createElement('button');c.textContent=L('✕ قفل','✕ Close');c.style.cssText='margin-top:6px;border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 8px;font-size:11px';
     c.onclick=()=>{o.style.display='none'};o.appendChild(c);
   });
 }
