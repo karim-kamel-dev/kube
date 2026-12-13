@@ -80,6 +80,13 @@
   '#ks-step.hide{display:none!important}',
   /* the sculpt workspace brings its own panel, which sits where this row sits */
   'html.scl-on #ks-step{display:none!important}',
+  /* and its own step row: the brushes, compact, in the same place as every other tool's steps */
+  '#ks-sclrow{position:fixed;left:0;right:0;bottom:calc('+(BAR+GAP)+'px + env(safe-area-inset-bottom));height:'+STEP+'px;',
+  '  display:none;align-items:center;gap:5px;padding:0 8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;',
+  '  background:rgba(11,12,14,.94);border-top:1px solid rgba(255,255,255,.10);box-sizing:border-box;z-index:92}',
+  'html.scl-on #ks-sclrow{display:flex}',
+  '#ks-sclrow button{flex:0 0 auto;height:38px;min-height:0;padding:0 11px;border-radius:10px;border:1px solid #2f3a4c;',
+  '  background:#182231;color:#e9edf2;font:600 12px system-ui;margin:0}',
   /* the material step adds a second line above the nav row instead of replacing it */
   '#ks-step.mat2{height:calc('+(STEP*2+GAP)+'px + env(safe-area-inset-bottom));align-items:flex-start;padding-top:3px}',
   /* snap + axis lock sit on their own line above the size fields (item 7) */
@@ -296,6 +303,10 @@
     if(!(window.Scl&&window.Scl.set))return ++tries<60?setTimeout(add,200):0;
     if(bScl)return;
     bScl=fx(IC.brush,'نحت',function(){try{window.Scl.toggle()}catch(e){}});
+    // the title follows the app's language like the rest of the bar; kube's translator walks the document
+    // once at boot and this button is made after that, so it asks for the word itself
+    var titleNow=function(){try{bScl.title=window.kuT&&kuT.tr?kuT.tr('نحت'):'نحت'}catch(e){}};
+    titleNow();window.addEventListener('kk-lang',titleNow);
     var ph=document.getElementById('sclbtn');if(ph)ph.style.display='none';  // one way in, not two
     setInterval(function(){
      var on=!!(window.Scl&&window.Scl.on&&window.Scl.on());
@@ -327,6 +338,7 @@
 
   /* ---------- row 2: the next step ---------- */
   var step=mk('div','ks-step',R);
+  var sclrow=mk('div','',R);sclrow.id='ks-sclrow';   // filled by the sculpt bridge, which owns the brushes
   var back=mk('button','ks-back',step);back.type='button';back.innerHTML=svg(IC.back)+'<span>أدوات النمذجة</span>';
   var cats=mk('div','ks-cats',step);
   var matRow=null; // the swatch line, created on the first material step: it sits on its own line inside the step row

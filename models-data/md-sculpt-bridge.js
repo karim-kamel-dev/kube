@@ -1067,7 +1067,7 @@ function mrDrop(o){
    English ("Extrude" for a move brush), so the sculpt surfaces opt out of it and carry both languages
    themselves. Arabic is the authored text; English comes from the table below; every other language
    falls back to kube's translator, which is right far more often than it is wrong. */
-const EN={"هيتلغى — الإسقاط متخزن لكل رأس، والشبكة الجديدة رؤوسها مختلفة": "goes away - the projection is stored per vertex and the new mesh has different vertices", "بتتشال خالص — مفيش مستويات تقسيم بعد كده، وتبدأ من جديد": "removed for good - no subdivision levels after this and you start over", "الريميش والتخفيف والقطع بيغيّروا الشبكة، فبيحصل الآتي:": "Remesh, decimate and cut change the mesh, so:", "بتتخبز في الشكل — تفضل طبقة واحدة فيها كل النحت": "baked into the shape - one layer keeps all the sculpting", "المستويات اتلغت: التفصيل الديناميكي غيّر الشبكة": "levels dropped: dynamic detail changed the mesh", "القطع رجع فاضي — اتأكد إن الجسمين مقفولين": "the cut came back empty - check both bodies are closed", "بيتفضى — الرؤوس الجديدة مش هي نفس الرؤوس": "emptied - the new vertices are not the same vertices", "المستويات بتحتاج الطبقات مخبوزة الأول": "levels need the layers baked first", "الشبكة ما اتقفلتش، جرّب دقة أعلى": "the mesh did not close, try a higher resolution", "التخفيف وصّل لأقل من شبكة صالحة": "decimate went below a valid mesh", "الـUV اتلغى: الشبكة اتغيّرت": "UVs dropped: the mesh changed", "اخبز الطبقات قبل المستويات": "bake the layers before levels", " رأس زيادة على الوصلة · ": " extra verts on the seam · ", "مفيش جسم تاني في الغرفة": "no other body in the room", " رأس · من غير مستويات": " verts · no levels", "مكتبة القطع مش محمّلة": "the cut library is not loaded", "مفيش شبكة كاملة للقطع": "no full-resolution mesh to cut", "اختار جسم تاني للقطع": "pick another body to cut with", "مفيش جسم تاني للقطع": "no other body to cut with", "مفيش جسم نحت مختار": "no sculpt body selected", "تفصيل ديناميكي: ": "Dynamic detail: ", "مفيش شبكة للجسم": "no mesh for the body", "المستوى هيعدي ": "level will go to ", " وش عند الوصلة": " faces at the seam", "حد المستويات ٦": "levels cap 6", "امسح المستويات": "Drop levels", "اعمل UV الأول": "do the UV first", "مقدار التفصيل": "Detail amount", "طبقات النحت (": "Sculpt layers (", "مفيش جسم نحت": "No sculpt body", "تفاصيل الجسم": "Body details", "UV: مش متعمل": "UV: not done", " مثلث · حجم ": " tris · size ", "امسح الماسك": "Clear mask", "UV: متعمل (": "UV: done (", "اعكس الماسك": "Invert mask", "القطع فشل: ": "cut failed: ", "دقة الريميش": "Remesh resolution", "قوة الطبقة": "Layer strength", "تخفيف لـ ": "Decimate to ", "مفيش شبكة": "No mesh", "المستويات": "Levels", " مثلث · ": " tris · ", "المستوى ": "level ", "ادمج تحت": "Merge down", "الشبكة: ": "Mesh: ", "شبكة UV": "UV mesh", "تخفيف: ": "decimate: ", "ريميش: ": "remesh: ", "الطبقات": "Layers", "اعمل UV": "Make UV", "+ مستوى": "+ Level", "− مستوى": "- Level", " رأس · ": " verts · ", "طبقة ١": "Layer 1", "الماسك": "Mask", "+ طبقة": "+ Layer", "تفاصيل": "Details", "قطع: ": "cut: ", "تسوية": "Flatten", "تقاطع": "Intersect", "ريميش": "Remesh", " مثلث": " tris", "منحوت": "sculpt", "طبقات": "Layers", "مقفول": "closed", " رأس)": " verts)", "طبقة ": "layer ", "تجعيد": "Crease", "تنعيم": "Smooth", "الـUV": "UV", "ماسك": "Mask", " من ": " of ", "اخبز": "Bake", "مخفي": "hidden", "خفّف": "Decimate", "شغال": "on", "خلصت": "Done", "ظاهر": "visible", " رأس": " verts", "أساس": "base", "اطرح": "Subtract", "سحب": "Move", "كرة": "sphere", "نفخ": "Inflate", "قوة": "Strength", "طين": "Clay", "ضغط": "Pinch", "جسم": "body", "رفع": "Raise", "حجم": "Size", "نحت": "sculpt", "ضم": "Union", "٪": "%"};
+const EN={"هيتلغى — الإسقاط متخزن لكل رأس، والشبكة الجديدة رؤوسها مختلفة": "dropped - the projection is stored per vertex and the new mesh has different vertices", "بتتشال خالص — مفيش مستويات تقسيم بعد كده، وتبدأ من جديد": "levels reset - subdivision levels start again after this", "الريميش والتخفيف والقطع بيغيّروا الشبكة، فبيحصل الآتي:": "Remesh, decimate and cut change the mesh, so:", "بتتخبز في الشكل — تفضل طبقة واحدة فيها كل النحت": "baked into the shape - one layer keeps all the sculpting", "المستويات اتلغت: التفصيل الديناميكي غيّر الشبكة": "levels dropped: dynamic detail changed the mesh", "القطع رجع فاضي — اتأكد إن الجسمين مقفولين": "the cut came back empty - check both bodies are closed", "بيتفضى — الرؤوس الجديدة مش هي نفس الرؤوس": "emptied - the new vertices are not the same vertices", "المستويات بتحتاج الطبقات مخبوزة الأول": "levels need the layers baked first", "الشبكة ما اتقفلتش، جرّب دقة أعلى": "the mesh did not close, try a higher resolution", "التخفيف وصّل لأقل من شبكة صالحة": "decimate went below a valid mesh", "الـUV اتلغى: الشبكة اتغيّرت": "UVs dropped: the mesh changed", "اخبز الطبقات قبل المستويات": "bake the layers before levels", " رأس زيادة على الوصلة · ": " extra verts on the seam · ", "مفيش جسم تاني في الغرفة": "no other body in the room", " رأس · من غير مستويات": " verts · no levels", "مكتبة القطع مش محمّلة": "the cut library is not loaded", "مفيش شبكة كاملة للقطع": "no full-resolution mesh to cut", "اختار جسم تاني للقطع": "pick another body to cut with", "مفيش جسم تاني للقطع": "no other body to cut with", "مفيش جسم نحت مختار": "no sculpt body selected", "تفصيل ديناميكي: ": "Dynamic detail: ", "مفيش شبكة للجسم": "no mesh for the body", "المستوى هيعدي ": "level will go to ", " وش عند الوصلة": " faces at the seam", "حد المستويات ٦": "levels cap 6", "امسح المستويات": "Drop levels", "اعمل UV الأول": "do the UV first", "مقدار التفصيل": "Detail amount", "طبقات النحت (": "Sculpt layers (", "مفيش جسم نحت": "No sculpt body", "تفاصيل الجسم": "Body details", "UV: مش متعمل": "UV: not done", " مثلث · حجم ": " tris · size ", "امسح الماسك": "Clear mask", "UV: متعمل (": "UV: done (", "اعكس الماسك": "Invert mask", "القطع فشل: ": "cut failed: ", "دقة الريميش": "Remesh resolution", "قوة الطبقة": "Layer strength", "تخفيف لـ ": "Decimate to ", "مفيش شبكة": "No mesh", "المستويات": "Levels", " مثلث · ": " tris · ", "المستوى ": "level ", "ادمج تحت": "Merge down", "الشبكة: ": "Mesh: ", "شبكة UV": "UV mesh", "تخفيف: ": "decimate: ", "ريميش: ": "remesh: ", "الطبقات": "Layers", "اعمل UV": "Make UV", "+ مستوى": "+ Level", "− مستوى": "- Level", " رأس · ": " verts · ", "طبقة ١": "Layer 1", "الماسك": "Mask", "+ طبقة": "+ Layer", "تفاصيل": "Details", "قطع: ": "cut: ", "تسوية": "Flatten", "تقاطع": "Intersect", "ريميش": "Remesh", " مثلث": " tris", "منحوت": "sculpt", "طبقات": "Layers", "مقفول": "closed", " رأس)": " verts)", "طبقة ": "layer ", "تجعيد": "Crease", "تنعيم": "Smooth", "الـUV": "UV", "ماسك": "Mask", " من ": " of ", "اخبز": "Bake", "مخفي": "hidden", "خفّف": "Decimate", "شغال": "on", "خلصت": "Done", "ظاهر": "visible", " رأس": " verts", "أساس": "base", "اطرح": "Subtract", "سحب": "Move", "كرة": "sphere", "نفخ": "Inflate", "قوة": "Strength", "طين": "Clay", "ضغط": "Pinch", "جسم": "body", "رفع": "Raise", "حجم": "Size", "نحت": "sculpt", "ضم": "Union", "٪": "%"};
 let rxEn=null;
 function enOf(s){
   if(!rxEn){const ks=Object.keys(EN).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
@@ -1088,7 +1088,8 @@ function localize(root){
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
   while((n=w.nextNode()))locNode(n)
 }
-function localizeAll(){[panel,sheet,dsheet].forEach(localize)}
+let sclRow=null;
+function localizeAll(){[panel,sheet,dsheet,sclRow].forEach(localize)}
 window.addEventListener("kk-lang",()=>{try{localizeAll()}catch(e){}});
 setInterval(()=>{try{localizeAll()}catch(e){}},400);
 
@@ -1096,6 +1097,7 @@ setInterval(()=>{try{localizeAll()}catch(e){}},400);
 const BR=[["draw","رفع"],["clay","طين"],["inflate","نفخ"],["flatten","تسوية"],
           ["smooth","تنعيم"],["pinch","ضغط"],["crease","تجعيد"],["move","سحب"],["mask","ماسك"]];
 let panel=null;
+let BRBTNS=[];      // the brush buttons, wherever they are drawn
 function ui(){
   if(panel)return panel;
   const d=document.createElement("div");
@@ -1111,20 +1113,31 @@ function ui(){
    ["box-shadow","0 10px 28px #000a"],["direction","rtl"],
    ["box-sizing","border-box"],["max-width","calc(100vw - 16px)"],["overflow","hidden"]]
     .forEach(([k,v])=>d.style.setProperty(k,v,"important"));
-  const mkRow=(list)=>{
-    const row=document.createElement("div");
-    row.style.cssText="display:flex;gap:4px;flex-wrap:nowrap;width:100%;box-sizing:border-box";
+  // The brushes are drawn once. The shell's compact step row is their home (it is this workspace's step,
+  // the same row every other tool shows its steps in); a page without the shell gets them in the panel.
+  // Two places drawing them would be two places owning the same state.
+  const rowHost=document.getElementById("ks-sclrow");
+  // the row is part of the sculpt surfaces, so it carries its own two languages like the panel does:
+  // left to kube's translator it read "Smooth shading" and "Extrude" for two of the brushes
+  if(rowHost)rowHost.setAttribute("data-no-tr","1");
+  BRBTNS=[];sclRow=rowHost;
+  const mkRow=(list,host)=>{
     list.forEach(([k,label])=>{
       const b=document.createElement("button");
       b.textContent=label;b.dataset.b=k;
-      b.style.cssText="flex:1 1 0;min-width:0;height:32px;padding:0 2px;border-radius:9px;border:1px solid #2f3a4c;background:#182231;color:#e9edf2;font:600 11px system-ui;white-space:nowrap";
+      if(!host)b.style.cssText="flex:1 1 0;min-width:0;height:32px;padding:0 2px;border-radius:9px;border:1px solid #2f3a4c;background:#182231;color:#e9edf2;font:600 11px system-ui";
       b.onclick=()=>{ST.brush=k;paint()};
-      row.appendChild(b);
+      host.appendChild(b);BRBTNS.push(b);
     });
-    d.appendChild(row);
   };
-  mkRow(BR.slice(0,4));
-  mkRow(BR.slice(4,8));
+  if(rowHost){
+    mkRow(BR,rowHost);           // all nine, mask included: it was in the list but had no button
+    d.style.setProperty("bottom","132px","important");   // above the step row, not on top of it
+  }else{
+    const r1=document.createElement("div"),r2=document.createElement("div");
+    [r1,r2].forEach(r=>{r.style.cssText="display:flex;gap:4px;flex-wrap:nowrap;width:100%;box-sizing:border-box";d.appendChild(r)});
+    mkRow(BR.slice(0,4),r1);mkRow(BR.slice(4),r2);
+  }
   const mrow=document.createElement("div");
   mrow.style.cssText="display:flex;gap:4px;width:100%;box-sizing:border-box";
   const mb=(label,fn)=>{
@@ -2195,7 +2208,7 @@ function clearMask(invert){
 function paint(){
   if(!panel)return;
   syncLayers();
-  [...panel.querySelectorAll("button[data-b]")].forEach(b=>{
+  BRBTNS.forEach(b=>{
     const on=b.dataset.b===ST.brush;
     b.style.background=on?"#3b6df0":"#182231";
     b.style.borderColor=on?"#9dbcff":"#2f3a4c";

@@ -353,3 +353,34 @@ Still open in this phase: the brush, size and strength controls are drawn once, 
 step row is the next slice and will take them over so exactly one place owns them. Note for that slice: the
 brush list has nine entries and the panel only ever rendered the first eight, so «ماسك» as a brush has no
 button at all - only the clear and invert mask actions exist.
+
+## Phase 6, third slice: the brushes live in the step row, one owner per control
+
+The brushes were drawn in the panel. They are now drawn once, in the shell's own step row (`#ks-sclrow`,
+same place and height as every other tool's step row), and the panel keeps only what is not a brush: the mask
+actions, size, strength, undo, layers, details and done. The panel sits above the row, not on it (panel bottom
+668, row top 686, bar 744 at 360x800). `BRBTNS` is the one list of brush buttons and `paint()` highlights
+through it, so no second copy can drift.
+
+The brush list has nine entries and the panel had only ever rendered the first eight, so «ماسك» had no button
+at all. It has one now, and the row carries its own two languages: left to kube's translator it read "Smooth
+shading" and "Extrude" for two brushes.
+
+Measured with real touch input (CDP touch events, not the internal dab call) at 360x800:
+
+- mask brush, one stroke across the body: 1,300 vertices masked, peak value 1.00;
+- clay stroke over that same line, bucketed by the mask value: fully masked vertices (mask >= 0.95, 647 of
+  them) mean displacement 0.000008 and max 0.00103 - float noise; partly masked (617) mean 0.003028, max
+  0.00801 - the mask halves the effect as it should;
+- clay stroke over an unmasked line: max displacement 0.0469, mean 0.001135 - the same stroke does move the
+  body where there is no mask.
+
+Changing language mid-stroke-free keeps the state: with brush `crease`, size 88 and strength 1.35 set, after
+`kuT.set('ar')` and back to `en` the three values are unchanged, the highlighted chip is still `crease`, the
+labels swap between «رفع…ماسك» and "Raise…Mask", and the row's direction follows the language. The bar's
+sculpt button had the same leak in the other direction (it read «نحت» in an English shell) and now asks kube
+for its word on every `kk-lang`.
+
+The English warning no longer reads as if the change cannot be undone: "Levels: reset - subdivision levels
+start again after this" and "UVs: dropped - the projection is stored per vertex and the new mesh has
+different vertices".
