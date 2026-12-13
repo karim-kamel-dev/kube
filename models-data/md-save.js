@@ -6,6 +6,15 @@ const SHARE_ON=false;   // لينك المشاركة (المرحلة ب) — ي�
 /* KEEP is this session's working history (40 ticks at the 2.5 s cadence is about a minute and a half of
    work); OLDKEEP is how many records of an earlier session survive once the restore prompt is answered. */
 const DB='kkroom',ST='snaps',KEEP=40,OLDKEEP=10,MINCUR=5,MAXB=15*1024*1024;
+/* How many records a scene earns. A record is the whole scene as JSON, so a light room keeps the forty the
+   comment above describes, and a scene carrying a sculpted body (megabytes) cannot: forty of those fill the
+   browser's storage and the save starts failing. The count follows the size of the newest record, and MAXB
+   stays the hard stop on the total. */
+function keepPlan(size){const s=size||0;
+ if(s>8*1048576)return{c:3,o:1,min:1};
+ if(s>2*1048576)return{c:8,o:2,min:2};
+ if(s>512*1024)return{c:16,o:4,min:3};
+ return{c:KEEP,o:OLDKEEP,min:MINCUR}}
 /* records carry the session that wrote them, so a reload can tell its own ticks from the ones that came
    before it. answered flips the moment the restore prompt is answered either way (رجّع or جديد). */
 const SID=Date.now();let answered=false;
@@ -158,8 +167,11 @@ function list(){
    o.style.cssText='position:fixed;left:8px;right:8px;top:170px;max-height:46vh;overflow:auto;z-index:2147481500;background:#0b1116;border:1px solid #2a3648;border-radius:12px;padding:8px;direction:rtl;color:#cfe0f5;font-size:12px';
    document.body.appendChild(o)}
   if(o.style.display!=='none'&&o.innerHTML){o.style.display='none';return}
-  o.style.display='block';o.innerHTML='<b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة (آخر '+KEEP+' من الجلسة دي + '+OLDKEEP+' من اللي قبلها)</b>';
+  o.style.display='block';o.innerHTML='<b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة</b>';
   all().then(a=>{
+    /* the count is the plan this scene earns, not the constant: a heavy scene keeps three, a light one forty */
+    const plan=keepPlan(a.length?(a[0].size||0):0);
+    o.innerHTML='<b style="display:block;margin-bottom:6px">🕘 النسخ المحفوظة (آخر '+plan.c+' من الجلسة دي + '+plan.o+' من اللي قبلها)</b>';
     if(!a.length){o.innerHTML+='<div style="color:#8fa3bd">مفيش نسخ لسه — أول تعديل بيتحفظ لوحده.</div>';return}
     a.forEach(r=>{const d=document.createElement('div');d.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #1d2733';
       const s=document.createElement('span');s.textContent=hhmm(r.t)+' · '+kb(r.size||0)+(r.s&&r.s!==SID?' · جلسة قبلها':'');s.style.cssText='flex:1';
@@ -224,12 +236,13 @@ async function fromHash(){
 /* ---------- الحفظ التلقائي ---------- */
 async function prune(a){
   const cur=a.filter(r=>r.s===SID),old=a.filter(r=>r.s!==SID);
-  const keepC=cur.slice(0,KEEP);
+  const plan=keepPlan(a.length?(a[0].size||0):0);
+  const keepC=cur.slice(0,plan.c);
   /* the earlier session's records are the only copy of the work from before a freeze. While the prompt is
      unanswered they are all kept; answering it is what lets them go. */
-  const keepO=answered?old.slice(0,OLDKEEP):old.slice();
+  const keepO=answered?old.slice(0,plan.o):old.slice();
   let bytes=keepC.concat(keepO).reduce((n,r)=>n+(r.size||0),0);
-  while(bytes>MAXB&&keepC.length>MINCUR){const r=keepC.pop();bytes-=r.size||0}
+  while(bytes>MAXB&&keepC.length>plan.min){const r=keepC.pop();bytes-=r.size||0}
   while(bytes>MAXB&&keepO.length>1){const r=keepO.pop();bytes-=r.size||0}
   const keep=new Set(keepC.concat(keepO).map(r=>r.id));
   for(const r of a)if(!keep.has(r.id))await del(r.id);

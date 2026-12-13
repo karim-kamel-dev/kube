@@ -22,7 +22,8 @@ const ORDER = [
   "md-mdl", "md-rlz", "md-qed", "md-door", "md-grid", "md-subd",
   "md-layers", "md-mat", "md-addons", "md-view", "md-render", "md-video",
   "md-item", "md-zfix", "md-lit", "md-item3", "md-env", "md-lights",
-  "md-ops", "md-qx", "md-fm", "md-lim", "md-ak", "md-gi", "md-sv", "md-savegeo",
+  // md-hist is the undo history for geometry: it has to exist before md-ops asks it for a step
+  "md-hist", "md-ops", "md-qx", "md-fm", "md-lim", "md-ak", "md-gi", "md-sv", "md-savegeo",
   "md-glb", "md-st", "md-pm", "md-fx", "md-cam", "md-tl", "md-pa",
   "md-sp", "md-car", "md-seat", "md-ui", "md-i18n-d1", "md-shell", "md-shell3", "md-perf",
   // libraries that were in the repo and in nobody's chain: md-mods is the modifier stack engine

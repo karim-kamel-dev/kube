@@ -4,22 +4,44 @@
 const $=id=>document.getElementById(id);
 const nG=()=>items.filter(o=>!o.userData.glb);
 // ---------- تراجع/إعادة شامل ----------
-// mesh edits (move, extrude, inset, bevel, loop cut, heal) live in the geometry, so history keeps it too
-function gsnap(o){if(!o.userData.edited&&!o.userData.shape)return undefined;const a=[];
+// mesh edits (move, extrude, inset, bevel, loop cut, heal) live in the geometry, so history keeps it too.
+// The geometry side of a step is a Hist entry (md-hist.js): a hash when nothing moved, the vertices that
+// moved when a few did, one copy of each side when the whole body changed. A sculpt body is not measured
+// here at all: it hands its own stroke entry in through opsApi.pushSculpt.
+const H=window.Hist;
+function gsnap(o){
+ if(o.userData.scl)return undefined;
+ if(!o.userData.edited&&!o.userData.shape)return undefined;
+ const a=[];
  try{o.traverse(m=>{if(!m.isMesh||m.userData.shadow||!m.geometry||!m.geometry.attributes||!m.geometry.attributes.position)return;
-  const g=m.geometry,pa=g.attributes.position.array;let h=0;const step=pa.length>60000?7:1;
-  for(let i=0;i<pa.length;i+=step)h=(h*31+Math.round(pa[i]*1e4))|0;
-  const uv=g.attributes.uv;let hu=0;if(uv){const ua=uv.array,st2=ua.length>60000?7:1;for(let i=0;i<ua.length;i+=st2)hu=(hu*31+Math.round(ua[i]*1e4))|0}
-  a.push({m,geo:g,pos:pa.slice(),sig:g.uuid+':'+pa.length+':'+h+':'+hu+':'+(g.index?g.index.count:0)})})}catch(e){}
+  const ent=H.entry(m.geometry);if(!ent)return;a.push({m,geo:m.geometry,ent})})}catch(e){}
  if(!a.length)return undefined;
- Object.defineProperty(a,'toJSON',{value:()=>a.map(x=>x.sig),enumerable:false});return a}
-function gset(o,gs){if(!gs)return;let any=false;
- gs.forEach(x=>{const m=x.m;if(!m)return;
-  if(m.geometry!==x.geo)m.geometry=x.geo;
-  const pa=x.geo.attributes.position;if(pa&&pa.array.length===x.pos.length){pa.array.set(x.pos);pa.needsUpdate=true}
-  try{x.geo.computeVertexNormals();x.geo.computeBoundingSphere();x.geo.computeBoundingBox()}catch(e){}any=true});
- if(any){o.userData.edited=true;
-  try{if(window.edApi&&edApi.isOn()){edApi.exit();edApi.enter(o)}}catch(e){}}}
+ Object.defineProperty(a,'toJSON',{value:()=>a.map(x=>x.ent.sig),enumerable:false});return a}
+function gset(o,gs,dir){
+ if(!gs)return;
+ let any=false;
+ gs.forEach(x=>{if(!x||!x.geo)return;
+  const m=x.m;
+  if(m&&m.geometry!==x.geo)m.geometry=x.geo;
+  if(!H.apply(x.ent,dir===undefined?-1:dir))return;
+  any=true;
+  // the picking tree and the bounds were built from the vertices that just moved
+  if(o.userData.scl){try{x.geo.boundingSphere=null;x.geo.boundingBox=null;if(x.geo.boundsTree)x.geo.boundsTree=null}catch(e){}return}
+  try{x.geo.computeVertexNormals();x.geo.computeBoundingSphere();x.geo.computeBoundingBox();if(x.geo.boundsTree)x.geo.boundsTree=null}catch(e){}
+ });
+ if(any){o.userData.edited=true;afterGeom(o)}
+}
+// the one place that says a body's vertices moved. A sculpt body asks its own module and never rebuilds
+// the mesh editor's cage: that rebuild is what made an undo on a heavy body take seconds. Every other
+// body keeps it, because that is how the editor re-reads the new geometry.
+function afterGeom(o){
+ if(o.userData.scl){
+  try{if(typeof window.sclAfterGeom==='function')window.sclAfterGeom(o)}catch(e){}
+  try{o.traverse(m=>{if(m.isMesh&&m.geometry){m.geometry.boundingSphere=null;m.geometry.boundingBox=null}})}catch(e){}
+  return;
+ }
+ try{if(window.edApi&&edApi.isOn()){edApi.exit();edApi.enter(o)}}catch(e){}
+}
 function st(o){const u=o.userData,pl=u.pl;return{gs:gsnap(o),p:o.position.toArray(),r:[o.rotation.x,o.rotation.y,o.rotation.z],s:o.scale.toArray(),col:u.col,mt:u.mt,em:u.em,ly:u.ly,sc:u.sc,qo:u.qed?J(u.qed.ops):undefined,ak:u.ak?J(u.ak):undefined,li:pl?(u.base!==undefined?u.base:pl.intensity):undefined,lc:pl?pl.color.getHex():undefined}}
 function snap(){const m=new Map();items.forEach(o=>m.set(o,st(o)));return m}
 const J=x=>{try{return JSON.stringify(x)}catch(e){return ''}};
@@ -30,12 +52,46 @@ window.addEventListener('pointercancel',()=>down=Math.max(0,down-1),true);
 window.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey)flush()},true);
 function diff(a,b){const added=[...b.keys()].filter(o=>!a.has(o)),removed=[...a.keys()].filter(o=>!b.has(o));
  const ch=[];b.forEach((s,o)=>{if(a.has(o)&&J(a.get(o))!==J(s))ch.push({o,b:a.get(o),a:s})});return{added,removed,ch}}
-function setSt(o,s){const u=o.userData;if(s.gs)gset(o,s.gs);if(s.ak!==undefined)u.ak=JSON.parse(s.ak);if(s.qo!==undefined&&u.qed&&J(u.qed.ops)!==s.qo){u.qed.ops=JSON.parse(s.qo);u.qed.sel=new Set();u.qed.vsel=[];qedRebuild(o)}o.position.fromArray(s.p);o.rotation.set(s.r[0],s.r[1],s.r[2]);o.scale.fromArray(s.s);
+// ---------- what the history costs, and the ceiling on it ----------
+// A step's bytes are the Hist entries it holds, counted once even when both sides of the step share one.
+// The ceiling is a budget, not a count: forty steps of a light room and forty steps of a sculpted body
+// cannot both be 80 records, so the oldest steps go when the bytes pass it.
+function recBytes(d){
+ if(d.__b!==undefined)return d.__b;
+ let n=0;const seen=new Set();
+ (d.ch||[]).forEach(c=>{[c.b,c.a].forEach(s=>{if(!s||!s.gs)return;
+  s.gs.forEach(x=>{if(!x||!x.ent||seen.has(x.ent))return;seen.add(x.ent);n+=H.bytes(x.ent)})})});
+ try{Object.defineProperty(d,'__b',{value:n,enumerable:false})}catch(e){d.__b=n}
+ return n}
+function histStats(){
+ let n=0;U.forEach(d=>n+=recBytes(d));R.forEach(d=>n+=recBytes(d));
+ return {records:U.length,redo:R.length,bytes:n,mb:+(n/1048576).toFixed(2),budgetMB:(window.__undoBudgetMB||96)};
+}
+function trimBytes(){
+ const cap=(window.__undoBudgetMB||96)*1048576;
+ let n=histStats().bytes,guard=0;
+ while(n>cap&&U.length>1&&guard++<500){const d=U.shift();n-=recBytes(d)}
+}
+// one sculpt stroke is one step. The body's vertices are the step, so the stroke hands its own entry in
+// and the object's other properties are recorded as they stand; gsnap never looks at a sculpt body.
+function pushSculpt(o,ent){
+ if(!o||!ent||!ent.geo)return false;
+ const s=st(o)||{},t=Object.assign({},s);
+ t.gs=[{m:null,geo:ent.geo,ent}];
+ U.push({added:[],removed:[],ch:[{o,b:t,a:t,scl:1}]});
+ if(U.length>(window.__undoMax||80))U.shift();
+ trimBytes();R=[];ui();
+ return true;
+}
+// A step's geometry side lives on the state AFTER the step (the entry holds before and after values), so
+// undo applies that same entry backwards instead of applying the previous state forwards: the previous
+// state's entry is the baseline one, which recorded nothing because nothing had moved yet.
+function setSt(o,s,dir,gs){const u=o.userData;const G=gs||s.gs;if(G)gset(o,G,dir);if(s.ak!==undefined)u.ak=JSON.parse(s.ak);if(s.qo!==undefined&&u.qed&&J(u.qed.ops)!==s.qo){u.qed.ops=JSON.parse(s.qo);u.qed.sel=new Set();u.qed.vsel=[];qedRebuild(o)}o.position.fromArray(s.p);o.rotation.set(s.r[0],s.r[1],s.r[2]);o.scale.fromArray(s.s);
  if(s.col!=null&&s.col!==u.col)tint(o,s.col);u.mt=s.mt;u.em=s.em;u.ly=s.ly;u.sc=s.sc;
  if(u.pl&&s.li!==undefined){if(u.base!==undefined)u.base=s.li;u.pl.intensity=s.li;u.pl.color.setHex(s.lc)}}
 function flush(){if(busy||down)return false;const cur=snap();
  const key=J([...cur.values()])+items.length+J([...cur.keys()].map(o=>o.uuid));
- if(key!==lastJ){const d=diff(last,cur);if(d.added.length||d.removed.length||d.ch.length){U.push(d);if(U.length>(window.__undoMax||80))U.shift();R=[];last=cur;lastJ=key;prevTick=key;ui();return true}}
+ if(key!==lastJ){const d=diff(last,cur);if(d.added.length||d.removed.length||d.ch.length){U.push(d);if(U.length>(window.__undoMax||80))U.shift();trimBytes();R=[];last=cur;lastJ=key;prevTick=key;ui();return true}}
  prevTick=key;return false}
 function tick(){flush()}
 // The timer is only a safety net for changes nothing announced. Every real operation calls
@@ -47,9 +103,9 @@ function apply(d,rev){busy=1;try{
  const add=rev?d.removed:d.added,rem=rev?d.added:d.removed;
  rem.forEach(o=>{furn.remove(o);const i=items.indexOf(o);if(i>=0)items.splice(i,1);MS.delete(o);if(sel===o)select(null)});paint();
  add.forEach(o=>{if(!furn.children.includes(o))furn.add(o);if(!items.includes(o))items.push(o)});
- d.ch.forEach(c=>{if(items.includes(c.o))setSt(c.o,rev?c.b:c.a)});
+ d.ch.forEach(c=>{if(items.includes(c.o))setSt(c.o,rev?c.b:c.a,rev?-1:1,(c.a&&c.a.gs)||(c.b&&c.b.gs))});
  }finally{busy=0}resync();ui()}
-window.opsApi={commit:()=>flush(),undo,redo,depth:()=>U.length,resync:()=>resync(),array:arrApply,arrayClear:()=>arrClear(),arrayState:()=>arrS&&{n:arrS.n,d:arrS.d,axis:arrS.axis,fit:arrS.fit,copies:arrS.copies.length}};
+window.opsApi={commit:()=>flush(),undo,redo,depth:()=>U.length,resync:()=>resync(),pushSculpt,hist:()=>histStats(),array:arrApply,arrayClear:()=>arrClear(),arrayState:()=>arrS&&{n:arrS.n,d:arrS.d,axis:arrS.axis,fit:arrS.fit,copies:arrS.copies.length}};
 function undo(){tick();const d=U.pop();if(!d){msg('مفيش حاجة للتراجع');return}apply(d,true);R.push(d);msg('تراجع ↶')}
 function redo(){const d=R.pop();if(!d){msg('مفيش إعادة');return}apply(d,false);U.push(d);msg('إعادة ↷')}
 // ---------- اختيار متعدد ----------
