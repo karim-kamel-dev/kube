@@ -384,3 +384,28 @@ for its word on every `kk-lang`.
 The English warning no longer reads as if the change cannot be undone: "Levels: reset - subdivision levels
 start again after this" and "UVs: dropped - the projection is stored per vertex and the new mesh has
 different vertices".
+
+## Phase 6, fourth slice: kube's own save carries a sculpt body
+
+Root cause of the lost body on reload, reconciled against what phase 2 reported: the round trip that passed
+then was the bridge's own `Scl.exportScene()`/`Scl.importScene()` (the kk-sculpt file), and `loadRoom` already
+had its branch waiting - `else if(i.scl){if(window.sclLoad)window.sclLoad(i)}`. What was missing is that
+`sceneData()` never wrote `scl` for a sculpt item, so kube's own save and autosave never had a body to hand
+back. The item serializer now adds one field, `scl:o.userData.scl&&window.Scl?window.Scl.data(o):undefined`,
+and the existing route does the rest: no schema rewrite, no change to the other item kinds.
+
+Measured through the real app save (`kkSaveApi.save`, the same call autosave makes) at 360x800:
+
+- before saving: 2 items in the room, 1 sculpt body, 1 layer, 1,148 vertices masked;
+- newest stored record: 812,836 bytes, and exactly one item carries `scl`;
+- after a browser reload: the default scene (1 item, 0 bodies) - the app offers the stored copy and restores
+  only when taken, which is its existing behaviour;
+- after `kkSaveApi.restore(newest)`, the call the app's «رجّع» button runs: 2 items, 1 sculpt body, 1 layer,
+  1,148 vertices masked - the mesh, the layer and the mask all came back, and nothing was duplicated;
+- entering sculpt mode on the restored body works (1 body, mask intact) and a stroke continues on it;
+- a scene with no `scl` field (every save written before this) loads without an error and the sculpt body is
+  skipped exactly as before, so old saves are not broken.
+
+Note for later: in this build the boot prompt's «رجّع» button was not among the visible buttons after a
+reload, so the restore was invoked through `kkSaveApi.restore` - the same function that button calls. That is
+kube's own save UI, not part of the sculpt work.
