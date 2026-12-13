@@ -150,6 +150,7 @@ function fillColours(g,scl){
   const col=new Float32Array(V*3);
   paintColours(scl,col);
   g.setAttribute("color",new THREE.BufferAttribute(col,3));
+  if(scl.uv&&scl.uv.length===V*2)g.setAttribute("uv",new THREE.BufferAttribute(new Float32Array(scl.uv),2));
   return g;
 }
 function build(o){
@@ -383,6 +384,7 @@ function sclData(o){
   return {
     base:kkF32.pack(scl.base),
     idx:kkF32.packIdx(scl.idx),
+    uv:scl.uv?kkF32.pack(scl.uv):null,
     layers:scl.layers.map(L=>({n:L.n,d:kkF32.pack(L.d),v:L.v})),
     mask:(scl.mask&&scl.mask.some(v=>v>0))?kkF32.pack(scl.mask):null,
     act:scl.act
@@ -421,6 +423,7 @@ window.sclLoad=function(i){
   }
   if(!base||!idx||!base.length||!idx.length)return null;
   const o=makeScl({base,idx,layers:layers&&layers.length?layers:null,mask:i.scl.mask?kkF32.unpack(i.scl.mask):null},i.n);
+  if(i.scl.uv){const uv=kkF32.unpack(i.scl.uv);if(uv&&uv.length===base.length/3*2)o.userData.scl.uv=uv}
   if(i.x!==undefined||i.y!==undefined||i.z!==undefined)o.position.set(i.x||0,i.y||0,i.z||0);
   if(i.r)o.rotation.y=i.r;
   if(i.rx)o.rotation.x=i.rx;
@@ -472,7 +475,7 @@ function exportScene(){
 // kk sculpt's own (its dab() in index.html), kept because the two apps have to feel the same under the
 // same hand.
 const B={draw:1,clay:1,pinch:1,crease:1,inflate:1,flatten:1,smooth:1,move:1,mask:1};
-const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0,dyn:1,detail:1,remeshRes:48,decPct:50};
+const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0,dyn:1,detail:1,remeshRes:48,decPct:50,uvPrev:0};
 let CELL=.16,spatial=null;
 
 function falloff(t){
@@ -1711,6 +1714,127 @@ async function boolWith(o,op,target){
     hidTarget:hid};
 }
 
+/* ---------- UV: a projection the body can be textured with ---------- */
+// The first UV slice is a spherical projection, not an unwrap: every vertex gets a u from the angle around
+// the body's vertical axis and a v from its height. A face that crosses the seam at the back is given
+// duplicated vertices so its u runs 0.9 to 1.1 instead of 0.9 to 0.1 - the strip that would otherwise be
+// smeared across the whole texture. Duplicating vertices changes the topology, so it bakes like a remesh:
+// layers into the shape, levels gone, mask carried across to the copies.
+function projectUV(o){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl||!window.opsApi||!opsApi.pushCustom)return {error:"مفيش جسم نحت"};
+  const m=meshOf(o);
+  if(!m)return {error:"مفيش شبكة"};
+  const t0=performance.now();
+  const pos=new Float32Array(scl.base.length);
+  dispInto(scl,pos);
+  const V=pos.length/3;
+  let cx=0,cy=0,cz=0;
+  for(let i=0;i<V;i++){cx+=pos[i*3];cy+=pos[i*3+1];cz+=pos[i*3+2]}
+  cx/=V;cy/=V;cz/=V;
+  let rad=0;
+  for(let i=0;i<V;i++){const dx=pos[i*3]-cx,dy=pos[i*3+1]-cy,dz=pos[i*3+2]-cz;const r=Math.hypot(dx,dy,dz);if(r>rad)rad=r}
+  rad=rad||1;
+  const u=new Float32Array(V),v=new Float32Array(V);
+  for(let i=0;i<V;i++){
+    const dx=pos[i*3]-cx,dy=pos[i*3+1]-cy,dz=pos[i*3+2]-cz;
+    u[i]=0.5+Math.atan2(dz,dx)/(Math.PI*2);
+    v[i]=0.5-Math.asin(Math.max(-1,Math.min(1,dy/rad)))/Math.PI;
+  }
+  const srcIdx=scl.idx;
+  const F=srcIdx.length/3;
+  const dupPos=[],dupMask=[],dupUv=[];
+  const map=new Map();
+  const dupe=(i,plus)=>{
+    const k=i*(plus?2:1)+(plus?1:0);
+    let id=map.get(k);
+    if(id===undefined){
+      id=V+dupPos.length/3;
+      dupPos.push(pos[i*3],pos[i*3+1],pos[i*3+2]);
+      dupMask.push(scl.mask?scl.mask[i]||0:0);
+      dupUv.push(u[i]+1,v[i]);
+      map.set(k,id);
+    }
+    return id;
+  };
+  const idx=[];
+  let seamFaces=0;
+  for(let f=0;f<F;f++){
+    const a=srcIdx[f*3],b=srcIdx[f*3+1],c=srcIdx[f*3+2];
+    const us=[u[a],u[b],u[c]];
+    const mn=Math.min(us[0],us[1],us[2]),mx=Math.max(us[0],us[1],us[2]);
+    const cross=(mx-mn)>0.5;
+    if(cross)seamFaces++;
+    const pick=(i)=>{
+      if(!cross)return i;
+      // the vertices on the low side of the seam move to the other copy of themselves, with u past 1
+      return u[i]<0.5?dupe(i,true):i;
+    };
+    idx.push(pick(a),pick(b),pick(c));
+  }
+  const nV=V+dupPos.length/3;
+  const base=new Float32Array(nV*3);
+  base.set(pos);
+  if(dupPos.length)base.set(dupPos,V*3);
+  const mask=new Float32Array(nV);
+  if(scl.mask)mask.set(scl.mask);
+  if(dupMask.length)mask.set(dupMask,V);
+  const uv=new Float32Array(nV*2);
+  for(let i=0;i<V;i++){uv[i*2]=u[i];uv[i*2+1]=v[i]}
+  for(let i=0;i<dupUv.length;i++)uv[V*2+i]=dupUv[i];
+  const newIdx=new Uint32Array(idx);
+  const diag=meshDiagnose(base,newIdx);
+  const before={base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act,uv:scl.uv||null};
+  const after={base,idx:newIdx,mask,uv,
+    layers:[{n:"طبقة ١",d:new Float32Array(base.length),v:1,s:1}],mr:null,act:0};
+  const put=st=>{
+    scl.base=st.base;scl.idx=st.idx;scl.mask=st.mask;scl.uv=st.uv||null;
+    scl.layers=st.layers;scl.mr=st.mr||null;scl.act=st.act||0;
+    scl.__layG=null;
+    if(window.Hist){Hist.entry(posG(scl));scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)))}
+    rebuild(o);
+  };
+  put(after);
+  opsApi.pushCustom(o,()=>put(before),()=>put(after),uv.byteLength);
+  syncDetail();
+  return {verts:nV,dupes:nV-V,seamFaces,tris:diag.tris,boundary:diag.boundaryEdges,
+    nonManifold:diag.nonManifoldEdges,components:diag.components,ms:Math.round(performance.now()-t0),
+    beforeVerts:V,uvCount:nV};
+}
+// a checker on the body, drawn from the UVs: the only honest way to see that the projection is right
+let checkerTex=null;
+function checker(){
+  if(checkerTex)return checkerTex;
+  const c=document.createElement("canvas");
+  c.width=c.height=128;
+  const g=c.getContext("2d");
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    g.fillStyle=(x+y)%2?"#e8e2d8":"#5b6472";
+    g.fillRect(x*16,y*16,16,16);
+  }
+  g.fillStyle="#d24";
+  g.fillRect(0,0,128,3);
+  checkerTex=new THREE.CanvasTexture(c);
+  checkerTex.wrapS=checkerTex.wrapT=THREE.RepeatWrapping;
+  return checkerTex;
+}
+function uvPreview(o,on){
+  const m=meshOf(o);
+  if(!m)return false;
+  if(on){
+    if(!o.userData.scl.uv)return false;
+    m.material.map=checker();
+    m.material.vertexColors=false;
+    m.material.color.setHex(0xffffff);
+    m.material.needsUpdate=true;
+  }else{
+    m.material.map=null;
+    m.material.vertexColors=true;
+    m.material.needsUpdate=true;
+  }
+  return true;
+}
+
 /* ---------- sheets: the layers and the detail ---------- */
 // both sheets are fixed, opaque and closed by their own ✕, so neither pushes the panel around on a 360 px
 // screen. The shell places any card it finds with !important, so they state their place the same way.
@@ -1736,7 +1860,9 @@ function lbtn(label,fn,style){
 }
 function sheetHead(d,title){
   const head=document.createElement("div");
-  head.style.cssText="display:flex;align-items:center;gap:6px";
+  // the sheet scrolls its contents; the heading stays at the top of the scroll box so the title and the
+  // close button are never clipped by the panel's own edge
+  head.style.cssText="display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:2;background:#0d1420;margin:-1px 0 2px;padding:3px 0";
   const t=document.createElement("span");
   t.textContent=title;
   t.style.cssText="flex:1;font:600 12px system-ui;color:#c9d6e8";
@@ -1877,11 +2003,11 @@ function syncDetail(){
   const warn=document.createElement("div");
   warn.style.cssText="margin-top:2px;padding:5px 6px;border-radius:8px;background:#1a1520;border:1px solid #3a2b40;color:#e3c9d4;font-size:10px;line-height:1.5";
   const wh=document.createElement("div");
-  wh.textContent="الريميش والتخفيف بيغيّروا الشبكة، فبيحصل الآتي:";
+  wh.textContent="الريميش والتخفيف والقطع بيغيّروا الشبكة، فبيحصل الآتي:";
   wh.style.cssText="font-weight:600;color:#f0c6d6;margin-bottom:2px";
   warn.appendChild(wh);
   [["الطبقات","بتتخبز في الشكل — تفضل طبقة واحدة فيها كل النحت"],
-   ["المستويات","بتتشال خالص — مفيش مستويات تفرّع بعد كده، وتبدأ من جديد"],
+   ["المستويات","بتتشال خالص — مفيش مستويات تقسيم بعد كده، وتبدأ من جديد"],
    ["الماسك","بيتفضى — الرؤوس الجديدة مش هي نفس الرؤوس"]].forEach(([k,v])=>{
     const row=document.createElement("div");
     const b=document.createElement("b");
@@ -1897,7 +2023,7 @@ function syncDetail(){
   const brow=document.createElement("div");
   brow.style.cssText="display:flex;gap:4px;align-items:center;margin-top:2px";
   const sel=document.createElement("select");
-  sel.style.cssText="flex:1 1 0;min-width:0;height:28px;border-radius:8px;border:1px solid #2f3a4c;background:#182231;color:#e9edf2;font:600 11px system-ui";
+  sel.style.cssText="flex:1 1 0;min-width:0;height:34px;line-height:1.2;padding:0 6px;border-radius:8px;border:1px solid #2f3a4c;background:#182231;color:#e9edf2;font:600 12px system-ui;box-sizing:border-box";
   sel.setAttribute("data-no-tr","1");
   if(!tg.length){
     const op2=document.createElement("option");
@@ -1933,6 +2059,25 @@ function syncDetail(){
   acts4.appendChild(lbtn("اطرح",()=>runBool("sub"),";flex:1"));
   acts4.appendChild(lbtn("تقاطع",()=>runBool("inter"),";flex:1"));
   dsheet.appendChild(acts4);
+  // UV: a spherical projection, and a checker to see it with
+  const urow=document.createElement("div");
+  urow.style.cssText="display:flex;gap:4px;margin-top:2px";
+  urow.appendChild(lbtn(scl.uv?"UV: متعمل ("+Math.round(scl.uv.length/2).toLocaleString()+" رأس)":"UV: مش متعمل",()=>{}, ";flex:1;background:#141c2a;color:#9fb0c6"));
+  dsheet.appendChild(urow);
+  const uacts=document.createElement("div");
+  uacts.style.cssText="display:flex;gap:4px";
+  uacts.appendChild(lbtn("اعمل UV",()=>{
+    const r=projectUV(o);
+    if(r&&r.error){if(typeof toast==="function")toast(r.error)}
+    else if(r&&typeof toast==="function")toast("UV: "+r.dupes+" رأس زيادة على الوصلة · "+r.seamFaces+" وش عند الوصلة");
+    syncDetail();
+  },";flex:1"));
+  uacts.appendChild(lbtn("شبكة UV",()=>{
+    ST.uvPrev=!ST.uvPrev;
+    if(!uvPreview(o,ST.uvPrev)){ST.uvPrev=false;if(typeof toast==="function")toast("اعمل UV الأول")}
+    syncDetail();
+  },";flex:1;background:"+(ST.uvPrev?"#3b6df0":"#182231")));
+  dsheet.appendChild(uacts);
   const note=document.createElement("div");
   note.textContent="المستويات بتحتاج الطبقات مخبوزة الأول";
   note.style.cssText="color:#7f8ea6;font-size:10px";
@@ -1995,7 +2140,7 @@ window.Scl={
   },
   sclToObj,sclFromObj,sclStrokeEnd,sclInvalidate,data:sclData,
   layerAdd,layerPick,layerVis,layerDel,layerBake,layerMerge,layerStrength,syncLayers,
-  refine,mrUp,mrDown,mrDrop,syncDetail,remesh,decimate,boolWith,boolTargets,voxelQuads,meshDiagnose,
+  refine,mrUp,mrDown,mrDrop,syncDetail,remesh,decimate,boolWith,boolTargets,projectUV,uvPreview,voxelQuads,meshDiagnose,
   importScene,exportScene,
   // one dab at a local point, for a test or a script: the same path a finger takes
   dab:(o,p,R,strength,brush,delta)=>dab(o,p,R,strength,brush,delta),

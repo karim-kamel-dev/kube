@@ -184,6 +184,13 @@ tool object is hidden, not deleted, so undo brings the body back *and* shows the
 redo hides it again. A boolean replaces the topology, so it bakes like a remesh, and the warning block says
 so.
 
+**What a boolean does to the body's state** (measured, not assumed): before the cut the body had 2 layers
+(displacement sum 2.137), one level of 2, and a mask (max 1, sum 230.53) over 42,434 vertices. After the cut:
+one layer, no levels, empty mask, 15,215 vertices. Undo brings all three back exactly - 2 layers with the
+same displacement sum, level 1 of 2, the mask - and shows the tool object again; redo returns to the cut
+body and hides the tool again. The sheet's warning block names all three effects and now names the cut
+alongside remesh and decimate.
+
 **Limits, as tested:** both operands must be closed solids - manifold refuses anything else and the sheet
 reports that instead of cutting. Only sphere-against-sphere was measured; a self-intersecting sculpt, an
 open mesh and a very large body were not. The result is one piece; a cut that separates the body into two
@@ -203,6 +210,24 @@ room with no sculpt body 53 fps; sculpt mode with the 10,242-vertex sphere 14 fp
 which scales with the vertex count. On a real GPU the absolute numbers are far higher, but the shape of
 the cost is the same. Turning the body's shadow off while the hand is sculpting would roughly double the
 frame rate at 10k and triple it at 164k; not done, because it changes what the user sees.
+
+## Phase 5, fourth slice: UV (projection, not an unwrap)
+
+`projectUV(o)` gives the body a spherical projection: u from the angle around its vertical axis, v from its
+height, both normalised to the body's own bounds. A face that crosses the seam at the back gets duplicated
+vertices so its u runs past 1 instead of wrapping to 0 - the strip that would otherwise smear across the
+whole texture. Duplicating vertices changes the topology, so it bakes like a remesh. The sheet has a "اعمل
+UV" button, a count, and a "شبكة UV" toggle that puts a generated checker on the body - the only honest way
+to see that a projection is right.
+
+Measured on the 10,242-vertex sphere: 10,337 vertices after the projection (95 duplicates), 190 faces on the
+seam, triangles unchanged at 20,480, u from 0.003 to 1.162 (past 1 is the duplicated side of the seam), v
+from 0 to 1, 157 ms. Undo returns the 10,242-vertex body with no UVs, redo brings them back. The UVs are
+saved with the body (packed) and a reload restores them exactly (20,674 floats for 10,337 vertices).
+
+**Known limit, measured:** the seam duplicates vertices, so the body now has 192 open edges along the seam -
+it is topologically open there. A boolean or a remesh on a UV'd body would treat it as an open surface. The
+next UV slice has to keep the mesh closed: per-face-corner UVs, or an atlas that does not split vertices.
 
 ## Decisions, with reasons
 
