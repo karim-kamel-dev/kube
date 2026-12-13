@@ -45,12 +45,16 @@ function dispInto(scl,target){
 }
 // the body's colours: the clay it is made of, pulled toward a cold blue where the mask covers it
 function paintColours(scl,col){
+  // A mid warm grey, not the near-white it was: a bright albedo under the room's ambient light was most of why
+  // the surface read flat - there was little left for the key light to darken on the faces turned away.
+  // The mask still reads as blue, but it is mixed at 3/4 so the masked area keeps some of the surface tone
+  // instead of turning into one flat patch of colour.
   const m=scl.mask,n=col.length/3;
   for(let i=0;i<n;i++){
-    const k=m?Math.min(1,m[i]):0;
-    col[i*3]  =.80*(1-k)+.22*k;
-    col[i*3+1]=.75*(1-k)+.34*k;
-    col[i*3+2]=.68*(1-k)+.58*k;
+    const k=(m?Math.min(1,m[i]):0)*.75;
+    col[i*3]  =.58*(1-k)+.22*k;
+    col[i*3+1]=.54*(1-k)+.34*k;
+    col[i*3+2]=.48*(1-k)+.58*k;
   }
   return col;
 }
@@ -156,7 +160,7 @@ function fillColours(g,scl){
 function build(o){
   const scl=o.userData.scl;
   const g=fillColours(fillGeometry(new THREE.BufferGeometry(),scl),scl);
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.78,metalness:0});
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.62,metalness:0});
   const m=new THREE.Mesh(g,mat);
   scl.__body=m;
   m.castShadow=true;m.receiveShadow=true;
@@ -1061,6 +1065,96 @@ function mrDrop(o){
   return true;
 }
 
+
+/* ---------- sculpt-mode light ----------
+   Blender's sculpt viewport does not light the form with the scene's lights: it uses a studio rig - a key from the
+   side and slightly above the view, a modest fill so the side turned away still reads, and a rim to hold the
+   silhouette off the background. kube's room lights are a hemisphere wash plus one sun, which is why a bright
+   body under them read flat: the wash lifts every face by the same amount and there is nothing left for the key
+   to darken on the faces turned away.
+   So entering sculpt mode swaps the room's lights for the rig and leaving it puts them back exactly as the light
+   settings had them. The rig turns with the camera, so a form stays readable from any orbit angle.
+   (An earlier attempt put the rig on its own render layer with only the body on that layer. That cannot work in
+   three.js: the renderer culls a light the camera's layers do not see, so the rig lit nothing at all.) */
+let rig=null;
+function sceneOf(o){let p=o;while(p&&p.parent)p=p.parent;return p}
+function rigLights(scene){
+  const dirs=[];
+  let hemi=null;
+  scene.traverse(l=>{
+    if(l.isHemisphereLight&&!hemi)hemi=l;
+    else if(l.isDirectionalLight)dirs.push(l);
+  });
+  const sun=dirs.find(l=>l.castShadow)||dirs[0]||null;
+  const fill=dirs.find(l=>l!==sun)||null;
+  return {hemi,sun,fill};
+}
+function snapLight(L){
+  return {L,i:L.intensity,c:L.color.getHex(),v:L.visible,s:L.castShadow,
+    gc:L.groundColor?L.groundColor.getHex():null,
+    p:L.position.clone(),t:L.target?L.target.position.clone():null};
+}
+function restoreLight(s){
+  const L=s.L;
+  L.intensity=s.i;L.color.setHex(s.c);L.visible=s.v;L.castShadow=s.s;
+  if(s.gc!=null&&L.groundColor)L.groundColor.setHex(s.gc);
+  L.position.copy(s.p);
+  if(L.target&&s.t){L.target.position.copy(s.t);L.target.updateMatrixWorld()}
+}
+// the rig in view space: key on the camera's left and above, fill on its right and low, rim behind the body
+function rigTick(){
+  if(!rig||!ST.obj)return;
+  const p=new THREE.Vector3();ST.obj.getWorldPosition(p);
+  const cam=window.kkCam?window.kkCam():null;
+  const f=cam?new THREE.Vector3().subVectors(cam.position,p):new THREE.Vector3(0,0,1);
+  if(f.lengthSq()<1e-9)f.set(0,0,1);
+  f.normalize();
+  const up=new THREE.Vector3(0,1,0);
+  const right=new THREE.Vector3().crossVectors(up,f);
+  if(right.lengthSq()<1e-9)right.set(1,0,0);
+  right.normalize();
+  const dir=(sr,su,sf)=>new THREE.Vector3().copy(right).multiplyScalar(sr)
+    .addScaledVector(up,su).addScaledVector(f,sf).normalize();
+  const aim=(L,d)=>{
+    L.position.copy(p).addScaledVector(d,6);
+    if(L.target){if(!L.target.parent)rig.scene.add(L.target);L.target.position.copy(p);L.target.updateMatrixWorld()}
+  };
+  // kube marks the selected object with a constant blue glow (emissive 0x223355 on every mesh of it). The body
+  // is selected while it is being sculpted, so that glow sits on the surface the whole session and lifts every
+  // shadow - it was most of the blue cast on the side turned away from the key. Take it off while sculpting and
+  // give it back on the way out.
+  const mat=(()=>{const m=meshOf(ST.obj);return m&&m.material})();
+  if(mat&&mat.emissive&&mat.emissive.getHex()!==0){
+    if(rig.em==null)rig.em=mat.emissive.getHex();
+    mat.emissive.setHex(0);
+  }
+  const {hemi,sun,fill}=rig.room;
+  if(hemi){hemi.intensity=.26;hemi.color.setHex(0xffffff);hemi.groundColor.setHex(0x4c545f)}
+  if(sun){sun.intensity=2.35;sun.color.setHex(0xfff4e6);sun.visible=true;aim(sun,dir(-.95,.75,.42))}
+  if(fill){fill.intensity=.60;fill.color.setHex(0xdfe8f5);fill.visible=true;aim(fill,dir(.95,.05,.45))}
+  aim(rig.rim,dir(.85,.35,-.50));
+}
+function sculptRig(on,o){
+  if(on){
+    if(rig){rigTick();return}
+    const scene=o?sceneOf(o):null;if(!scene)return;
+    const room=rigLights(scene);
+    if(!room.hemi&&!room.sun&&!room.fill)return;   // nothing to swap: leave the room alone
+    const rim=new THREE.DirectionalLight(0xffffff,2.2);
+    rim.castShadow=false;scene.add(rim);
+    rig={scene,rim,room,em:null,saved:[room.hemi,room.sun,room.fill].filter(Boolean).map(snapLight)};
+    rigTick();
+    return;
+  }
+  if(!rig)return;
+  const r=rig;rig=null;
+  if(r.rim.parent)r.rim.parent.remove(r.rim);
+  r.saved.forEach(restoreLight);                    // the room's own lights, exactly as the settings had them
+  if(r.em!=null){
+    const m=ST.obj?meshOf(ST.obj):null;
+    if(m&&m.material&&m.material.emissive)m.material.emissive.setHex(r.em);
+  }
+}
 
 /* ---------- the way in from the app's own Create step ----------
    The shell moves #rs-grid into its step row, so a button added there is a button in the Create step, laid out
@@ -2255,9 +2349,11 @@ function setSculpt(on){
     document.documentElement.classList.add("scl-on");
     try{select(o)}catch(e){}
     shell(o,1);
+    sculptRig(1,o);
     return o;
   }
   strokeAbort();
+  sculptRig(0,ST.obj);
   if(ST.obj)shell(ST.obj,0);
   ST.on=0;ST.obj=null;ST.stroke=null;ST.pointers=0;
   if(d)d.style.display="none";
@@ -2293,6 +2389,9 @@ window.Scl={
 (function shellGuard(){
   requestAnimationFrame(shellGuard);
   if(!ST.on||!ST.obj)return;
+  // the sculpt light belongs to the view, not to the room: keep it aimed while the camera orbits, and keep its
+  // values if anything else re-applies the room's lighting mid-session
+  if(rig)rigTick();
   const o=ST.obj,scl=o.userData&&o.userData.scl;
   if(!scl)return;
   const body=scl.__body;

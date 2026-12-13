@@ -535,3 +535,60 @@ save lands while it is open, so the strip's number and the header's number canno
 
 Measured at 360x800 with real taps, in both languages: English strip "🕘 Versions (6)", header "· 6 now ·",
 6 rows, store 6; Arabic strip «🕘 النسخ (7)», header «· 7 دلوقتي ·», 7 rows, store 7.
+
+## Phase 7, first slice: sculpt mode gets its own light
+
+Karim chose a dedicated sculpt light, not the normal view's light. Diagnosing why the surface read flat found
+three separate causes, all in the code:
+
+1. **The body's own albedo was almost white.** `paintColours` wrote .80/.75/.68 per vertex. Under the room's
+   lighting that leaves almost no range for shading: a face turned away from the key still returns most of what
+   a face turned towards it does.
+2. **The room's lights are a wash.** `applyLight` (ready-room-v2.html) drives a hemisphere light at 0.55 white
+   over 0x888888 ground, a sun at 1.55 and a fill at 0.40. A hemisphere light lifts every face by the same
+   amount, so the sun only adds a soft gradient on top of a flat base. With ACES tone mapping at exposure 1 the
+   bright end then compresses, and the lit half of a body reads as one pale mass.
+3. **kube marks the selection with a glow, and the body is selected while it is sculpted.**
+   ready-room-v2.html:1471 sets `emissive = 0x223355` on every mesh of the selected object. That is a constant
+   blue self-light on the surface, so no shadow ever goes dark - it was the blue cast on the side turned away
+   from the key, and it alone would have defeated any rig.
+
+The mask tint did contribute, but only inside the mask: `paintColours` replaced the vertex colour outright with
+.22/.34/.58, so a masked area was one flat blue patch with no shading across it. It is now mixed at 3/4 over
+the surface colour, so masked areas keep their form.
+
+What the slice changes, all of it inside `md-sculpt-bridge.js` and only while sculpt mode is on:
+
+- a studio rig modelled on Blender's sculpt viewport light: key from the camera's left and above (0xfff4e6,
+  2.35, elevation ~40 degrees), fill from the right and slightly above (0xdfe8f5, 0.60), rim from behind
+  (0xffffff, 2.2) to hold the silhouette off the dark background, and the hemisphere cut to 0.26 over a dark
+  0x4c545f ground so the underside goes dark instead of washing;
+- the rig is built from the room's own three lights (the sun becomes the key, so its shadow keeps grounding the
+  form) plus one added rim light, and the room's exact colour/intensity/position values are snapshotted on entry
+  and restored on exit - leaving sculpt mode puts the light settings back exactly as they were;
+- the rig turns with the camera (directions are built in view space from `kkCam()`), so the key stays on the
+  left of whatever angle the body is orbited to; it is re-aimed every frame, which also re-asserts its values if
+  anything re-applies the room lighting mid-session;
+- the selection glow is taken off the body while sculpting and given back on exit;
+- albedo .58/.54/.48 warm clay instead of .80/.75/.68, roughness 0.62.
+
+An earlier attempt put the rig on its own render layer with only the body on that layer, to leave the rest of
+the room alone. That cannot work in three.js: the renderer culls a light the camera's layers do not see, so the
+rig lit nothing at all - the first before/after pair was identical for that reason. Recorded here so it is not
+tried again.
+
+Measured on the same form (13,314 vertices, four vertical grooves and three bumps, same camera [2.49,0.76,4.56])
+against the live build, body region, 4 captures each side:
+
+| width / language | before: mean, p99, edge energy | after: mean, p99, edge energy |
+| --- | --- | --- |
+| 360 en | 145, 197, 0.69 | 116, 185, 1.08 |
+| 360 ar | 145, 197, 0.66 | 116, 185, 1.06 |
+| 412 en | 143, 197, 0.67 | 116, 185, 1.05 |
+| 412 ar | 143, 197, 0.67 | 116, 185, 1.03 |
+
+Edge energy is the mean absolute Laplacian of the body region, i.e. how much the surface changes from pixel to
+pixel: +55% at every size and language. Nothing clips: the brightest body pixel drops from 198 to 188 of 255,
+so no carved edge blows out on a phone screen. The normal modelling view is untouched: the initial Modelling
+frame is pixel-identical between the live build and this one (max channel difference 0 over the whole 720x1600
+capture), which is expected, since every change is behind `Sculpt.set`.
