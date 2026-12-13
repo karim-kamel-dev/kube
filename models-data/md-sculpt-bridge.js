@@ -1625,6 +1625,92 @@ function decimate(o,targetTris){
     beforeVerts:V,beforeTris:F,target:target};
 }
 
+/* ---------- boolean: cut one closed body with another ---------- */
+// kube already carries manifold-3d for its own boolean (md-edit's mfBool), so a sculpt body is cut with the
+// same library instead of a second implementation: the body and the tool go in as world-space triangles,
+// the answer comes back as world-space triangles and is written back into the body's local space. The
+// result is a new mesh, so it bakes exactly like a remesh - layers into the shape, levels gone, mask empty.
+// The tool object is hidden, not deleted, so the press can be taken back by showing it again.
+function boolTargets(o){
+  const out=[];
+  items().forEach(x=>{
+    if(!x||x===o)return;
+    if(x.visible===false)return;
+    let m=null;
+    try{x.traverse(c=>{if(!m&&c.isMesh&&c.geometry&&c.geometry.attributes&&c.geometry.attributes.position)m=c})}catch(e){}
+    if(m)out.push({obj:x,mesh:m,name:(x.name||"جسم")});
+  });
+  return out;
+}
+async function boolWith(o,op,target){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl)return {error:"مفيش جسم نحت مختار"};
+  if(!target)return {error:"اختار جسم تاني للقطع"};
+  if(!window.edApi||!edApi.bool)return {error:"مكتبة القطع مش محمّلة"};
+  const body=meshOf(o);
+  if(!body)return {error:"مفيش شبكة للجسم"};
+  // the viewport shows a sculpt body at a reduced level of detail (md-lod), and cutting that proxy would
+  // throw the detail away: both sides go in at full resolution, built from the body's own arrays
+  const fullMesh=(ob)=>{
+    const src=meshOf(ob);
+    if(!src)return null;
+    const g=new THREE.BufferGeometry();
+    const oscl=ob.userData&&ob.userData.scl;
+    if(oscl){
+      const pos=new Float32Array(oscl.base.length);
+      dispInto(oscl,pos);
+      g.setAttribute("position",new THREE.BufferAttribute(pos,3));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(oscl.idx),1));
+    }else{
+      g.setAttribute("position",src.geometry.attributes.position.clone());
+      if(src.geometry.index)g.setIndex(src.geometry.index.clone());
+    }
+    const t=new THREE.Mesh(g);
+    t.matrixAutoUpdate=false;
+    ob.updateWorldMatrix(true,false);
+    // the matrix is what updateWorldMatrix composes from, so it has to be set, not only matrixWorld
+    t.matrix.copy(ob.matrixWorld);
+    t.matrixWorld.copy(ob.matrixWorld);
+    return t;
+  };
+  const bodyFull=fullMesh(o),toolFull=fullMesh(target);
+  if(!bodyFull||!toolFull)return {error:"مفيش شبكة كاملة للقطع"};
+  const t0=performance.now();
+  let res=null;
+  try{res=await edApi.bool(op,[bodyFull],[toolFull])}
+  catch(e){return {error:"القطع فشل: "+String((e&&e.message)||e)}}
+  if(!res||!res.indices||!res.indices.length)return {error:"القطع رجع فاضي — اتأكد إن الجسمين مقفولين"};
+  const inv=new THREE.Matrix4().copy(body.matrixWorld).invert();
+  const v=new THREE.Vector3();
+  const pos=new Float32Array(res.positions.length);
+  for(let i=0;i<res.positions.length;i+=3){
+    v.set(res.positions[i],res.positions[i+1],res.positions[i+2]).applyMatrix4(inv);
+    pos[i]=v.x;pos[i+1]=v.y;pos[i+2]=v.z;
+  }
+  const idx=new Uint32Array(res.indices);
+  const diag=meshDiagnose(pos,idx);
+  const nV=pos.length/3;
+  const before={base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
+  const after={base:pos,idx,mask:new Float32Array(nV),
+    layers:[{n:"طبقة ١",d:new Float32Array(pos.length),v:1,s:1}],mr:null,act:0};
+  const put=st=>{
+    scl.base=st.base;scl.idx=st.idx;scl.mask=st.mask;scl.layers=st.layers;scl.mr=st.mr||null;scl.act=st.act||0;
+    scl.__layG=null;
+    if(window.Hist){Hist.entry(posG(scl));scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)))}
+    rebuild(o);
+  };
+  put(after);
+  let hid=false;
+  try{if(target.parent){target.visible=false;hid=true}}catch(e){}
+  if(window.opsApi&&opsApi.pushCustom)opsApi.pushCustom(o,()=>{put(before);if(hid)target.visible=true},
+    ()=>{put(after);if(hid)target.visible=false},pos.byteLength);
+  syncDetail();
+  return {tris:diag.tris,verts:diag.verts,boundary:diag.boundaryEdges,nonManifold:diag.nonManifoldEdges,
+    components:diag.components,volume:res.volume,status:res.status,genus:res.genus,
+    ms:Math.round(performance.now()-t0),op:op,beforeVerts:before.base.length/3,beforeTris:before.idx.length/3,
+    hidTarget:hid};
+}
+
 /* ---------- sheets: the layers and the detail ---------- */
 // both sheets are fixed, opaque and closed by their own ✕, so neither pushes the panel around on a 360 px
 // screen. The shell places any card it finds with !important, so they state their place the same way.
@@ -1771,11 +1857,11 @@ function syncDetail(){
   const dw=document.createElement("label");
   dw.style.cssText="display:flex;align-items:center;gap:6px";
   const dl=document.createElement("span");
-  dl.textContent="تخفيف لـ "+(ST.decPct||50)+"%";dl.style.cssText="flex:0 0 90px;color:#9fb0c6;font-size:11px";
+  dl.textContent="تخفيف لـ "+(ST.decPct||50)+"٪";dl.style.cssText="flex:0 0 90px;color:#9fb0c6;font-size:11px";
   const dr=document.createElement("input");
   dr.type="range";dr.min=10;dr.max=90;dr.step=10;dr.value=ST.decPct||50;
   dr.style.cssText="flex:1 1 0;min-width:0;height:22px";
-  dr.oninput=()=>{ST.decPct=+dr.value;dl.textContent="تخفيف لـ "+ST.decPct+"%"};
+  dr.oninput=()=>{ST.decPct=+dr.value;dl.textContent="تخفيف لـ "+ST.decPct+"٪"};
   dw.appendChild(dl);dw.appendChild(dr);dsheet.appendChild(dw);
   const acts3=document.createElement("div");
   acts3.style.cssText="display:flex;gap:4px";
@@ -1795,7 +1881,7 @@ function syncDetail(){
   wh.style.cssText="font-weight:600;color:#f0c6d6;margin-bottom:2px";
   warn.appendChild(wh);
   [["الطبقات","بتتخبز في الشكل — تفضل طبقة واحدة فيها كل النحت"],
-   ["المستويات","بتتشال خالص — مفيش multires بعد كده، وتبدأ من جديد"],
+   ["المستويات","بتتشال خالص — مفيش مستويات تفرّع بعد كده، وتبدأ من جديد"],
    ["الماسك","بيتفضى — الرؤوس الجديدة مش هي نفس الرؤوس"]].forEach(([k,v])=>{
     const row=document.createElement("div");
     const b=document.createElement("b");
@@ -1806,6 +1892,47 @@ function syncDetail(){
     warn.appendChild(row);
   });
   dsheet.appendChild(warn);
+  // boolean: cut this body with another object in the room, through kube's own manifold-3d
+  const tg=boolTargets(o);
+  const brow=document.createElement("div");
+  brow.style.cssText="display:flex;gap:4px;align-items:center;margin-top:2px";
+  const sel=document.createElement("select");
+  sel.style.cssText="flex:1 1 0;min-width:0;height:28px;border-radius:8px;border:1px solid #2f3a4c;background:#182231;color:#e9edf2;font:600 11px system-ui";
+  sel.setAttribute("data-no-tr","1");
+  if(!tg.length){
+    const op2=document.createElement("option");
+    op2.textContent="مفيش جسم تاني في الغرفة";
+    sel.appendChild(op2);
+  }else{
+    tg.forEach((t,i)=>{
+      const op2=document.createElement("option");
+      op2.value=String(i);op2.textContent=t.name;
+      sel.appendChild(op2);
+    });
+  }
+  // the tool starts on another sculpt body if there is one: that is the body the hand was just working on
+  if(tg.length){
+    const pref=tg.findIndex(t=>t.obj.userData&&t.obj.userData.scl);
+    sel.value=String(pref>=0?pref:0);
+  }
+  brow.appendChild(sel);
+  dsheet.appendChild(brow);
+  const acts4=document.createElement("div");
+  acts4.style.cssText="display:flex;gap:4px";
+  const runBool=(op)=>{
+    const i=+sel.value;
+    const t=tg[i];
+    if(!t){if(typeof toast==="function")toast("مفيش جسم تاني للقطع");return}
+    boolWith(o,op,t.obj).then(r=>{
+      if(r&&r.error){if(typeof toast==="function")toast(r.error)}
+      else if(r&&typeof toast==="function")toast("قطع: "+r.tris.toLocaleString()+" مثلث · حجم "+r.volume);
+      syncDetail();
+    });
+  };
+  acts4.appendChild(lbtn("ضم",()=>runBool("union"),";flex:1"));
+  acts4.appendChild(lbtn("اطرح",()=>runBool("sub"),";flex:1"));
+  acts4.appendChild(lbtn("تقاطع",()=>runBool("inter"),";flex:1"));
+  dsheet.appendChild(acts4);
   const note=document.createElement("div");
   note.textContent="المستويات بتحتاج الطبقات مخبوزة الأول";
   note.style.cssText="color:#7f8ea6;font-size:10px";
@@ -1868,7 +1995,7 @@ window.Scl={
   },
   sclToObj,sclFromObj,sclStrokeEnd,sclInvalidate,data:sclData,
   layerAdd,layerPick,layerVis,layerDel,layerBake,layerMerge,layerStrength,syncLayers,
-  refine,mrUp,mrDown,mrDrop,syncDetail,remesh,decimate,voxelQuads,meshDiagnose,
+  refine,mrUp,mrDown,mrDrop,syncDetail,remesh,decimate,boolWith,boolTargets,voxelQuads,meshDiagnose,
   importScene,exportScene,
   // one dab at a local point, for a test or a script: the same path a finger takes
   dab:(o,p,R,strength,brush,delta)=>dab(o,p,R,strength,brush,delta),

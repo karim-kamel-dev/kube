@@ -140,7 +140,7 @@ share). It sits under the remesh row in the detail sheet: a "تخفيف لـ N%"
 
 Measured on the same 42,434-vertex body (two layers, one level, a painted mask):
 
-| | before | 50% | 20% |
+| | before | at 50% | then 20% of that |
 | --- | --- | --- | --- |
 | triangles | 84,864 | 42,432 | 8,486 |
 | vertices | 42,434 | 21,218 | 4,245 |
@@ -150,7 +150,44 @@ Measured on the same 42,434-vertex body (two layers, one level, a painted mask):
 | pieces | 1 | 1 | 1 |
 | time | | 823 ms | 396 ms |
 
-Shape kept: mean radius 1.0005 before, 1.0007 after at 50% and 1.0005 at 20%.
+The third column is measured on the mesh the second column produced, not on the original body - the run
+decimated to 50% first and then asked for 20% of that result. Shape kept: mean radius 1.0005 before,
+1.0007 after the 50% pass, 1.0005 after the second pass.
+
+## Phase 5, third slice: boolean
+
+kube already carries manifold-3d for its own boolean (`md-edit`'s `mfBool`), so a sculpt body is cut with
+that library rather than a second implementation: `boolWith(o,op,target)` builds both operands at full
+resolution, sends them in as world-space triangles and writes the answer back into the body's local space.
+The row sits at the end of the detail sheet: a picker of the other bodies in the room and three buttons
+ضم / اطرح / تقاطع.
+
+Two things this had to get right, both found by measuring against the analytic answer for two unit spheres
+one unit apart (union 7.069, difference 2.880, intersection 1.309):
+
+- **The viewport shows a reduced level of detail.** The visible mesh of the sculpt body was 3,412 triangles
+  while the body itself had 20,480; cutting the proxy threw the detail away (the first run returned the body
+  unchanged). Both operands are now built at full resolution from the body's own arrays.
+- **A proxy mesh needs its `matrix`, not only its `matrixWorld`.** `updateWorldMatrix` composes from
+  `matrix`, so a proxy with an identity `matrix` came in at the origin and the tool missed the body.
+
+Measured, two 20,480-triangle unit spheres one unit apart:
+
+| | triangles | vertices | volume | analytic | time |
+| --- | --- | --- | --- | --- | --- |
+| union (ضم) | 31,364 | 15,684 | 7.0652 | 7.069 | 1,464 ms |
+| difference (اطرح) | 21,100 | 10,552 | 2.8787 | 2.880 | 337 ms |
+| intersection (تقاطع) | 10,836 | 5,420 | 1.3079 | 1.309 | 183 ms |
+
+All three come back closed: 0 boundary edges, 0 non-manifold edges, 1 piece, genus 0, status NoError. The
+tool object is hidden, not deleted, so undo brings the body back *and* shows the tool again (measured);
+redo hides it again. A boolean replaces the topology, so it bakes like a remesh, and the warning block says
+so.
+
+**Limits, as tested:** both operands must be closed solids - manifold refuses anything else and the sheet
+reports that instead of cutting. Only sphere-against-sphere was measured; a self-intersecting sculpt, an
+open mesh and a very large body were not. The result is one piece; a cut that separates the body into two
+islands was not tried.
 
 Undo restores the whole state, not just the counts: from a decimated body, undo brings back 2 layers with
 the same displacement sum (2.137), the level stack (cur 1 of 2 levels) and the mask (max 1, sum 230.53);
