@@ -531,17 +531,22 @@ window.addEventListener("pointerup",endStroke,true);
 window.addEventListener("pointercancel",endStroke,true);
 
 /* ---------- the panel ---------- */
-const BR=[["draw","رفع"],["inflate","نفخ"],["flatten","تسوية"],["smooth","تنعيم السطح"],["move","سحب النقط"]];
+const BR=[["draw","رفع"],["inflate","نفخ"],["flatten","تسوية"],["smooth","تنعيم"],["move","سحب"]];
 let panel=null;
 function ui(){
   if(panel)return panel;
   const d=document.createElement("div");
   d.id="sclp";
+  // the panel's own words, not the dictionary's: kube translates Arabic text to the app's language, and
+  // for these five brushes it has its own English for the same words ("Extrude" for a move brush). The
+  // panel is Arabic and stays Arabic.
+  d.setAttribute("data-no-tr","1");
   d.style.cssText="position:fixed;left:8px;right:8px;top:198px;z-index:2147483000;display:none;flex-direction:column;gap:5px;background:#0d1420f8;border:1px solid #2a3648;border-radius:12px;padding:7px;direction:rtl;font:12px system-ui;color:#e9edf2";
   // the shell places any card it finds with !important, so the panel states its own place the same way
   [["position","fixed"],["top","198px"],["bottom","auto"],["left","8px"],["right","8px"],["z-index","2147483000"],
    ["background","#0d1420f8"],["border","1px solid #2a3648"],["border-radius","12px"],["padding","7px"],
-   ["box-shadow","0 10px 28px #000a"],["direction","rtl"]]
+   ["box-shadow","0 10px 28px #000a"],["direction","rtl"],
+   ["box-sizing","border-box"],["max-width","calc(100vw - 16px)"],["overflow","hidden"]]
     .forEach(([k,v])=>d.style.setProperty(k,v,"important"));
   const row=document.createElement("div");
   row.style.cssText="display:flex;gap:4px;flex-wrap:nowrap";
@@ -553,19 +558,18 @@ function ui(){
     row.appendChild(b);
   });
   d.appendChild(row);
-  const sliders=document.createElement("div");
-  sliders.style.cssText="display:flex;gap:6px";
+  // one slider a row: two side by side did not fit a 360 px screen and the second one was cut at the edge
   const mk=(label,min,max,val,on)=>{
     const w=document.createElement("label");
-    w.style.cssText="display:flex;align-items:center;gap:5px;flex:1 1 0;min-width:0";
-    const s=document.createElement("span");s.textContent=label;s.style.cssText="flex:0 0 auto;color:#9fb0c6;font-size:11px";
+    w.style.cssText="display:flex;align-items:center;gap:6px;width:100%;min-width:0;box-sizing:border-box";
+    const s=document.createElement("span");s.textContent=label;s.style.cssText="flex:0 0 34px;color:#9fb0c6;font-size:11px";
     const i2=document.createElement("input");i2.type="range";i2.min=min;i2.max=max;i2.value=val;
-    i2.style.cssText="flex:1 1 0;min-width:0;height:22px";i2.oninput=()=>on(+i2.value);
-    w.appendChild(s);w.appendChild(i2);sliders.appendChild(w);return i2;
+    i2.style.cssText="flex:1 1 0;min-width:0;width:100%;height:22px";
+    i2.oninput=()=>on(+i2.value);
+    w.appendChild(s);w.appendChild(i2);d.appendChild(w);return i2;
   };
   mk("حجم",12,140,ST.radius,v=>{ST.radius=v});
   mk("قوة",10,200,Math.round(ST.strength*100),v=>{ST.strength=v/100});
-  d.appendChild(sliders);
   const foot=document.createElement("div");
   foot.style.cssText="display:flex;gap:4px";
   const u=document.createElement("button");
@@ -638,5 +642,5 @@ window.Scl={
   b.onclick=()=>window.Scl.toggle();
   document.body.appendChild(b);
 })();
-try{window.kuT&&kuT.add({en:{"نحت":"Sculpt","رفع":"Draw","نفخ":"Inflate","تسوية":"Flatten","تنعيم السطح":"Smooth","سحب النقط":"Move","حجم":"Size","قوة":"Strength","خلصت":"Done","منحوت":"Sculpted","كرة":"Sphere","طبقة ١":"Layer 1","طبقة ":"Layer "}})}catch(e){}
+try{window.kuT&&kuT.add({en:{"نحت":"Sculpt","رفع":"Draw","نفخ":"Inflate","تسوية":"Flatten","تنعيم":"Smooth","سحب":"Move","حجم":"Size","قوة":"Strength","خلصت":"Done","منحوت":"Sculpted","كرة":"Sphere","طبقة ١":"Layer 1","طبقة ":"Layer "}})}catch(e){}
 })();
