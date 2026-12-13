@@ -1106,10 +1106,10 @@ function ui(){
   // for these five brushes it has its own English for the same words ("Extrude" for a move brush). The
   // panel is Arabic and stays Arabic.
   d.setAttribute("data-no-tr","1");
-  d.style.cssText="position:fixed;left:8px;right:8px;bottom:74px;z-index:2147483000;display:none;flex-direction:column;gap:5px;background:#0d1420f8;border:1px solid #2a3648;border-radius:12px;padding:7px;direction:rtl;font:12px system-ui;color:#e9edf2";
+  d.style.cssText="position:fixed;left:8px;right:8px;bottom:74px;z-index:2147483000;display:none;flex-direction:column;gap:5px;background:#0d1420;border:1px solid #2a3648;border-radius:12px;padding:7px;direction:rtl;font:12px system-ui;color:#e9edf2";
   // the shell places any card it finds with !important, so the panel states its own place the same way
   [["position","fixed"],["top","auto"],["bottom","74px"],["left","8px"],["right","8px"],["z-index","2147483000"],
-   ["background","#0d1420f8"],["border","1px solid #2a3648"],["border-radius","12px"],["padding","7px"],
+   ["background","#0d1420"],["border","1px solid #2a3648"],["border-radius","12px"],["padding","7px"],
    ["box-shadow","0 10px 28px #000a"],["direction","rtl"],
    ["box-sizing","border-box"],["max-width","calc(100vw - 16px)"],["overflow","hidden"]]
     .forEach(([k,v])=>d.style.setProperty(k,v,"important"));
@@ -1950,7 +1950,7 @@ function sheetBox(id){
   d.id=id;
   d.setAttribute("data-no-tr","1");
   [["position","fixed"],["top","auto"],["bottom","74px"],["left","8px"],["right","8px"],["z-index","2147483001"],
-   ["display","none"],["flex-direction","column"],["gap","4px"],["background","#0d1420fa"],
+   ["display","none"],["flex-direction","column"],["gap","4px"],["background","#0d1420"],
    ["border","1px solid #2a3648"],["border-radius","12px"],["padding","7px"],["box-shadow","0 10px 28px #000c"],
    ["direction","rtl"],["font","12px system-ui"],["color","#e9edf2"],["box-sizing","border-box"],
    ["max-width","calc(100vw - 16px)"],["max-height","56vh"],["overflow","auto"]]
@@ -2282,9 +2282,9 @@ window.Scl={
   b.id="sclbtn";   // the shell hides this once it has its own entry in the bar (kk-steps)
   b.textContent="نحت";
   b.title="نحت";
-  b.style.cssText="position:fixed;left:8px;top:150px;z-index:2147482000;width:56px;height:40px;border-radius:12px;border:1px solid #2a3648;background:#0d1420f8;color:#e9edf2;font:600 13px system-ui;display:flex;align-items:center;justify-content:center";
+  b.style.cssText="position:fixed;left:8px;top:150px;z-index:2147482000;width:56px;height:40px;border-radius:12px;border:1px solid #2a3648;background:#0d1420;color:#e9edf2;font:600 13px system-ui;display:flex;align-items:center;justify-content:center";
   [["position","fixed"],["left","8px"],["top","150px"],["width","56px"],["height","40px"],
-   ["background","#0d1420f8"],["color","#e9edf2"],["border","1px solid #2a3648"],["border-radius","12px"],
+   ["background","#0d1420"],["color","#e9edf2"],["border","1px solid #2a3648"],["border-radius","12px"],
    ["box-shadow","0 6px 18px #000a"],["z-index","2147482000"],["display","flex"],["align-items","center"],["justify-content","center"]]
     .forEach(([k,v])=>b.style.setProperty(k,v,"important"));
   b.onclick=()=>window.Scl.toggle();
