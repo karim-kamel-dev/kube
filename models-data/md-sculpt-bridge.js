@@ -157,10 +157,34 @@ function fillColours(g,scl){
   if(scl.uv&&scl.uv.length===V*2)g.setAttribute("uv",new THREE.BufferAttribute(new Float32Array(scl.uv),2));
   return g;
 }
+/* The body's surface: the standalone kk sculpt draws its clay with Blinn-Phong and a small studio environment
+   map, and that specular is what makes a shallow carved line show a light edge and a dark edge at the same time.
+   A MeshStandardMaterial has a fixed dielectric F0 of .04 and no environment here, so the same line reads as a
+   soft diffuse gradient only. This material is the standalone's: shininess 140 is its exponent at roughness .6
+   (mix(220,3,rough^2)), a grey specular, and the same 512x256 studio gradient (sky, bright horizon, dark ground,
+   one warm sun) as an equirect reflection at a modest reflectivity. It is used by the sculpt body alone. */
+let sculptEnv=null;
+function envTex(){
+  if(sculptEnv)return sculptEnv;
+  const c=document.createElement("canvas");c.width=256;c.height=128;
+  const g=c.getContext("2d");
+  const grad=g.createLinearGradient(0,0,0,128);
+  grad.addColorStop(0,"#5d7fb0");grad.addColorStop(.42,"#c9d6e6");grad.addColorStop(.5,"#e8eef6");
+  grad.addColorStop(.56,"#8b8f97");grad.addColorStop(1,"#23262c");
+  g.fillStyle=grad;g.fillRect(0,0,256,128);
+  const sun=g.createRadialGradient(75,32,2,75,32,45);
+  sun.addColorStop(0,"#fffdf5");sun.addColorStop(.25,"#ffe9bd");sun.addColorStop(1,"rgba(255,235,200,0)");
+  g.fillStyle=sun;g.fillRect(0,0,256,128);
+  sculptEnv=new THREE.CanvasTexture(c);
+  sculptEnv.mapping=THREE.EquirectangularReflectionMapping;
+  sculptEnv.colorSpace=THREE.SRGBColorSpace;
+  return sculptEnv;
+}
 function build(o){
   const scl=o.userData.scl;
   const g=fillColours(fillGeometry(new THREE.BufferGeometry(),scl),scl);
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.62,metalness:0});
+  const mat=new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:140,specular:0x4f4f4f,
+    envMap:envTex(),reflectivity:.06,combine:THREE.MixOperation});
   const m=new THREE.Mesh(g,mat);
   scl.__body=m;
   m.castShadow=true;m.receiveShadow=true;

@@ -592,3 +592,41 @@ pixel: +55% at every size and language. Nothing clips: the brightest body pixel 
 so no carved edge blows out on a phone screen. The normal modelling view is untouched: the initial Modelling
 frame is pixel-identical between the live build and this one (max channel difference 0 over the whole 720x1600
 capture), which is expected, since every change is behind `Sculpt.set`.
+
+## Phase 7, second slice: the standalone's specular on the sculpt body
+
+The standalone kk sculpt draws its clay with Blinn-Phong and a small studio environment map, and that specular
+is what makes a shallow carved line show a light edge and a dark edge at the same time. kube's body used a
+MeshStandardMaterial, whose dielectric F0 is fixed at .04 and which had no environment here, so the same line
+read as a soft diffuse gradient only. Measured on the identical mesh, the identical camera and the same on-screen
+body size (240 px, from a body 300 px wide in kube's page and 219 px in the demo's stage): the demo's highlights
+reach p99 211 / max 251 where kube's stopped at 184 / 188.
+
+The body's material is now the standalone's: `MeshPhongMaterial` with the vertex colours kept, `shininess` 140 -
+the demo's exponent at roughness .6, `mix(220,3,rough^2)` - a grey specular (`0x4f4f4f`), and the demo's own
+512x256 studio gradient (sky #5d7fb0, bright horizon #e8eef6, ground #23262c, one warm sun) as an equirect
+reflection with `reflectivity` .06, `combine: MixOperation`. The texture is built once and used by this material
+only. Nothing else moved: not the renderer, not the tone mapping (ACES, exposure 1), not the shadows, not the
+room's lights, not the normal modelling view.
+
+Measured on the same panel pipeline as the slice above (object normalised to 240 px, circle radius 105 on the
+body, edge energy = mean absolute Laplacian):
+
+| | edge energy | mean | std | p99 | max |
+| --- | --- | --- | --- | --- | --- |
+| kube before the port | 1.50 | 124 | 42.2 | 184 | 188 |
+| kube now | 1.73 | 128 | 43.8 | 217 | 227 |
+| kk sculpt standalone | 1.51 | 118 | 39.6 | 211 | 251 |
+
+Against the pre-port build: edge energy +15%, p99 +18%, max +21%. Against the standalone: p99 is level (+3%),
+edge energy is higher (+15%), the brightest specular peaks 10% lower (227 against 251) because ACES compresses
+the top end and the demo's `pow(col,0.92)` does not, and the surface is 8% brighter on average - the broad
+highlight on the lit side is wider than the demo's. That is the remaining gap, and it is a character difference,
+not a detail difference.
+
+The normal modelling view is bit-identical to the live build: the only differing pixels in a 720x1600 capture of
+the initial Modelling frame are the FPS counter's digits (123 pixels in a 31x15 box); outside that box the
+maximum channel difference over the whole frame is 0.
+
+Not verified in this slice: how the body reads with a painted mask under the new material (the mask is still the
+same albedo mix), and whether the highlight swims while orbiting - both are visual checks that need a finger.
