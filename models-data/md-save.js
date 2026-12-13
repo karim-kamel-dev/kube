@@ -167,6 +167,28 @@ function ui(){
   $('kksvsh').onclick=()=>share();
   if(!SHARE_ON)$('kksvsh').style.display='none';
 }
+
+/* The restore prompt's sentence is written in the app's language here, and it follows a language change: left
+   to kube's translator it kept the English it was given at boot ("Autosaved work from 21:10 - restore it?")
+   inside an Arabic UI while its two buttons had already switched. The buttons keep their own translation. */
+let promptRec=null;
+function restorePromptText(r){
+  return Ls('💾 فيه شغل محفوظ تلقائياً من '+hhmm(r.t)+' — ترجعه؟',
+            '💾 Autosaved work from '+hhmm(r.t)+' — restore it?')
+}
+function paintPromptText(){
+  if(!promptRec)return;
+  const t=document.getElementById('kksvtoast');
+  if(!t||getComputedStyle(t).display==='none')return;
+  const sp=t.querySelector('span');
+  if(sp){sp.setAttribute('data-no-tr','1');sp.textContent=restorePromptText(promptRec)}
+}
+function restorePrompt(r){
+  promptRec=r;
+  toast(restorePromptText(r),0,[['رجّع',()=>{promptRec=null;restore(r)}],
+    ['جديد',()=>{promptRec=null;answerPrompt();seedLast();if(note)note.textContent='✨ مشهد جديد فاضي'}] ]);
+  paintPromptText();
+}
 function toast(msg,ms,actions){
   let t=$('kksvtoast');
   if(!t){t=document.createElement('div');t.id='kksvtoast';t.className='ku-card';
@@ -324,7 +346,7 @@ function restart(){if(iv)clearInterval(iv);iv=setInterval(save,gap)}
 async function boot(){
   const okdb=await open();
   ui();wrapSceneData();
-  try{window.addEventListener('kk-lang',stripLabels)}catch(e){}watchImports();wrapLoadRoom();wrapFileInput();
+  try{window.addEventListener('kk-lang',()=>{stripLabels();paintPromptText()})}catch(e){}watchImports();wrapLoadRoom();wrapFileInput();
   if(!okdb){if(note)note.textContent='⚠️ الحفظ التلقائي مقفول في المتصفح ده';return}
   const fromLink=await fromHash();
   const a=fromLink?[]:await all();
@@ -332,7 +354,7 @@ async function boot(){
   savedCount=a.length;stripLabels();
   if(a.length){
     const r=a[0];
-    setTimeout(()=>toast('💾 فيه شغل محفوظ تلقائياً من '+hhmm(r.t)+' — ترجعه؟',0,[['رجّع',()=>restore(r)],['جديد',()=>{answerPrompt();seedLast();if(note)note.textContent='✨ مشهد جديد فاضي'}]]),2200);
+    setTimeout(()=>restorePrompt(r),2200);
   }
   // The baseline is what is on screen now, never a stored copy: the screen shows the default scene until
   // the user takes a stored one. Seeded from the store (or left as '') the first tick read the screen as a

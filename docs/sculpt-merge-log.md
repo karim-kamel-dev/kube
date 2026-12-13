@@ -506,3 +506,16 @@ Measured at 360x800 with real input:
 Seen while checking the Arabic shot, outside this slice's scope: the boot restore toast keeps the English text
 it was given at boot ("Autosaved work from 21:10 — restore it?") after switching the app to Arabic, while its
 two buttons switch to «رجّع»/«جديد». That is kube's toast machinery, not the strip.
+
+## Phase 6, ninth slice: the restore prompt's sentence follows the language
+
+The boot prompt that offers a stored scene kept the English sentence it was built with ("Autosaved work from
+21:10 - restore it?") after the app was switched to Arabic, while its two buttons had already switched to
+«رجّع»/«جديد». It is now built through the same scoped two-language helper the save strip uses, its span opts
+out of the translator so it cannot be half-translated again, and it repaints on `kk-lang`. The two buttons keep
+their own translation and their actions; the record they act on is held so the prompt can be rebuilt.
+
+Measured at 360x800: on load in English the prompt reads "💾 Autosaved work from 21:13 — restore it?" with
+"Revert"/"New"; after switching the app to Arabic the same prompt reads «💾 فيه شغل محفوظ تلقائياً من 21:13 —
+ترجعه؟» with «رجّع»/«جديد»; tapping «رجّع» after the switch restores the scene (2 items, 1 sculpt body, 1,194
+masked vertices) and the confirmation reads «✅ رجعت نسخة 21:13».
