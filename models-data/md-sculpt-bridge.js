@@ -472,7 +472,7 @@ function exportScene(){
 // kk sculpt's own (its dab() in index.html), kept because the two apps have to feel the same under the
 // same hand.
 const B={draw:1,clay:1,pinch:1,crease:1,inflate:1,flatten:1,smooth:1,move:1,mask:1};
-const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0,dyn:1,detail:1,remeshRes:48};
+const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0,dyn:1,detail:1,remeshRes:48,decPct:50};
 let CELL=.16,spatial=null;
 
 function falloff(t){
@@ -1417,6 +1417,214 @@ function remesh(o,res){
     beforeVerts:srcPos.length/3,beforeTris:srcIdx.length/3};
 }
 
+/* ---------- decimate: fewer triangles, same shape ---------- */
+// Quadric error metrics, the standard collapse: every vertex carries the error quadric of the faces around
+// it, an edge costs the error at its midpoint, and the cheapest edge is collapsed until the triangle count
+// is where the user asked. A collapse that would turn a face inside out is refused, and a collapse that
+// leaves a vertex with fewer than three faces is refused too, so the surface stays closed.
+// Like a remesh it replaces the topology, so it bakes: the layers become the new base, the levels go, the
+// mask starts empty. One step.
+function quadricsOf(P,I,V){
+  const Q=new Float64Array(V*10);
+  const add=(v,a,b,c,d)=>{
+    const o=v*10;
+    Q[o]+=a*a;Q[o+1]+=a*b;Q[o+2]+=a*c;Q[o+3]+=a*d;
+    Q[o+4]+=b*b;Q[o+5]+=b*c;Q[o+6]+=b*d;
+    Q[o+7]+=c*c;Q[o+8]+=c*d;Q[o+9]+=d*d;
+  };
+  for(let f=0;f<I.length;f+=3){
+    const ia=I[f]*3,ib=I[f+1]*3,ic=I[f+2]*3;
+    const ax=P[ia],ay=P[ia+1],az=P[ia+2];
+    const ux=P[ib]-ax,uy=P[ib+1]-ay,uz=P[ib+2]-az;
+    const vx=P[ic]-ax,vy=P[ic+1]-ay,vz=P[ic+2]-az;
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    const len=Math.hypot(nx,ny,nz);
+    if(len<1e-12)continue;
+    nx/=len;ny/=len;nz/=len;
+    const d=-(nx*ax+ny*ay+nz*az);
+    add(I[f],nx,ny,nz,d);add(I[f+1],nx,ny,nz,d);add(I[f+2],nx,ny,nz,d);
+  }
+  return Q;
+}
+function quadErr(Q,a,b,x,y,z){
+  const o1=a*10,o2=b*10;
+  const q0=Q[o1]+Q[o2],q1=Q[o1+1]+Q[o2+1],q2=Q[o1+2]+Q[o2+2],q3=Q[o1+3]+Q[o2+3];
+  const q4=Q[o1+4]+Q[o2+4],q5=Q[o1+5]+Q[o2+5],q6=Q[o1+6]+Q[o2+6];
+  const q7=Q[o1+7]+Q[o2+7],q8=Q[o1+8]+Q[o2+8],q9=Q[o1+9]+Q[o2+9];
+  return q0*x*x+2*q1*x*y+2*q2*x*z+2*q3*x+q4*y*y+2*q5*y*z+2*q6*y+q7*z*z+2*q8*z+q9;
+}
+function decimate(o,targetTris){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl||!window.opsApi||!opsApi.pushCustom)return null;
+  const m=meshOf(o);
+  if(!m)return null;
+  const t0=performance.now();
+  const P=Float32Array.from(m.geometry.attributes.position.array);
+  const I=Int32Array.from(scl.idx);
+  const V=P.length/3,F=I.length/3;
+  const target=Math.max(8,Math.min(F-1,Math.round(targetTris)));
+  const vf=new Array(V);
+  for(let i=0;i<V;i++)vf[i]=[];
+  for(let f=0;f<F;f++){vf[I[f*3]].push(f);vf[I[f*3+1]].push(f);vf[I[f*3+2]].push(f)}
+  const dead=new Uint8Array(F),gone=new Uint8Array(V);
+  const Q=quadricsOf(P,I,V);
+  // a simple binary heap of edges, validated when popped: a vertex that has moved or died makes its old
+  // entries stale, and they are dropped then
+  const heap=[];
+  const push=(a,b)=>{
+    if(a>b){const t=a;a=b;b=t}
+    const mx=(P[a*3]+P[b*3])/2,my=(P[a*3+1]+P[b*3+1])/2,mz=(P[a*3+2]+P[b*3+2])/2;
+    const c=Math.max(0,quadErr(Q,a,b,mx,my,mz));
+    const e={a,b,c,mx,my,mz};
+    heap.push(e);
+    let i=heap.length-1;
+    while(i>0){const p=(i-1)>>1;if(heap[p].c<=heap[i].c)break;const t=heap[p];heap[p]=heap[i];heap[i]=t;i=p}
+  };
+  const pop=()=>{
+    if(!heap.length)return null;
+    const top=heap[0],last=heap.pop();
+    if(heap.length){heap[0]=last;let i=0;for(;;){
+      const l=i*2+1,r=l+1;let s=i;
+      if(l<heap.length&&heap[l].c<heap[s].c)s=l;
+      if(r<heap.length&&heap[r].c<heap[s].c)s=r;
+      if(s===i)break;const t=heap[s];heap[s]=heap[i];heap[i]=t;i=s;
+    }}
+    return top;
+  };
+  const seen=new Set();
+  for(let f=0;f<F;f++)for(let e=0;e<3;e++){
+    const a=I[f*3+e],b=I[f*3+(e+1)%3];
+    const k=a<b?a*4194304+b:b*4194304+a;
+    if(seen.has(k))continue;seen.add(k);push(a,b);
+  }
+  let tris=F;
+  const nrm=(a,b,c,out)=>{ // normal of the face, written into out
+    const ax=P[a*3],ay=P[a*3+1],az=P[a*3+2];
+    const ux=P[b*3]-ax,uy=P[b*3+1]-ay,uz=P[b*3+2]-az;
+    const vx=P[c*3]-ax,vy=P[c*3+1]-ay,vz=P[c*3+2]-az;
+    out[0]=uy*vz-uz*vy;out[1]=uz*vx-ux*vz;out[2]=ux*vy-uy*vx;
+    return out;
+  };
+  const n0=[0,0,0],n1=[0,0,0];
+  let mark=null,counted=null,markId=0;
+  let collapsed=0,refused=0;
+  while(tris>target){
+    const e=pop();
+    if(!e)break;
+    const a=e.a,b=e.b;
+    if(gone[a]||gone[b]){continue}
+    // the edge must still exist
+    let shared=0;
+    for(let k=0;k<vf[a].length;k++){
+      const f=vf[a][k];
+      if(dead[f])continue;
+      if(I[f*3]===b||I[f*3+1]===b||I[f*3+2]===b)shared++;
+    }
+    if(!shared)continue;
+    // link condition: a and b may only share the vertices of the faces they already share, or the collapse
+    // pinches the surface and leaves an edge with more than two faces on it
+    if(!mark||mark.length!==V){mark=new Int32Array(V);counted=new Int32Array(V);markId=0}
+    markId++;
+    for(let k=0;k<vf[a].length;k++){
+      const f=vf[a][k];
+      if(dead[f])continue;
+      mark[I[f*3]]=markId;mark[I[f*3+1]]=markId;mark[I[f*3+2]]=markId;
+    }
+    // each common neighbour counts once, however many faces b shares with it
+    let common=0;
+    for(let k=0;k<vf[b].length;k++){
+      const f=vf[b][k];
+      if(dead[f])continue;
+      for(let q=0;q<3;q++){
+        const w=I[f*3+q];
+        if(w!==b&&w!==a&&mark[w]===markId&&counted[w]!==markId){counted[w]=markId;common++}
+      }
+    }
+    // an interior edge has exactly the two opposite vertices in common; more means the collapse pinches
+    if(common!==shared){refused++;continue}
+    // the faces around a and b must survive the move without turning inside out. The move is judged with
+    // both ends at the midpoint - that is where the two vertices end up - and a face that names both of them
+    // is one of the faces that disappears, so it is not judged at all.
+    let ok=true;
+    const px=P[a*3],py=P[a*3+1],pz=P[a*3+2];
+    const qx=P[b*3],qy=P[b*3+1],qz=P[b*3+2];
+    const check=(v)=>{
+      for(let k=0;k<vf[v].length;k++){
+        const f=vf[v][k];
+        if(dead[f])continue;
+        const i0=I[f*3],i1=I[f*3+1],i2=I[f*3+2];
+        const hasA=i0===a||i1===a||i2===a,hasB=i0===b||i1===b||i2===b;
+        if(hasA&&hasB)continue;
+        nrm(i0,i1,i2,n0);
+        P[a*3]=e.mx;P[a*3+1]=e.my;P[a*3+2]=e.mz;
+        P[b*3]=e.mx;P[b*3+1]=e.my;P[b*3+2]=e.mz;
+        nrm(i0,i1,i2,n1);
+        P[a*3]=px;P[a*3+1]=py;P[a*3+2]=pz;
+        P[b*3]=qx;P[b*3+1]=qy;P[b*3+2]=qz;
+        const d=n0[0]*n1[0]+n0[1]*n1[1]+n0[2]*n1[2];
+        if(d<=0){ok=false;return}
+      }
+    };
+    check(a);if(ok)check(b);
+    if(!ok){refused++;continue}
+    // collapse b into a
+    P[a*3]=e.mx;P[a*3+1]=e.my;P[a*3+2]=e.mz;
+    for(let k=0;k<vf[b].length;k++){
+      const f=vf[b][k];
+      if(dead[f])continue;
+      let hits=0;
+      for(let q=0;q<3;q++)if(I[f*3+q]===b){I[f*3+q]=a;hits++}
+      if(hits>1){dead[f]=1;tris--;continue}
+      // a face that now names a twice is degenerate
+      if(I[f*3]===I[f*3+1]||I[f*3+1]===I[f*3+2]||I[f*3]===I[f*3+2]){dead[f]=1;tris--;continue}
+      vf[a].push(f);
+    }
+    vf[b].length=0;
+    gone[b]=1;
+    for(let q=0;q<10;q++)Q[a*10+q]+=Q[b*10+q];
+    collapsed++;
+    // the neighbours of a have new costs
+    const nb=new Set();
+    for(let k=0;k<vf[a].length;k++){
+      const f=vf[a][k];
+      if(dead[f])continue;
+      for(let q=0;q<3;q++){const w=I[f*3+q];if(w!==a)nb.add(w)}
+    }
+    nb.forEach(w=>{if(!gone[w])push(a,w)});
+    if(performance.now()-t0>8000)break;
+  }
+  // keep the vertices something still uses
+  const remap=new Int32Array(V).fill(-1);
+  const newPos=[],newIdx=[];
+  for(let f=0;f<F;f++){
+    if(dead[f])continue;
+    for(let q=0;q<3;q++){
+      const v=I[f*3+q];
+      if(remap[v]<0){remap[v]=newPos.length/3;newPos.push(P[v*3],P[v*3+1],P[v*3+2])}
+      newIdx.push(remap[v]);
+    }
+  }
+  if(newIdx.length<12)return {error:"التخفيف وصّل لأقل من شبكة صالحة"};
+  const base=new Float32Array(newPos),idx=new Uint32Array(newIdx);
+  const diag=meshDiagnose(base,idx);
+  const nV=base.length/3;
+  const before={base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
+  const after={base,idx,mask:new Float32Array(nV),
+    layers:[{n:"طبقة ١",d:new Float32Array(base.length),v:1,s:1}],mr:null,act:0};
+  const put=st=>{
+    scl.base=st.base;scl.idx=st.idx;scl.mask=st.mask;scl.layers=st.layers;scl.mr=st.mr||null;scl.act=st.act||0;
+    scl.__layG=null;
+    if(window.Hist){Hist.entry(posG(scl));scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)))}
+    rebuild(o);
+  };
+  put(after);
+  opsApi.pushCustom(o,()=>put(before),()=>put(after),base.byteLength);
+  syncDetail();
+  return {verts:nV,tris:diag.tris,boundary:diag.boundaryEdges,nonManifold:diag.nonManifoldEdges,
+    components:diag.components,collapsed,refused,ms:Math.round(performance.now()-t0),
+    beforeVerts:V,beforeTris:F,target:target};
+}
+
 /* ---------- sheets: the layers and the detail ---------- */
 // both sheets are fixed, opaque and closed by their own ✕, so neither pushes the panel around on a 360 px
 // screen. The shell places any card it finds with !important, so they state their place the same way.
@@ -1429,7 +1637,7 @@ function sheetBox(id){
    ["display","none"],["flex-direction","column"],["gap","4px"],["background","#0d1420fa"],
    ["border","1px solid #2a3648"],["border-radius","12px"],["padding","7px"],["box-shadow","0 10px 28px #000c"],
    ["direction","rtl"],["font","12px system-ui"],["color","#e9edf2"],["box-sizing","border-box"],
-   ["max-width","calc(100vw - 16px)"],["max-height","46vh"],["overflow","auto"]]
+   ["max-width","calc(100vw - 16px)"],["max-height","56vh"],["overflow","auto"]]
     .forEach(([k,v])=>d.style.setProperty(k,v,"important"));
   document.documentElement.appendChild(d);
   return d;
@@ -1559,8 +1767,47 @@ function syncDetail(){
     syncDetail();
   },";flex:1"));
   dsheet.appendChild(acts2);
+  // decimate: fewer triangles for the same shape
+  const dw=document.createElement("label");
+  dw.style.cssText="display:flex;align-items:center;gap:6px";
+  const dl=document.createElement("span");
+  dl.textContent="تخفيف لـ "+(ST.decPct||50)+"%";dl.style.cssText="flex:0 0 90px;color:#9fb0c6;font-size:11px";
+  const dr=document.createElement("input");
+  dr.type="range";dr.min=10;dr.max=90;dr.step=10;dr.value=ST.decPct||50;
+  dr.style.cssText="flex:1 1 0;min-width:0;height:22px";
+  dr.oninput=()=>{ST.decPct=+dr.value;dl.textContent="تخفيف لـ "+ST.decPct+"%"};
+  dw.appendChild(dl);dw.appendChild(dr);dsheet.appendChild(dw);
+  const acts3=document.createElement("div");
+  acts3.style.cssText="display:flex;gap:4px";
+  acts3.appendChild(lbtn("خفّف",()=>{
+    const t=Math.round((scl.idx.length/3)*(ST.decPct||50)/100);
+    const r=decimate(o,t);
+    if(r&&r.error){if(typeof toast==="function")toast(r.error)}
+    else if(r&&typeof toast==="function")toast("تخفيف: "+r.tris.toLocaleString()+" مثلث · "+r.verts.toLocaleString()+" رأس");
+    syncDetail();
+  },";flex:1"));
+  dsheet.appendChild(acts3);
+  // a rebuild of the topology does three separate things, so they are said as three separate lines
+  const warn=document.createElement("div");
+  warn.style.cssText="margin-top:2px;padding:5px 6px;border-radius:8px;background:#1a1520;border:1px solid #3a2b40;color:#e3c9d4;font-size:10px;line-height:1.5";
+  const wh=document.createElement("div");
+  wh.textContent="الريميش والتخفيف بيغيّروا الشبكة، فبيحصل الآتي:";
+  wh.style.cssText="font-weight:600;color:#f0c6d6;margin-bottom:2px";
+  warn.appendChild(wh);
+  [["الطبقات","بتتخبز في الشكل — تفضل طبقة واحدة فيها كل النحت"],
+   ["المستويات","بتتشال خالص — مفيش multires بعد كده، وتبدأ من جديد"],
+   ["الماسك","بيتفضى — الرؤوس الجديدة مش هي نفس الرؤوس"]].forEach(([k,v])=>{
+    const row=document.createElement("div");
+    const b=document.createElement("b");
+    b.textContent=k+": ";
+    b.style.color="#f0c6d6";
+    row.appendChild(b);
+    row.appendChild(document.createTextNode(v));
+    warn.appendChild(row);
+  });
+  dsheet.appendChild(warn);
   const note=document.createElement("div");
-  note.textContent="الريميش بيخبز الطبقات والمستويات والماسك في الشبكة الجديدة";
+  note.textContent="المستويات بتحتاج الطبقات مخبوزة الأول";
   note.style.cssText="color:#7f8ea6;font-size:10px";
   dsheet.appendChild(note);
 }
@@ -1621,7 +1868,7 @@ window.Scl={
   },
   sclToObj,sclFromObj,sclStrokeEnd,sclInvalidate,data:sclData,
   layerAdd,layerPick,layerVis,layerDel,layerBake,layerMerge,layerStrength,syncLayers,
-  refine,mrUp,mrDown,mrDrop,syncDetail,remesh,voxelQuads,meshDiagnose,
+  refine,mrUp,mrDown,mrDrop,syncDetail,remesh,decimate,voxelQuads,meshDiagnose,
   importScene,exportScene,
   // one dab at a local point, for a test or a script: the same path a finger takes
   dab:(o,p,R,strength,brush,delta)=>dab(o,p,R,strength,brush,delta),

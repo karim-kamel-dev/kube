@@ -126,7 +126,36 @@ moved the new vertices 0.0476 at most and 0.005 on average; volume 4.182 against
 scene reloads with the remeshed positions exactly (max delta 0).
 
 A remesh has nothing to do with the old topology, so it bakes: the layers collapse into the new base, the
-levels go, and the mask starts empty. The sheet says so before the hand presses it.
+levels go, and the mask starts empty. The sheet says those as three separate lines, because they are three
+separate effects and one sentence for all of them reads as one.
+
+## Phase 5, second slice: decimate
+
+`decimate(o,targetTris)` is quadric error collapse: every vertex carries the quadric of the faces around
+it, an edge costs the error at its midpoint, and the cheapest edge collapses until the triangle count is
+where the user asked. Two refusals keep the surface closed - a collapse that would turn a face inside out,
+and a collapse that breaks the link condition (a and b may share only the vertices of the faces they already
+share). It sits under the remesh row in the detail sheet: a "تخفيف لـ N%" slider (10-90, default 50) and a
+"خفّف" button.
+
+Measured on the same 42,434-vertex body (two layers, one level, a painted mask):
+
+| | before | 50% | 20% |
+| --- | --- | --- | --- |
+| triangles | 84,864 | 42,432 | 8,486 |
+| vertices | 42,434 | 21,218 | 4,245 |
+| collapses / refused | | 21,216 / 2,015 | / 1,575 |
+| boundary edges | 0 | 0 | 0 |
+| non-manifold edges | 0 | 0 | 0 |
+| pieces | 1 | 1 | 1 |
+| time | | 823 ms | 396 ms |
+
+Shape kept: mean radius 1.0005 before, 1.0007 after at 50% and 1.0005 at 20%.
+
+Undo restores the whole state, not just the counts: from a decimated body, undo brings back 2 layers with
+the same displacement sum (2.137), the level stack (cur 1 of 2 levels) and the mask (max 1, sum 230.53);
+redo returns to the decimated body with one baked layer, no levels and an empty mask. The same check passes
+for a remesh.
 
 ## Performance, measured in this harness
 
