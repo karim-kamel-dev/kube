@@ -52,6 +52,8 @@ function candidates(){
   const n=g.index?g.index.count:p.count;
   if(n/3<MIN_TRIS)return;
   if(x.userData.lod)return;
+  // a sculpt body's triangles are the ones the brush and the undo are written against
+  if(x.userData.scl||(x.parent&&x.parent.userData&&x.parent.userData.scl))return;
   out.push(x);
  })}catch(e){}});
  return out;

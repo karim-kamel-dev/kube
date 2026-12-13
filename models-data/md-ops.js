@@ -74,10 +74,12 @@ function trimBytes(){
 }
 // one sculpt stroke is one step. The body's vertices are the step, so the stroke hands its own entry in
 // and the object's other properties are recorded as they stand; gsnap never looks at a sculpt body.
-function pushSculpt(o,ent){
- if(!o||!ent||!ent.geo)return false;
+function pushSculpt(o,ents){
+ if(!o||!ents)return false;
+ const list=(Array.isArray(ents)?ents:[ents]).filter(e=>e&&e.geo);
+ if(!list.length)return false;
  const s=st(o)||{},t=Object.assign({},s);
- t.gs=[{m:null,geo:ent.geo,ent}];
+ t.gs=list.map(e=>({m:null,geo:e.geo,ent:e}));
  U.push({added:[],removed:[],ch:[{o,b:t,a:t,scl:1}]});
  if(U.length>(window.__undoMax||80))U.shift();
  trimBytes();R=[];ui();

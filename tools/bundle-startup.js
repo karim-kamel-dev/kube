@@ -33,6 +33,8 @@ const ORDER = [
   // LOD: a heavy body drawn far away is drawn coarser. The chain is built on idle; the simplifier
   // (vendor/meshopt_simplifier.js) is fetched only when a body is heavy enough to be worth one.
   "md-lod",
+  // the sculpt bridge: it reads Hist, opsApi, kkFurn, kkF32 and kkCam, so it comes after all of them
+  "md-sculpt-bridge",
 ];
 const MEMBERS = new Set(ORDER.map((n) => n + ".js"));
 
