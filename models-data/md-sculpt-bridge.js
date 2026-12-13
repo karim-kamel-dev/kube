@@ -2226,7 +2226,7 @@ window.Scl={
 // the entry point: one button, until the shell grows a sculpt workspace of its own
 (function boot(){
   const b=document.createElement("button");
-  b.id="sclbtn";
+  b.id="sclbtn";   // the shell hides this once it has its own entry in the bar (kk-steps)
   b.textContent="نحت";
   b.title="نحت";
   b.style.cssText="position:fixed;left:8px;top:150px;z-index:2147482000;width:56px;height:40px;border-radius:12px;border:1px solid #2a3648;background:#0d1420f8;color:#e9edf2;font:600 13px system-ui;display:flex;align-items:center;justify-content:center";
