@@ -62,6 +62,25 @@ were started; each level up is a linear midpoint split of the one below plus the
 level (`D[j]`), so going down drops vertices without losing what was sculpted on them and going up
 brings it back. Levels need the layers baked first (they refuse with a notice otherwise).
 
+## Fixed after the phase-4 review
+
+Three faults the screenshots caught, all of them real:
+
+- **The selection shell was never hidden after a level change.** kube draws a selected object under two pink
+  `MeshBasicMaterial` copies of its geometry, and it makes them children of the *body mesh*, not of the
+  object, so `o.children` never contained them. Left on, the copies (still the old, coarser geometry) fought
+  the body for the same pixels and the surface read as a dust of pink dashes. `shell()` now walks the whole
+  subtree, and a per-frame guard keeps them away while the hand is sculpting, because kube re-creates them
+  whenever it re-selects the object.
+- **A level change replaced the body mesh and its geometry.** Anything that had cached them - kube's shell,
+  the raycast tree - went stale. A level now fills the geometry that is already there (`fillGeometry` +
+  `fillColours`), so the mesh, its material and its geometry keep their identity.
+- **The sheets could not open at all.** Their `display` was set with `!important` and toggled without it, so
+  the important `none` always won. `toggleSheet` sets and clears it the same way.
+
+The panels and sheets are anchored at the bottom (`bottom:74px`), above the shell's own bar, so the body
+stays visible above them while a sheet is open.
+
 ## Decisions, with reasons
 
 - **The marker is `userData.sculpt`, not `userData.shape`.** `shape` is kube's parametric shape name,

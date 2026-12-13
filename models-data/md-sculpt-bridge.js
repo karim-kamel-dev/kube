@@ -61,9 +61,16 @@ function maskToColour(o){
   paintColours(scl,a.array);a.needsUpdate=true;
 }
 function meshOf(o){
-  let m=null;
-  try{o.traverse(x=>{if(!m&&x.isMesh&&x.geometry&&x.geometry.attributes&&x.geometry.attributes.position)m=x})}catch(e){}
-  return m;
+  const scl=o&&o.userData&&o.userData.scl;
+  if(scl&&scl.__body&&scl.__body.parent)return scl.__body;
+  let m=null,best=null;
+  try{o.traverse(x=>{
+    if(!x.isMesh||!x.geometry||!x.geometry.attributes||!x.geometry.attributes.position)return;
+    if(!m)m=x;
+    // a sculpt body carries its own vertex colours; the selection shell's copies do not
+    if(!best&&x.geometry.attributes.color&&x.userData.lit)best=x;
+  })}catch(e){}
+  return best||m;
 }
 // vertex -> incident faces, vertex -> neighbours: what a brush needs to rebuild the normals of the
 // vertices it touched and nothing else
@@ -120,10 +127,8 @@ function allNormals(scl,pos,nor){
 
 /* ---------- the object ---------- */
 
-function build(o){
-  const scl=o.userData.scl;
+function fillGeometry(g,scl){
   const V=scl.base.length/3;
-  const g=new THREE.BufferGeometry();
   const pos=new Float32Array(V*3);
   dispInto(scl,pos);
   const nor=new Float32Array(V*3);
@@ -132,17 +137,27 @@ function build(o){
   g.setAttribute("normal",new THREE.BufferAttribute(nor,3));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(scl.idx),1));
   g.computeBoundingSphere();g.computeBoundingBox();
-  // the mask is a per-vertex number the brushes read. It is shown through the mesh's own vertex colours:
-  // three draws those natively, so the body keeps kube's lighting and materials and needs no second pass
-  // or a patched shader (a patched MeshStandardMaterial compiled to a program that never carried the
-  // attribute - measured, 7 programs and not one with the varying).
+  return g;
+}
+// the mask is a per-vertex number the brushes read. It is shown through the mesh's own vertex colours:
+// three draws those natively, so the body keeps kube's lighting and materials and needs no second pass
+// or a patched shader (a patched MeshStandardMaterial compiled to a program that never carried the
+// attribute - measured, 7 programs and not one with the varying).
+function fillColours(g,scl){
+  const V=scl.base.length/3;
   const mask=scl.mask&&scl.mask.length===V?new Float32Array(scl.mask):new Float32Array(V);
   scl.mask=mask;
   const col=new Float32Array(V*3);
   paintColours(scl,col);
   g.setAttribute("color",new THREE.BufferAttribute(col,3));
+  return g;
+}
+function build(o){
+  const scl=o.userData.scl;
+  const g=fillColours(fillGeometry(new THREE.BufferGeometry(),scl),scl);
   const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.78,metalness:0});
   const m=new THREE.Mesh(g,mat);
+  scl.__body=m;
   m.castShadow=true;m.receiveShadow=true;
   // the viewport's solid mode swaps every mesh to a flat grey material (md-vmode's swap); a body that
   // carries its own colours - the mask lives in them - is left alone, the way a light's marker is
@@ -325,6 +340,10 @@ function sclInvalidate(o){
   g.computeBoundingSphere();g.computeBoundingBox();
   try{if(g.boundsTree)g.boundsTree=null}catch(e){}
   scl.__spatial=null;
+  // kube draws a selected object under two pink copies of its geometry (renderOrder 4 and 6). They are put
+  // away while the hand is sculpting, and anything that rebuilds the body - a level, a layer step, an undo -
+  // has to put them away again or they fight the body for the same pixels
+  if(ST.on&&ST.obj===o)shell(o,1);
 }
 // kube draws a selected object under a pink selection shell (two MeshBasicMaterial copies of the same
 // geometry at renderOrder 4 and 6). It hides the body it is meant to point at, and with it the mask's
@@ -332,13 +351,15 @@ function sclInvalidate(o){
 function shell(o,on){
   const body=meshOf(o);
   if(!body)return;
-  o.children.forEach(c=>{
+  // the copies are children of the body mesh, not of the object, so this walks the whole subtree
+  o.traverse(c=>{
     if(!c.isMesh||c===body)return;
     if(on){if(c.__sclVis===undefined)c.__sclVis=c.visible;c.visible=false}
     else if(c.__sclVis!==undefined){c.visible=c.__sclVis;delete c.__sclVis}
   });
 }
 window.sclAfterGeom=function(o){try{sclInvalidate(o);shell(o,!!ST.on&&ST.obj===o)}catch(e){}};
+
 
 /* ---------- save and load, in the same commit as the scene ---------- */
 function sclData(o){
@@ -947,11 +968,16 @@ function mrSetCur(scl,t){if(scl.mr)scl.mr.cur=Math.max(0,Math.min(t,scl.mr.I.len
 function rebuild(o){
   const scl=o.userData.scl;
   scl.__obj=o;
-  const old=meshOf(o),oldG=old&&old.geometry;
   scl.__posG=null;scl.__layG=null;scl.__topo=null;scl.__spatial=null;
   scl.mask=scl.mask&&scl.mask.length===scl.base.length/3?new Float32Array(scl.mask):new Float32Array(scl.base.length/3);
-  build(o);
-  if(old){try{o.remove(old);oldG.dispose()}catch(e){}}
+  const body=scl.__body&&scl.__body.parent?scl.__body:null;
+  // the body keeps its mesh and its geometry: kube's selection outline and anything else that cached them
+  // then sees the new arrays instead of a mesh that is no longer in the scene
+  if(body)fillColours(fillGeometry(body.geometry,scl),scl);
+  else build(o);
+  // kube's selection outline is rebuilt for the new geometry first, and put away after: the outline is two
+  // pink copies of the body, and left on they fight it for the same pixels
+  if(body&&typeof select==="function")try{select(o)}catch(e){}
   sclInvalidate(o);
 }
 function mrGo(o,t){
@@ -1038,9 +1064,9 @@ function ui(){
   // for these five brushes it has its own English for the same words ("Extrude" for a move brush). The
   // panel is Arabic and stays Arabic.
   d.setAttribute("data-no-tr","1");
-  d.style.cssText="position:fixed;left:8px;right:8px;top:198px;z-index:2147483000;display:none;flex-direction:column;gap:5px;background:#0d1420f8;border:1px solid #2a3648;border-radius:12px;padding:7px;direction:rtl;font:12px system-ui;color:#e9edf2";
+  d.style.cssText="position:fixed;left:8px;right:8px;bottom:74px;z-index:2147483000;display:none;flex-direction:column;gap:5px;background:#0d1420f8;border:1px solid #2a3648;border-radius:12px;padding:7px;direction:rtl;font:12px system-ui;color:#e9edf2";
   // the shell places any card it finds with !important, so the panel states its own place the same way
-  [["position","fixed"],["top","198px"],["bottom","auto"],["left","8px"],["right","8px"],["z-index","2147483000"],
+  [["position","fixed"],["top","auto"],["bottom","74px"],["left","8px"],["right","8px"],["z-index","2147483000"],
    ["background","#0d1420f8"],["border","1px solid #2a3648"],["border-radius","12px"],["padding","7px"],
    ["box-shadow","0 10px 28px #000a"],["direction","rtl"],
    ["box-sizing","border-box"],["max-width","calc(100vw - 16px)"],["overflow","hidden"]]
@@ -1092,10 +1118,10 @@ function ui(){
   x.onclick=()=>setSculpt(0);
   const ly=document.createElement("button");
   ly.textContent="طبقات";ly.style.cssText="flex:0 0 62px;height:34px;border-radius:9px;border:1px solid #3a4560;background:#141c2a;color:#c9d6e8;font:600 11px system-ui";
-  ly.onclick=()=>{const sh=layersSheet();sh.style.display=sh.style.display==="none"?"flex":"none";syncLayers()};
+  ly.onclick=()=>toggleSheet(layersSheet(),syncLayers);
   const dt=document.createElement("button");
   dt.textContent="تفاصيل";dt.style.cssText="flex:0 0 62px;height:34px;border-radius:9px;border:1px solid #3a4560;background:#141c2a;color:#c9d6e8;font:600 11px system-ui";
-  dt.onclick=()=>{const sh=detailSheet();sh.style.display=sh.style.display==="none"?"flex":"none";syncDetail()};
+  dt.onclick=()=>toggleSheet(detailSheet(),syncDetail);
   foot.appendChild(u);foot.appendChild(ly);foot.appendChild(dt);foot.appendChild(x);d.appendChild(foot);
   document.body.appendChild(d);
   panel=d;
@@ -1109,11 +1135,11 @@ function sheetBox(id){
   const d=document.createElement("div");
   d.id=id;
   d.setAttribute("data-no-tr","1");
-  [["position","fixed"],["top","198px"],["bottom","auto"],["left","8px"],["right","8px"],["z-index","2147483001"],
+  [["position","fixed"],["top","auto"],["bottom","74px"],["left","8px"],["right","8px"],["z-index","2147483001"],
    ["display","none"],["flex-direction","column"],["gap","4px"],["background","#0d1420fa"],
    ["border","1px solid #2a3648"],["border-radius","12px"],["padding","7px"],["box-shadow","0 10px 28px #000c"],
    ["direction","rtl"],["font","12px system-ui"],["color","#e9edf2"],["box-sizing","border-box"],
-   ["max-width","calc(100vw - 16px)"],["max-height","54vh"],["overflow","auto"]]
+   ["max-width","calc(100vw - 16px)"],["max-height","46vh"],["overflow","auto"]]
     .forEach(([k,v])=>d.style.setProperty(k,v,"important"));
   document.body.appendChild(d);
   return d;
@@ -1133,6 +1159,12 @@ function sheetHead(d,title){
   head.appendChild(t);
   head.appendChild(lbtn("✕",()=>{d.style.setProperty("display","none","important")},";flex:0 0 34px"));
   d.appendChild(head);
+}
+// the display is set with !important too, so toggling it has to be done the same way or the sheet never shows
+function toggleSheet(sh,fill){
+  const open=sh.style.getPropertyValue("display")==="flex";
+  sh.style.setProperty("display",open?"none":"flex","important");
+  if(!open&&fill)fill();
 }
 function layersSheet(){if(!sheet)sheet=sheetBox("scllay");return sheet}
 function detailSheet(){if(!dsheet)dsheet=sheetBox("scldet");return dsheet}
@@ -1270,6 +1302,18 @@ window.Scl={
   dab:(o,p,R,strength,brush,delta)=>dab(o,p,R,strength,brush,delta),
   icosphere
 };
+// kube's selection shell is two pink copies of the body, and it is put back whenever the app re-selects the
+// object - after a level change, an undo, a click. Hiding it once is not enough: while the hand is sculpting
+// the copies are kept away every frame, or they fight the body for the same pixels and the surface reads as
+// a dust of pink dashes. Three children at most, so this costs nothing.
+(function shellGuard(){
+  requestAnimationFrame(shellGuard);
+  if(!ST.on||!ST.obj)return;
+  const o=ST.obj,scl=o.userData&&o.userData.scl;
+  if(!scl)return;
+  const body=scl.__body;
+  o.traverse(c=>{if(c!==body&&c.isMesh&&c.visible)c.visible=false});
+})();
 // the entry point: one button, until the shell grows a sculpt workspace of its own
 (function boot(){
   const b=document.createElement("button");
