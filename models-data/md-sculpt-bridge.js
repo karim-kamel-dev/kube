@@ -2182,6 +2182,9 @@ function setSculpt(on){
     if(!o){const ic=icosphere(5);o=makeScl({base:ic.base,idx:ic.idx,layers:null},"كرة");o.position.set(0,1.05,0);try{opsApi.resync()}catch(e){}}
     ST.obj=o;ST.mesh=meshOf(o);ST.on=1;ST.pointers=0;ST.stroke=null;
     d.style.display="flex";paint();
+    // sculpt is its own workspace: the shell's step row is for the other tools, and behind this panel it
+    // showed as a row of half-cut chips in the 18 px gap above the bar
+    document.documentElement.classList.add("scl-on");
     try{select(o)}catch(e){}
     shell(o,1);
     return o;
@@ -2190,6 +2193,7 @@ function setSculpt(on){
   if(ST.obj)shell(ST.obj,0);
   ST.on=0;ST.obj=null;ST.stroke=null;ST.pointers=0;
   if(d)d.style.display="none";
+  document.documentElement.classList.remove("scl-on");
   return null;
 }
 window.Scl={

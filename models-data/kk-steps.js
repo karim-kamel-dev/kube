@@ -78,6 +78,8 @@
   '  height:'+STEP+'px;padding:0 6px;display:flex;align-items:center;gap:6px;z-index:91;',
   '  background:rgba(11,12,14,.88);border-top:1px solid rgba(255,255,255,.07);box-sizing:border-box}',
   '#ks-step.hide{display:none!important}',
+  /* the sculpt workspace brings its own panel, which sits where this row sits */
+  'html.scl-on #ks-step{display:none!important}',
   /* the material step adds a second line above the nav row instead of replacing it */
   '#ks-step.mat2{height:calc('+(STEP*2+GAP)+'px + env(safe-area-inset-bottom));align-items:flex-start;padding-top:3px}',
   /* snap + axis lock sit on their own line above the size fields (item 7) */

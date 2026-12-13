@@ -318,3 +318,13 @@ next hash, so one run is never enough). Then `npm test` (9/9) and `npx eslint mo
 
 The browser harness is `test/sculpt-phase4.js`; its header says how to run it. It drives the real page
 in headless Chrome with swiftshader and prints the numbers the phase was accepted on.
+
+## Phase 6, first slice: sculpt is a workspace in the shell
+
+The way in used to be a button the bridge floated over the viewport. It is now a button in the shell's own bar
+(kk-steps), next to the layers button, drawn with the same 44 px frame and the same `on` highlight, and the
+floating one is hidden once the bar has its own. So there is one entry point and it says whether the hand is
+in sculpt mode. Measured at 360x800 and 412x915 with real taps: the bar shows «نحت», a tap enters sculpt mode
+(panel 507-726 above a bar at 744; 622-841 above a bar at 859), a second tap leaves it, and the button's `on`
+state follows both. While sculpt mode is on, the shell's step row is hidden: behind the panel it showed as a
+row of half-cut chips in the 18 px gap above the bar.
