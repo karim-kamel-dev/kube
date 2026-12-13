@@ -38,6 +38,23 @@ function dispInto(scl,target){
   scl.layers.forEach(L=>{if(L.v===0)return;const d=L.d;for(let i=0;i<n;i++)t[i]+=d[i]});
   return t;
 }
+// the body's colours: the clay it is made of, pulled toward a cold blue where the mask covers it
+function paintColours(scl,col){
+  const m=scl.mask,n=col.length/3;
+  for(let i=0;i<n;i++){
+    const k=m?Math.min(1,m[i]):0;
+    col[i*3]  =.80*(1-k)+.22*k;
+    col[i*3+1]=.75*(1-k)+.34*k;
+    col[i*3+2]=.68*(1-k)+.58*k;
+  }
+  return col;
+}
+function maskToColour(o){
+  const scl=o&&o.userData&&o.userData.scl;if(!scl)return;
+  const m=meshOf(o);if(!m)return;
+  const a=m.geometry.attributes.color;if(!a)return;
+  paintColours(scl,a.array);a.needsUpdate=true;
+}
 function meshOf(o){
   let m=null;
   try{o.traverse(x=>{if(!m&&x.isMesh&&x.geometry&&x.geometry.attributes&&x.geometry.attributes.position)m=x})}catch(e){}
@@ -110,8 +127,21 @@ function build(o){
   g.setAttribute("normal",new THREE.BufferAttribute(nor,3));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(scl.idx),1));
   g.computeBoundingSphere();g.computeBoundingBox();
-  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xcdbfae,roughness:.78,metalness:0}));
+  // the mask is a per-vertex number the brushes read. It is shown through the mesh's own vertex colours:
+  // three draws those natively, so the body keeps kube's lighting and materials and needs no second pass
+  // or a patched shader (a patched MeshStandardMaterial compiled to a program that never carried the
+  // attribute - measured, 7 programs and not one with the varying).
+  const mask=scl.mask&&scl.mask.length===V?new Float32Array(scl.mask):new Float32Array(V);
+  scl.mask=mask;
+  const col=new Float32Array(V*3);
+  paintColours(scl,col);
+  g.setAttribute("color",new THREE.BufferAttribute(col,3));
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.78,metalness:0});
+  const m=new THREE.Mesh(g,mat);
   m.castShadow=true;m.receiveShadow=true;
+  // the viewport's solid mode swaps every mesh to a flat grey material (md-vmode's swap); a body that
+  // carries its own colours - the mask lives in them - is left alone, the way a light's marker is
+  m.userData.lit=1;
   o.add(m);
   // the history's baseline for this body: without it the first stroke would be the baseline and would have
   // no step to undo
@@ -123,6 +153,10 @@ function build(o){
 function posG(scl){
   if(!scl.__posG){const m=meshOf(scl.__obj);scl.__posG={uuid:scl.uid+":pos",attributes:{position:{array:m?m.geometry.attributes.position.array:null,needsUpdate:false}}}}
   return scl.__posG;
+}
+function maskG(scl){
+  if(!scl.__maskG)scl.__maskG={uuid:scl.uid+":mask",attributes:{position:{array:scl.mask,needsUpdate:false}}};
+  return scl.__maskG;
 }
 function layG(scl,i){
   const L=scl.layers[i];if(!L)return null;
@@ -144,8 +178,12 @@ function makeScl(data,name){
   const F=furn();if(F)F.add(G);
   items().push(G);
   build(G);
+  // a body built while sculpt mode is on (a scene opened, an import, a new sphere) becomes the one the
+  // hand sculpts: the old target is a body that is no longer in the scene
+  if(ST.on){ST.obj=G;ST.mesh=meshOf(G)}
   if(window.select)select(G);
   if(window.opsApi)try{opsApi.resync()}catch(e){}
+  if(ST.on&&ST.obj===G)shell(G,1);
   return G;
 }
 
@@ -259,8 +297,11 @@ function sclStrokeEnd(o){
   const scl=o&&o.userData&&o.userData.scl;
   if(!scl||!window.Hist||!window.opsApi)return false;
   const m=meshOf(o);if(!m)return false;
-  const ents=[Hist.entry(posG(scl)),Hist.entry(layG(scl,scl.act))].filter(Boolean);
+  let ents=[Hist.entry(posG(scl)),Hist.entry(layG(scl,scl.act))];
+  if(scl.mask)ents.push(Hist.entry(maskG(scl)));
+  ents=ents.filter(Boolean);
   if(!ents.length)return false;
+  shell(o,!!ST.on);
   return !!opsApi.pushSculpt(o,ents);
 }
 
@@ -275,11 +316,24 @@ function sclInvalidate(o){
   g.attributes.position.needsUpdate=true;
   allNormals(scl,pos,nor);
   g.attributes.normal.needsUpdate=true;
+  maskToColour(o);
   g.computeBoundingSphere();g.computeBoundingBox();
   try{if(g.boundsTree)g.boundsTree=null}catch(e){}
   scl.__spatial=null;
 }
-window.sclAfterGeom=function(o){try{sclInvalidate(o)}catch(e){}};
+// kube draws a selected object under a pink selection shell (two MeshBasicMaterial copies of the same
+// geometry at renderOrder 4 and 6). It hides the body it is meant to point at, and with it the mask's
+// colours, so while the hand is sculpting the shell is put away and comes back on the way out.
+function shell(o,on){
+  const body=meshOf(o);
+  if(!body)return;
+  o.children.forEach(c=>{
+    if(!c.isMesh||c===body)return;
+    if(on){if(c.__sclVis===undefined)c.__sclVis=c.visible;c.visible=false}
+    else if(c.__sclVis!==undefined){c.visible=c.__sclVis;delete c.__sclVis}
+  });
+}
+window.sclAfterGeom=function(o){try{sclInvalidate(o);shell(o,!!ST.on&&ST.obj===o)}catch(e){}};
 
 /* ---------- save and load, in the same commit as the scene ---------- */
 function sclData(o){
@@ -288,7 +342,7 @@ function sclData(o){
     base:kkF32.pack(scl.base),
     idx:kkF32.packIdx(scl.idx),
     layers:scl.layers.map(L=>({n:L.n,d:kkF32.pack(L.d),v:L.v})),
-    mask:scl.mask?kkF32.pack(scl.mask):null,
+    mask:(scl.mask&&scl.mask.some(v=>v>0))?kkF32.pack(scl.mask):null,
     act:scl.act
   };
 }
@@ -342,7 +396,10 @@ function exportScene(){
 }
 
 /* ---------- the brushes ---------- */
-const B={draw:1,inflate:1,flatten:1,smooth:1,move:1};
+// seven brushes plus the mask. The maths of draw, clay, pinch, crease, inflate, flatten and smooth is
+// kk sculpt's own (its dab() in index.html), kept because the two apps have to feel the same under the
+// same hand.
+const B={draw:1,clay:1,pinch:1,crease:1,inflate:1,flatten:1,smooth:1,move:1,mask:1};
 const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0};
 let CELL=.16,spatial=null;
 
@@ -390,7 +447,7 @@ function dab(o,P,R,strength,brush,delta){
   const g=m.geometry,pos=g.attributes.position.array,nor=g.attributes.normal.array;
   const T=topo(scl),layer=scl.layers[scl.act]||scl.layers[0];
   const list=candidates(scl,pos,P,R),R2=R*R;
-  const touched=[];
+  const touched=[],f0=[];
   let ax=0,ay=0,az=0,cx=0,cy=0,cz=0,tw=0;
   const sel=[];
   for(let q=0;q<list.length;q++){
@@ -398,9 +455,9 @@ function dab(o,P,R,strength,brush,delta){
     if(dx>R||dx<-R||dy>R||dy<-R||dz>R||dz<-R)continue;
     const d2=dx*dx+dy*dy+dz*dz;if(d2>=R2)continue;
     const f=falloff(Math.sqrt(d2)/R);if(f<=0)continue;
-    const w=scl.mask?f*(1-scl.mask[i]):f;
+    const w=brush==="mask"?f:f*(1-scl.mask[i]);
     if(w<=1e-5)continue;
-    sel.push(i);touched.push(w);
+    sel.push(i);touched.push(w);f0.push(f);
     ax+=nor[i*3]*f;ay+=nor[i*3+1]*f;az+=nor[i*3+2]*f;
     cx+=pos[i*3]*w;cy+=pos[i*3+1]*w;cz+=pos[i*3+2]*w;tw+=w;
   }
@@ -408,13 +465,25 @@ function dab(o,P,R,strength,brush,delta){
   const l=Math.hypot(ax,ay,az)||1,nx=ax/l,ny=ay/l,nz=az/l;
   if(tw>1e-6){cx/=tw;cy/=tw;cz/=tw}else{cx=P[0];cy=P[1];cz=P[2]}
   const s=Math.max(.05,strength);
+  const unit=R*s;
   for(let q=0;q<n;q++){
     const i=sel[q],w=touched[q],b=i*3;
     switch(brush){
-      case "draw":{const k=R*.06*w*s;layer.d[b]+=nx*k;layer.d[b+1]+=ny*k;layer.d[b+2]+=nz*k;break}
-      case "inflate":{const k=R*.07*w*s;layer.d[b]+=nor[b]*k;layer.d[b+1]+=nor[b+1]*k;layer.d[b+2]+=nor[b+2]*k;break}
+      case "draw":{const k=unit*.06*w;layer.d[b]+=nx*k;layer.d[b+1]+=ny*k;layer.d[b+2]+=nz*k;break}
+      case "clay":{
+        // a fixed offset from the brush plane, not the surface normal: it fills and builds up
+        const dist=(pos[b]-cx)*nx+(pos[b+1]-cy)*ny+(pos[b+2]-cz)*nz;
+        const dl=unit*.07-dist;
+        if(dl>0){const k=dl*w*.2;layer.d[b]+=nx*k;layer.d[b+1]+=ny*k;layer.d[b+2]+=nz*k}
+        break}
+      case "inflate":{const k=unit*.07*w;layer.d[b]+=nor[b]*k;layer.d[b+1]+=nor[b+1]*k;layer.d[b+2]+=nor[b+2]*k;break}
       case "flatten":{const d=(pos[b]-cx)*nx+(pos[b+1]-cy)*ny+(pos[b+2]-cz)*nz;const k=d*w*Math.min(1,s*.7);
         layer.d[b]-=nx*k;layer.d[b+1]-=ny*k;layer.d[b+2]-=nz*k;break}
+      case "pinch":{const dx=cx-pos[b],dy=cy-pos[b+1],dz=cz-pos[b+2],dn=dx*nx+dy*ny+dz*nz;
+        const k=w*s*.07;layer.d[b]+=(dx-nx*dn)*k;layer.d[b+1]+=(dy-ny*dn)*k;layer.d[b+2]+=(dz-nz*dn)*k;break}
+      case "crease":{const dx=cx-pos[b],dy=cy-pos[b+1],dz=cz-pos[b+2],dn=dx*nx+dy*ny+dz*nz;
+        const k=w*s*.09;layer.d[b]+=(dx-nx*dn)*k;layer.d[b+1]+=(dy-ny*dn)*k;layer.d[b+2]+=(dz-nz*dn)*k;
+        const m=-unit*.03*w;layer.d[b]+=nx*m;layer.d[b+1]+=ny*m;layer.d[b+2]+=nz*m;break}
       case "smooth":{
         let sx=0,sy=0,sz=0,c=0;
         for(let j=T.nbrOff[i];j<T.nbrOff[i+1];j++){const u=T.nbrIdx[j];sx+=pos[u*3];sy+=pos[u*3+1];sz+=pos[u*3+2];c++}
@@ -425,6 +494,11 @@ function dab(o,P,R,strength,brush,delta){
         if(!delta)break;
         const k=Math.min(1,w*1.2);
         layer.d[b]+=delta[0]*k;layer.d[b+1]+=delta[1]*k;layer.d[b+2]+=delta[2]*k;break}
+      case "mask":{
+        // the mask does not move anything: it records how much of the brush reached this vertex, and
+        // every other brush multiplies its own weight by (1 - mask)
+        scl.mask[i]=Math.max(0,Math.min(1,scl.mask[i]+f0[q]*s*.45));
+        break}
     }
   }
   // the displayed positions are base + every layer, so the touched vertices are recomputed from the layers
@@ -437,6 +511,7 @@ function dab(o,P,R,strength,brush,delta){
   g.attributes.position.needsUpdate=true;
   normalsFor(scl,pos,nor,sel,n);
   g.attributes.normal.needsUpdate=true;
+  if(brush==="mask")maskToColour(o);
   try{if(g.boundsTree)g.boundsTree=null}catch(e){}
   if(spatial&&spatial.scl===scl){for(let q=0;q<n;q++)spatial.put(sel[q])}
   return n;
@@ -457,6 +532,13 @@ function hitOf(o,e){
   const scale=(o.scale.x+o.scale.y+o.scale.z)/3||1;
   return {p:[local.x,local.y,local.z],R:Math.max(.002,ST.radius*wpp/scale),point:h.point.clone()};
 }
+// a light touch is a light stroke: the pen and the finger report pressure, a mouse reports 0.5 while
+// its button is down and nothing when it is not, so a missing value is a full-strength stroke
+function pressOf(e){
+  const p=typeof e.pressure==="number"?e.pressure:0;
+  if(!p||!isFinite(p))return 1;
+  return Math.max(.15,Math.min(1.4,.35+.65*p));
+}
 function strokeStart(o,e){
   const h=hitOf(o,e);if(!h)return false;
   const scl=o.userData.scl;
@@ -464,7 +546,8 @@ function strokeStart(o,e){
     baseLayer:Float32Array.from(scl.layers[scl.act].d),moved:0,dabs:0,lastScreen:{x:e.clientX,y:e.clientY}};
   ST.obj=o;ST.mesh=meshOf(o);
   const st=ST.stroke;
-  st.moved=dab(o,h.p,h.R,ST.strength,ST.brush,null);st.dabs=1;
+  st.press=pressOf(e);
+  st.moved=dab(o,h.p,h.R,ST.strength*st.press,ST.brush,null);st.dabs=1;
   st.last=h.p;st.lastR=h.R;
   return true;
 }
@@ -479,7 +562,8 @@ function strokeMove(e){
   // spacing: a dab every fraction of the radius, so a fast drag is a line and not a dotted row
   const d=Math.hypot(h.p[0]-st.last[0],h.p[1]-st.last[1],h.p[2]-st.last[2]);
   if(ST.brush!=="move"&&d<Math.max(h.R*.18,.001))return;
-  const n=dab(st.o,h.p,Math.max(h.R,st.lastR*.85),ST.strength,ST.brush,delta);
+  const press=pressOf(e);
+  const n=dab(st.o,h.p,Math.max(h.R,st.lastR*.85),ST.strength*press,ST.brush,delta);
   st.moved+=n;st.dabs++;
   st.last=h.p;st.lastR=h.R;
   st.lastScreen={x:e.clientX,y:e.clientY};
@@ -531,7 +615,8 @@ window.addEventListener("pointerup",endStroke,true);
 window.addEventListener("pointercancel",endStroke,true);
 
 /* ---------- the panel ---------- */
-const BR=[["draw","رفع"],["inflate","نفخ"],["flatten","تسوية"],["smooth","تنعيم"],["move","سحب"]];
+const BR=[["draw","رفع"],["clay","طين"],["inflate","نفخ"],["flatten","تسوية"],
+          ["smooth","تنعيم"],["pinch","ضغط"],["crease","تجعيد"],["move","سحب"],["mask","ماسك"]];
 let panel=null;
 function ui(){
   if(panel)return panel;
@@ -548,16 +633,31 @@ function ui(){
    ["box-shadow","0 10px 28px #000a"],["direction","rtl"],
    ["box-sizing","border-box"],["max-width","calc(100vw - 16px)"],["overflow","hidden"]]
     .forEach(([k,v])=>d.style.setProperty(k,v,"important"));
-  const row=document.createElement("div");
-  row.style.cssText="display:flex;gap:4px;flex-wrap:nowrap";
-  BR.forEach(([k,label])=>{
+  const mkRow=(list)=>{
+    const row=document.createElement("div");
+    row.style.cssText="display:flex;gap:4px;flex-wrap:nowrap;width:100%;box-sizing:border-box";
+    list.forEach(([k,label])=>{
+      const b=document.createElement("button");
+      b.textContent=label;b.dataset.b=k;
+      b.style.cssText="flex:1 1 0;min-width:0;height:32px;padding:0 2px;border-radius:9px;border:1px solid #2f3a4c;background:#182231;color:#e9edf2;font:600 11px system-ui;white-space:nowrap";
+      b.onclick=()=>{ST.brush=k;paint()};
+      row.appendChild(b);
+    });
+    d.appendChild(row);
+  };
+  mkRow(BR.slice(0,4));
+  mkRow(BR.slice(4,8));
+  const mrow=document.createElement("div");
+  mrow.style.cssText="display:flex;gap:4px;width:100%;box-sizing:border-box";
+  const mb=(label,fn)=>{
     const b=document.createElement("button");
-    b.textContent=label;b.dataset.b=k;
-    b.style.cssText="flex:1 1 0;min-width:0;height:34px;padding:0 2px;border-radius:9px;border:1px solid #2f3a4c;background:#182231;color:#e9edf2;font:600 11px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-    b.onclick=()=>{ST.brush=k;paint()};
-    row.appendChild(b);
-  });
-  d.appendChild(row);
+    b.textContent=label;
+    b.style.cssText="flex:1 1 0;min-width:0;height:28px;border-radius:8px;border:1px solid #3a4560;background:#141c2a;color:#c9d6e8;font:600 11px system-ui";
+    b.onclick=fn;mrow.appendChild(b);
+  };
+  mb("امسح الماسك",()=>clearMask(0));
+  mb("اعكس الماسك",()=>clearMask(1));
+  d.appendChild(mrow);
   // one slider a row: two side by side did not fit a 360 px screen and the second one was cut at the edge
   const mk=(label,min,max,val,on)=>{
     const w=document.createElement("label");
@@ -583,6 +683,18 @@ function ui(){
   panel=d;
   return d;
 }
+// the mask's two actions: wipe it, or swap what is masked for what is not. Both are one undo step.
+function clearMask(invert){
+  const o=ST.obj;
+  if(!o||!o.userData.scl)return false;
+  const scl=o.userData.scl,m=meshOf(o);
+  const before=scl.mask.slice();
+  if(invert){for(let i=0;i<scl.mask.length;i++)scl.mask[i]=1-scl.mask[i]}
+  else scl.mask.fill(0);
+  maskToColour(o);
+  if(window.Hist&&window.opsApi)opsApi.pushSculpt(o,[Hist.entry(maskG(scl))]);
+  return before.length>0;
+}
 function paint(){
   if(!panel)return;
   [...panel.querySelectorAll("button[data-b]")].forEach(b=>{
@@ -604,9 +716,11 @@ function setSculpt(on){
     ST.obj=o;ST.mesh=meshOf(o);ST.on=1;ST.pointers=0;ST.stroke=null;
     d.style.display="flex";paint();
     try{select(o)}catch(e){}
+    shell(o,1);
     return o;
   }
   strokeAbort();
+  if(ST.obj)shell(ST.obj,0);
   ST.on=0;ST.obj=null;ST.stroke=null;ST.pointers=0;
   if(d)d.style.display="none";
   return null;
@@ -642,5 +756,5 @@ window.Scl={
   b.onclick=()=>window.Scl.toggle();
   document.body.appendChild(b);
 })();
-try{window.kuT&&kuT.add({en:{"نحت":"Sculpt","رفع":"Draw","نفخ":"Inflate","تسوية":"Flatten","تنعيم":"Smooth","سحب":"Move","حجم":"Size","قوة":"Strength","خلصت":"Done","منحوت":"Sculpted","كرة":"Sphere","طبقة ١":"Layer 1","طبقة ":"Layer "}})}catch(e){}
+try{window.kuT&&kuT.add({en:{"نحت":"Sculpt","رفع":"Draw","نفخ":"Inflate","تسوية":"Flatten","طين":"Clay","تنعيم":"Smooth","ضغط":"Pinch","تجعيد":"Crease","سحب":"Move","ماسك":"Mask","امسح الماسك":"Clear mask","اعكس الماسك":"Invert mask","حجم":"Size","قوة":"Strength","خلصت":"Done","منحوت":"Sculpted","كرة":"Sphere","طبقة ١":"Layer 1","طبقة ":"Layer "}})}catch(e){}
 })();
