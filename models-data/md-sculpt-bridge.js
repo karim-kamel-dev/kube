@@ -1062,6 +1062,28 @@ function mrDrop(o){
 }
 
 
+/* ---------- the way in from the app's own Create step ----------
+   The shell moves #rs-grid into its step row, so a button added there is a button in the Create step, laid out
+   like the app's own shape buttons and reachable exactly where a shape is. It is not a second path: it calls
+   the same setSculpt the bar's entry calls. */
+function addCreateEntry(){
+  const g=document.getElementById("rs-grid");
+  if(!g){setTimeout(addCreateEntry,300);return}
+  if(document.getElementById("sclnew"))return;
+  const b=document.createElement("button");
+  b.id="sclnew";b.type="button";b.setAttribute("data-no-tr","1");
+  const label=()=>{b.textContent=curLang()==="ar"?"نحت":"Sculpt"};
+  label();
+  window.addEventListener("kk-lang",label);
+  b.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();try{setSculpt(1)}catch(e){}});
+  // first in the row: last would sit past the right edge of a 360 px screen, behind a scroll
+  g.insertBefore(b,g.firstChild);
+  // the app rebuilds this grid when it switches steps; put the button back rather than lose the way in
+  new MutationObserver(()=>{if(!document.getElementById("sclnew")&&g.isConnected)g.insertBefore(b,g.firstChild)})
+    .observe(g,{childList:true});
+}
+setTimeout(addCreateEntry,600);
+
 /* ---------- language ----------
    kube's own translator rewrites Arabic into the app's language, and for these words it picks its own
    English ("Extrude" for a move brush), so the sculpt surfaces opt out of it and carry both languages

@@ -429,3 +429,27 @@ The overlap in the earlier screenshot was the Create sheet showing through: the 
 opaque (`#0d1420f8`), and bright icons behind them read as another panel underneath. They are fully opaque now
 (`#0d1420`). Nothing moved: at 360 the panel is 523-668 with the step row 686-742 and the bar at 744; at 412
 the panel is 638-783, the row 801-857 and the bar 859.
+
+## Phase 6, sixth slice: the Create step carries sculpt, and kube's manual save paths hold a sculpt body
+
+The way in from the app's own Create step is a button added to `#rs-grid`, first in the row so it is on screen
+at 360 without a scroll (last position measured x=1533, off the screen), labelled «نحت» in Arabic and "Sculpt"
+in English, and calling the same `setSculpt` the bar's entry calls - one state path, not a second one. The
+shell moves that grid into its step row, so the button is a chip in the Create step. The app rebuilds the grid
+when it switches steps, so a MutationObserver puts the button back instead of losing the way in.
+
+Measured with real touch at 360x800, in a disposable scene:
+
+- the Create chip (x=34 in the step row): a tap enters sculpt mode and makes the body (2 items, 1 body);
+- a mask stroke, then nine seconds with no manual call: autosave wrote its records;
+- the manual save bar lives behind the app's «⋯» button (fourth icon in `#rs-top`); opened by touch it shows at
+  (30,61,313,100) - before that its container `#rs-pop-more` is `display:none` and its rect is 0x0;
+- «⤓ Download a copy» by touch wrote `room.json` (794 KB); loading that file back through the app's own `#lf`
+  input returned the body with its layer and its 1,148 masked vertices;
+- «🕘 Versions» by touch opened the stored list (10 rows); the newest row's button, which reads "Revert" in
+  English, restored the scene from a fresh reload (0 bodies) back to 1 body, 1 layer, 1,148 masked vertices;
+- the chip reads «نحت» after switching the app to Arabic.
+
+Wording gap in the app's own save UI (not sculpt's, and not to be fixed by editing the shared dictionary): the
+versions header reads "🕘 Versions المحفوظة (آخر 16 from this session + 4 From اللي قبلها)" - kube's translator
+only covers part of that sentence, so the English build shows a half-translated line.
