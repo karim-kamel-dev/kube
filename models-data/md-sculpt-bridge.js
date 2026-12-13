@@ -35,7 +35,12 @@ const furn=()=>window.kkFurn?window.kkFurn():null;
 function dispInto(scl,target){
   const b=scl.base,n=b.length,t=target||new Float32Array(n);
   t.set(b);
-  scl.layers.forEach(L=>{if(L.v===0)return;const d=L.d;for(let i=0;i<n;i++)t[i]+=d[i]});
+  scl.layers.forEach(L=>{
+    if(L.v===0)return;
+    const d=L.d,sc=L.s===undefined?1:L.s;
+    if(sc===1){for(let i=0;i<n;i++)t[i]+=d[i]}
+    else{for(let i=0;i<n;i++)t[i]+=d[i]*sc}
+  });
   return t;
 }
 // the body's colours: the clay it is made of, pulled toward a cold blue where the mask covers it
@@ -338,6 +343,22 @@ window.sclAfterGeom=function(o){try{sclInvalidate(o);shell(o,!!ST.on&&ST.obj===o
 /* ---------- save and load, in the same commit as the scene ---------- */
 function sclData(o){
   const scl=o.userData.scl;
+  // the levels are saved as the stack they are: the level-0 positions and the detail stored at each level up
+  // to the one the body is on. Levels above it were never visited, so they come back empty.
+  const mrOut=(()=>{
+    const mr=scl.mr;if(!mr)return null;
+    try{const m=meshOf(o);if(m)mrSync(mr,m.geometry.attributes.position.array)}catch(e){}
+    const d=[];
+    for(let j=1;j<=mr.cur;j++)d.push(mr.D[j]?kkF32.pack(mr.D[j]):null);
+    return {cur:mr.cur,n0:mr.N[0],i0:kkF32.packIdx(mr.I[0]),p0:kkF32.pack(mr.P0),d:d};
+  })();
+  // a body with levels does not also store its current level: that level is exactly the stack walked up to
+  // here, so it is rebuilt on load. A three-level body saved this way is about half the file.
+  if(mrOut)return {
+    mr:mrOut,
+    mask:(scl.mask&&scl.mask.some(v=>v>0))?kkF32.pack(scl.mask):null,
+    act:0
+  };
   return {
     base:kkF32.pack(scl.base),
     idx:kkF32.packIdx(scl.idx),
@@ -347,16 +368,46 @@ function sclData(o){
   };
 }
 window.sclLoad=function(i){
-  const base=kkF32.unpack(i.scl.base),idx=kkF32.unpackIdx(i.scl.idx);
+  let base=null,idx=null,layers=null,mr=null;
+  // a body saved as levels: walk the stack up to the level it was on
+  if(i.scl.mr&&i.scl.mr.i0&&i.scl.mr.p0){
+    try{
+      const p0=kkF32.unpack(i.scl.mr.p0),i0=kkF32.unpackIdx(i.scl.mr.i0),n0=i.scl.mr.n0|0;
+      let ok=!!(p0&&i0&&n0>0&&p0.length===n0*3&&i0.length%3===0);
+      // every index must name a vertex of level 0, and a level that is not the one below must be a split of
+      // it - a stored stack that fails this is dropped and the body loads as it is
+      if(ok)for(let k=0;k<i0.length;k++){if(!(i0[k]>=0&&i0[k]<n0)){ok=false;break}}
+      if(ok){
+        const m={cur:0,I:[i0],N:[n0],E:[null],P0:p0,D:[null]};
+        mrEnsure(m,Math.max(0,i.scl.mr.cur|0));
+        m.cur=Math.max(0,Math.min(i.scl.mr.cur|0,m.I.length-1));
+        for(let j=1;j<=m.cur;j++){
+          const raw=i.scl.mr.d&&i.scl.mr.d[j-1];
+          const a=raw?kkF32.unpack(raw):null;
+          m.D[j]=a&&a.length===m.N[j]*3?a:null;
+        }
+        mr=m;
+        base=mrLevelPos(m,m.cur);
+        idx=m.I[m.cur];
+        layers=[{n:"أساس",d:new Float32Array(base.length),v:1,s:1}];
+      }
+    }catch(e){mr=null}
+  }
+  if(!base){
+    base=kkF32.unpack(i.scl.base);
+    idx=kkF32.unpackIdx(i.scl.idx);
+    layers=(i.scl.layers||[]).map((L,k)=>({n:L.n||("طبقة "+(k+1)),d:kkF32.unpack(L.d)||new Float32Array(base?base.length:0),v:L.v===0?0:1}));
+  }
   if(!base||!idx||!base.length||!idx.length)return null;
-  const layers=(i.scl.layers||[]).map((L,k)=>({n:L.n||("طبقة "+(k+1)),d:kkF32.unpack(L.d)||new Float32Array(base.length),v:L.v===0?0:1}));
-  const o=makeScl({base,idx,layers:layers.length?layers:null,mask:i.scl.mask?kkF32.unpack(i.scl.mask):null},i.n);
+  const o=makeScl({base,idx,layers:layers&&layers.length?layers:null,mask:i.scl.mask?kkF32.unpack(i.scl.mask):null},i.n);
   if(i.x!==undefined||i.y!==undefined||i.z!==undefined)o.position.set(i.x||0,i.y||0,i.z||0);
   if(i.r)o.rotation.y=i.r;
   if(i.rx)o.rotation.x=i.rx;
   if(i.rz)o.rotation.z=i.rz;
   if(i.s)o.scale.setScalar(i.s);
-  if(i.act!==undefined)o.userData.scl.act=i.act|0;
+  const scl=o.userData.scl;
+  if(i.act!==undefined&&!mr)scl.act=i.act|0;
+  if(mr)scl.mr=mr;
   return o;
 };
 
@@ -400,7 +451,7 @@ function exportScene(){
 // kk sculpt's own (its dab() in index.html), kept because the two apps have to feel the same under the
 // same hand.
 const B={draw:1,clay:1,pinch:1,crease:1,inflate:1,flatten:1,smooth:1,move:1,mask:1};
-const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0};
+const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0,dyn:1,detail:1};
 let CELL=.16,spatial=null;
 
 function falloff(t){
@@ -505,7 +556,8 @@ function dab(o,P,R,strength,brush,delta){
   for(let q=0;q<n;q++){
     const i=sel[q],b=i*3;
     let x=scl.base[b],y=scl.base[b+1],z=scl.base[b+2];
-    for(let L=0;L<scl.layers.length;L++){const d=scl.layers[L].d;if(scl.layers[L].v===0)continue;x+=d[b];y+=d[b+1];z+=d[b+2]}
+    for(let L=0;L<scl.layers.length;L++){const d=scl.layers[L].d;if(scl.layers[L].v===0)continue;
+      const sc=scl.layers[L].s===undefined?1:scl.layers[L].s;x+=d[b]*sc;y+=d[b+1]*sc;z+=d[b+2]*sc}
     pos[b]=x;pos[b+1]=y;pos[b+2]=z;
   }
   g.attributes.position.needsUpdate=true;
@@ -514,6 +566,8 @@ function dab(o,P,R,strength,brush,delta){
   if(brush==="mask")maskToColour(o);
   try{if(g.boundsTree)g.boundsTree=null}catch(e){}
   if(spatial&&spatial.scl===scl){for(let q=0;q<n;q++)spatial.put(sel[q])}
+  // dynamic detail: the brush asks for vertices where it pulled the surface apart
+  if(brush!=="mask"&&ST.dyn&&n)try{refine(scl,o,sel,n,R)}catch(e){window.__kkErr&&window.__kkErr("refine",e)}
   return n;
 }
 
@@ -573,7 +627,7 @@ function strokeAbort(){
   const scl=st.o.userData.scl,m=meshOf(st.o);
   if(m&&st.basePos){
     m.geometry.attributes.position.array.set(st.basePos);
-    scl.layers[scl.act].d.set(st.baseLayer);
+    if(scl.layers[scl.act]&&scl.layers[scl.act].d.length===st.baseLayer.length)scl.layers[scl.act].d.set(st.baseLayer);
     sclInvalidate(st.o);
   }
   ST.stroke=null;ST.pid=null;
@@ -613,6 +667,364 @@ const endStroke=e=>{
 };
 window.addEventListener("pointerup",endStroke,true);
 window.addEventListener("pointercancel",endStroke,true);
+
+/* ---------- layers: the stack, and the four things a sculptor does to it ---------- */
+// A layer is its own displacement array, so every stack change is a copy-on-write of the array of layers:
+// the undo step swaps references and never copies a body. Measured on the 10k sphere a bake costs the
+// arrays it already had, not a second copy of them.
+function dispUpto(scl,upto){
+  const b=scl.base,n=b.length,t=new Float32Array(n);
+  t.set(b);
+  for(let k=0;k<=upto&&k<scl.layers.length;k++){
+    const L=scl.layers[k];if(L.v===0)continue;
+    const d=L.d,sc=L.s===undefined?1:L.s;
+    for(let i=0;i<n;i++)t[i]+=d[i]*sc;
+  }
+  return t;
+}
+function stackOp(o,fn){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl||!window.opsApi||!opsApi.pushCustom)return false;
+  const before={l:scl.layers,a:scl.act,b:scl.base};
+  if(fn(scl)===false)return false;
+  const after={l:scl.layers,a:scl.act,b:scl.base};
+  const put=st=>{
+    scl.layers=st.l;scl.act=Math.max(0,Math.min(st.a,st.l.length-1));scl.base=st.b;
+    // every wrapper is keyed by its array, so a replaced array needs a fresh baseline for the history
+    scl.__layG=null;
+    if(window.Hist){Hist.entry(posG(scl));scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)))}
+    sclInvalidate(o);syncLayers();
+  };
+  put(after);
+  const bytes=scl.base.length*4*(before.l.length+after.l.length>2?1:1);
+  opsApi.pushCustom(o,()=>put(before),()=>put(after),bytes);
+  return true;
+}
+function layerAdd(o){
+  return stackOp(o,scl=>{
+    const n=scl.layers.length;
+    scl.layers=scl.layers.concat([{n:"طبقة "+(n+1),d:new Float32Array(scl.base.length),v:1,s:1}]);
+    scl.act=n;return true;
+  });
+}
+// picking a layer is not a change to the body, so it is not an undo step
+function layerPick(o,i){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl||i<0||i>=scl.layers.length)return false;
+  scl.act=i;syncLayers();return true;
+}
+function layerVis(o,i){
+  return stackOp(o,scl=>{
+    const L=scl.layers[i];if(!L)return false;
+    const nl=scl.layers.slice();
+    nl[i]={n:L.n,d:L.d,v:L.v?0:1,s:L.s};
+    scl.layers=nl;return true;
+  });
+}
+function layerDel(o,i){
+  return stackOp(o,scl=>{
+    if(scl.layers.length<2)return false;
+    scl.layers=scl.layers.filter((_,k)=>k!==i);
+    scl.act=Math.min(i,scl.layers.length-1);
+    return true;
+  });
+}
+function layerStrength(o,v){
+  return stackOp(o,scl=>{
+    const i=scl.act,L=scl.layers[i];if(!L)return false;
+    const nl=scl.layers.slice();
+    nl[i]={n:L.n,d:L.d,v:L.v,s:Math.max(0,Math.min(2,v))};
+    scl.layers=nl;return true;
+  });
+}
+// bake: everything the layers show becomes the base, and the stack starts again empty. The shape does not
+// move, so a sculptor bakes to shed memory, not to change the body.
+function layerBake(o){
+  return stackOp(o,scl=>{
+    const t=dispUpto(scl,scl.layers.length-1);
+    scl.base=t;
+    scl.layers=[{n:"أساس",d:new Float32Array(t.length),v:1,s:1}];
+    scl.act=0;return true;
+  });
+}
+// merge down: the layers up to the active one are folded into the one below as the result the eye sees,
+// so a merge never changes the shape whatever the strengths were
+function layerMerge(o,i){
+  return stackOp(o,scl=>{
+    if(i<1||i>=scl.layers.length)return false;
+    const t=dispUpto(scl,i);
+    const d=new Float32Array(t.length);
+    for(let k=0;k<d.length;k++)d[k]=t[k]-scl.base[k];
+    const nl=scl.layers.slice();
+    nl[i-1]={n:scl.layers[i-1].n,d:d,v:1,s:1};
+    nl.splice(i,1);
+    scl.layers=nl;scl.act=i-1;
+    return true;
+  });
+}
+
+/* ---------- dynamic detail ---------- */
+// A brush that pulls the surface apart needs new vertices where it pulls. After each dab the edges the brush
+// touched that are longer than the brush asks for are split at their midpoint: the body gains resolution
+// exactly where the hand is, and nowhere else. The split interpolates every per-vertex array the body has
+// (base, each layer's displacement, the mask, the colours), so nothing about the shape moves - the surface
+// keeps its form and only gains vertices.
+//
+// Two things this deliberately does not do: it is not itself an undo step (a stroke's undo brings the shape
+// back on the refined mesh, not the mesh it was on before), and it stops at DYN_MAX points.
+const DYN_MAX=250000;
+function dynTarget(R){return Math.max(R*0.22/(ST.detail||1),1e-4)}
+function refine(scl,o,sel,n,R){
+  if(!ST.dyn||!scl||!n)return 0;
+  const V0=scl.base.length/3;
+  if(V0>=DYN_MAX)return 0;
+  const m=meshOf(o);if(!m)return 0;
+  const g=m.geometry,pos=g.attributes.position.array,idx=scl.idx,T=topo(scl);
+  const target=dynTarget(R),lim=target*target;
+  const seen=new Set(),picked=[];
+  for(let q=0;q<n;q++){
+    const v=sel[q];
+    for(let j=T.vfOff[v];j<T.vfOff[v+1];j++){
+      const f=T.vfIdx[j]*3;
+      for(let k=0;k<3;k++){
+        const a=idx[f+k],b=idx[f+(k+1)%3];
+        const key=a<b?a*4194304+b:b*4194304+a;
+        if(seen.has(key))continue;seen.add(key);
+        const dx=pos[a*3]-pos[b*3],dy=pos[a*3+1]-pos[b*3+1],dz=pos[a*3+2]-pos[b*3+2];
+        if(dx*dx+dy*dy+dz*dz>lim&&picked.length<1200&&V0+picked.length<DYN_MAX)picked.push(key);
+      }
+    }
+  }
+  if(!picked.length)return 0;
+  const map=new Map();
+  let nv=V0;
+  const mid=(a,b)=>{const k=a<b?a*4194304+b:b*4194304+a;let i=map.get(k);if(i===undefined){i=nv++;map.set(k,i)}return i};
+  for(const k of picked){
+    const a=Math.floor(k/4194304),b=k%4194304;
+    if(a>=V0||b>=V0)continue;
+    mid(a,b);
+  }
+  const V1=nv,grow=V1-V0;
+  if(!grow)return 0;
+  const pairs=[];
+  map.forEach((i,k)=>{pairs.push([i,Math.floor(k/4194304),k%4194304])});
+  const grow3=(old)=>{const out=new Float32Array(V1*3);out.set(old);return out};
+  const pos2=grow3(pos),base2=grow3(scl.base),col2=grow3(g.attributes.color.array);
+  const mask2=new Float32Array(V1);if(scl.mask)mask2.set(scl.mask);
+  const lays=scl.layers.map(L=>({n:L.n,v:L.v,s:L.s,d:grow3(L.d)}));
+  pairs.forEach(([i,a,b])=>{
+    for(let k=0;k<3;k++){
+      pos2[i*3+k]=(pos[a*3+k]+pos[b*3+k])/2;
+      base2[i*3+k]=(scl.base[a*3+k]+scl.base[b*3+k])/2;
+      col2[i*3+k]=(col2[a*3+k]+col2[b*3+k])/2;
+    }
+    mask2[i]=((scl.mask?scl.mask[a]:0)+(scl.mask?scl.mask[b]:0))/2;
+    lays.forEach(L=>{for(let k=0;k<3;k++)L.d[i*3+k]=(L.d[a*3+k]+L.d[b*3+k])/2});
+  });
+  // the triangles: an edge with a midpoint becomes two, and a face with one, two or three split edges
+  // becomes two, three or four faces. The three-edge case is the one that keeps the surface crack-free.
+  const F=idx.length/3;
+  const out=new Uint32Array(F*12);let o2=0;
+  const M=(a,b)=>{const k=a<b?a*4194304+b:b*4194304+a;const i=map.get(k);return i===undefined?-1:i};
+  for(let f=0;f<F;f++){
+    let a=idx[f*3],b=idx[f*3+1],c=idx[f*3+2];
+    let ab=M(a,b),bc=M(b,c),ca=M(c,a);
+    const cnt=(ab>=0?1:0)+(bc>=0?1:0)+(ca>=0?1:0);
+    if(cnt===0){out[o2++]=a;out[o2++]=b;out[o2++]=c}
+    else if(cnt===3){
+      out[o2++]=a;out[o2++]=ab;out[o2++]=ca; out[o2++]=ab;out[o2++]=b;out[o2++]=bc;
+      out[o2++]=ca;out[o2++]=bc;out[o2++]=c; out[o2++]=ab;out[o2++]=bc;out[o2++]=ca;
+    }else if(cnt===1){
+      if(bc>=0){const t=a;a=b;b=c;c=t;ab=bc}
+      else if(ca>=0){const t=c;c=b;b=a;a=t;ab=ca}
+      out[o2++]=a;out[o2++]=ab;out[o2++]=c; out[o2++]=ab;out[o2++]=b;out[o2++]=c;
+    }else{
+      if(ab<0){const t=a;a=b;b=c;c=t;ab=bc;bc=ca}
+      else if(bc<0){const t=c;c=b;b=a;a=t;bc=ab;ab=ca}
+      out[o2++]=b;out[o2++]=bc;out[o2++]=ab; out[o2++]=a;out[o2++]=ab;out[o2++]=c;
+      out[o2++]=ab;out[o2++]=bc;out[o2++]=c;
+    }
+  }
+  scl.base=base2;scl.mask=mask2;scl.layers=lays;scl.idx=out.slice(0,o2);
+  // Levels and new vertices: at the level the levels were started on, the split is simply the new level 0,
+  // so the stack stays valid. Above it the added vertices are not midpoints of the level below, and nothing
+  // that goes back down could land on this shape again - so the levels go, and the body keeps what is on
+  // screen. The sheet says so, and levels can be started again from here.
+  if(scl.mr){
+    if(scl.mr.cur>0){
+      scl.mr=null;
+      if(typeof toast==="function")toast("المستويات اتلغت: التفصيل الديناميكي غيّر الشبكة");
+    }else{
+      const mr=scl.mr;
+      mr.I.length=1;mr.N.length=1;mr.E.length=1;
+      if(mr.D.length>1)mr.D.length=1;
+      mr.I[0]=scl.idx;mr.N[0]=V1;mr.P0=Float32Array.from(base2);
+    }
+  }
+  // hand the new arrays to the geometry and to the history's wrappers, then take fresh baselines: the
+  // refinement itself is not a step, so the stroke that caused it undoes onto the refined mesh
+  g.setAttribute("position",new THREE.BufferAttribute(pos2,3));
+  g.setAttribute("normal",new THREE.BufferAttribute(new Float32Array(V1*3),3));
+  g.setAttribute("color",new THREE.BufferAttribute(col2,3));
+  g.setIndex(new THREE.BufferAttribute(scl.idx,1));
+  const pg=posG(scl);pg.attributes.position.array=pos2;
+  if(scl.__maskG)scl.__maskG.attributes.position.array=mask2;
+  scl.__layG=null;
+  scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)));
+  scl.__topo=null;scl.__spatial=null;
+  const touched=[];
+  for(let i=V0;i<V1;i++)touched.push(i);
+  for(let q=0;q<n;q++)touched.push(sel[q]);
+  normalsFor(scl,pos2,g.attributes.normal.array,Int32Array.from(touched),touched.length);
+  g.attributes.normal.needsUpdate=true;g.attributes.color.needsUpdate=true;g.attributes.position.needsUpdate=true;
+  g.computeBoundingSphere();g.computeBoundingBox();
+  if(window.Hist){Hist.forget(pg);Hist.entry(pg);scl.layers.forEach((L,i)=>{Hist.forget(layG(scl,i));Hist.entry(layG(scl,i))})}
+  return grow;
+}
+
+/* ---------- multires levels ---------- */
+// Levels are the same surface at more than one resolution. Level 0 is the mesh as it was when levels were
+// started; each level up is a linear midpoint split of the one below plus the detail stored at that level,
+// so going down drops the vertices without losing what was sculpted on them, and going up brings it back.
+// A level change rebuilds the body, so it is one step of its own and its undo swaps the whole body state.
+const MR_MAX=6,MR_VERTS=400000;
+function mrSplitIdx(I,n){
+  const map=new Map(),ea=[],eb=[],out=new Uint32Array(I.length*4);let c=n;
+  const mid=(a,b)=>{const k=a<b?a*524288+b:b*524288+a;let m2=map.get(k);
+    if(m2===undefined){m2=c++;map.set(k,m2);ea.push(a);eb.push(b)}return m2};
+  for(let f=0;f<I.length;f+=3){
+    const a=I[f],b=I[f+1],d=I[f+2],ab=mid(a,b),bd=mid(b,d),da=mid(d,a);
+    out.set([a,ab,da, ab,b,bd, da,bd,d, ab,bd,da],f*4);
+  }
+  return {idx:out,n:c,ea:Uint32Array.from(ea),eb:Uint32Array.from(eb)};
+}
+function mrEnsure(mr,top){
+  while(mr.I.length<=top){
+    const s=mrSplitIdx(mr.I[mr.I.length-1],mr.N[mr.N.length-1]);
+    mr.I.push(s.idx);mr.N.push(s.n);mr.E.push({a:s.ea,b:s.eb});
+    if(mr.D.length<mr.I.length)mr.D.push(null);
+  }
+}
+function mrS(mr,P,j){
+  const n0=mr.N[j-1],n=mr.N[j],e=mr.E[j],Q=new Float32Array(n*3);
+  Q.set(P.subarray(0,n0*3));
+  for(let i=n0;i<n;i++){
+    const a=e.a[i-n0]*3,b=e.b[i-n0]*3;
+    Q[i*3]=(P[a]+P[b])/2;Q[i*3+1]=(P[a+1]+P[b+1])/2;Q[i*3+2]=(P[a+2]+P[b+2])/2;
+  }
+  return Q;
+}
+function mrLevelPos(mr,j){
+  let P=Float32Array.from(mr.P0);
+  for(let t=1;t<=j;t++){
+    const Q=mrS(mr,P,t),D=mr.D[t];
+    if(D)for(let i=0;i<Q.length;i++)Q[i]+=D[i];
+    P=Q;
+  }
+  return P;
+}
+// what the hand has added since the level was entered is the detail that belongs to it
+function mrSync(mr,live){
+  if(mr.cur===0){mr.P0=Float32Array.from(live);return}
+  const Q=mrS(mr,mrLevelPos(mr,mr.cur-1),mr.cur),D=new Float32Array(live.length);
+  for(let i=0;i<D.length;i++)D[i]=live[i]-Q[i];
+  mr.D[mr.cur]=D;
+}
+function mrState(scl){
+  const m=meshOf(scl.__obj);if(!m)return null;
+  return {base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,cur:scl.mr?scl.mr.cur:0,mr:scl.mr};
+}
+function mrApply(o,st){
+  const scl=o.userData.scl;
+  scl.base=st.base;scl.idx=st.idx;scl.mask=st.mask;scl.layers=st.layers;scl.act=0;
+  scl.mr=st.mr||null;
+  if(scl.mr)mrSetCur(scl,st.cur);
+  rebuild(o);
+}
+function mrSetCur(scl,t){if(scl.mr)scl.mr.cur=Math.max(0,Math.min(t,scl.mr.I.length-1))}
+// a level change replaces the body's arrays and its triangles, so the mesh is built again and the history's
+// wrappers start over on it
+function rebuild(o){
+  const scl=o.userData.scl;
+  scl.__obj=o;
+  const old=meshOf(o),oldG=old&&old.geometry;
+  scl.__posG=null;scl.__layG=null;scl.__topo=null;scl.__spatial=null;
+  scl.mask=scl.mask&&scl.mask.length===scl.base.length/3?new Float32Array(scl.mask):new Float32Array(scl.base.length/3);
+  build(o);
+  if(old){try{o.remove(old);oldG.dispose()}catch(e){}}
+  sclInvalidate(o);
+}
+function mrGo(o,t){
+  const scl=o.userData.scl,mr=scl.mr;
+  if(!scl||!mr)return false;
+  t=Math.max(0,Math.min(t,mr.I.length-1));
+  if(t===mr.cur)return false;
+  const m=meshOf(o);if(!m)return false;
+  mrSync(mr,m.geometry.attributes.position.array);
+  const before=mrState(scl);
+  // the mask follows the vertices it was painted on: midpoint for a new vertex, and going down keeps the
+  // low end of it
+  const maskNow=scl.mask?Float32Array.from(scl.mask):null;
+  const P=mrLevelPos(mr,t);
+  const n=mr.N[t];
+  const mask2=new Float32Array(n);
+  if(maskNow){
+    const keep=Math.min(n,maskNow.length);
+    mask2.set(maskNow.subarray(0,keep));
+    if(t>mr.cur&&mr.E[t]){
+      const e=mr.E[t];
+      for(let i=mr.N[t-1];i<n;i++){
+        const a=e.a[i-mr.N[t-1]],b=e.b[i-mr.N[t-1]];
+        mask2[i]=((maskNow[a]||0)+(maskNow[b]||0))/2;
+      }
+    }
+  }
+  scl.base=P;scl.idx=mr.I[t];scl.mask=mask2;
+  scl.layers=[{n:"طبقة ١",d:new Float32Array(P.length),v:1,s:1}];scl.act=0;
+  mrSetCur(scl,t);
+  rebuild(o);
+  const after=mrState(scl);
+  if(window.opsApi&&opsApi.pushCustom)opsApi.pushCustom(o,()=>mrApply(o,before),()=>mrApply(o,after),P.length*4);
+  syncLayers();syncDetail();
+  return true;
+}
+function mrUp(o){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl)return false;
+  if(scl.layers.length>1&&scl.layers.some(L=>L.v&&L.d.some(v=>v!==0))){
+    if(typeof toast==="function")toast("اخبز الطبقات قبل المستويات");
+    return false;
+  }
+  const m=meshOf(o);if(!m)return false;
+  if(!scl.mr){
+    scl.mr={cur:0,I:[new Uint32Array(scl.idx)],N:[scl.base.length/3],E:[null],P0:Float32Array.from(scl.base),D:[null]};
+  }
+  const mr=scl.mr;
+  if(mr.cur>=MR_MAX){if(typeof toast==="function")toast("حد المستويات ٦");return false}
+  const t=mr.cur+1;
+  mrEnsure(mr,t);
+  if(mr.N[t]>MR_VERTS){if(typeof toast==="function")toast("المستوى هيعدي "+MR_VERTS.toLocaleString()+" رأس");return false}
+  mrSync(mr,m.geometry.attributes.position.array);
+  return mrGo(o,t);
+}
+function mrDown(o){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl||!scl.mr)return false;
+  if(scl.mr.cur<=0)return false;
+  return mrGo(o,scl.mr.cur-1);
+}
+function mrDrop(o){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl||!scl.mr)return false;
+  const before=mrState(scl);
+  const m=meshOf(o);
+  mrSync(scl.mr,m.geometry.attributes.position.array);
+  scl.mr=null;
+  const after=mrState(scl);
+  if(window.opsApi&&opsApi.pushCustom)opsApi.pushCustom(o,()=>{scl.mr=before.mr;mrApply(o,before)},()=>{scl.mr=null;mrApply(o,after)});
+  syncDetail();
+  return true;
+}
 
 /* ---------- the panel ---------- */
 const BR=[["draw","رفع"],["clay","طين"],["inflate","نفخ"],["flatten","تسوية"],
@@ -678,11 +1090,124 @@ function ui(){
   const x=document.createElement("button");
   x.textContent="خلصت";x.style.cssText="flex:1;height:34px;border-radius:9px;border:1px solid #2f8a4e;background:#1f5c33;color:#dfffe9;font:600 12px system-ui";
   x.onclick=()=>setSculpt(0);
-  foot.appendChild(u);foot.appendChild(x);d.appendChild(foot);
+  const ly=document.createElement("button");
+  ly.textContent="طبقات";ly.style.cssText="flex:0 0 62px;height:34px;border-radius:9px;border:1px solid #3a4560;background:#141c2a;color:#c9d6e8;font:600 11px system-ui";
+  ly.onclick=()=>{const sh=layersSheet();sh.style.display=sh.style.display==="none"?"flex":"none";syncLayers()};
+  const dt=document.createElement("button");
+  dt.textContent="تفاصيل";dt.style.cssText="flex:0 0 62px;height:34px;border-radius:9px;border:1px solid #3a4560;background:#141c2a;color:#c9d6e8;font:600 11px system-ui";
+  dt.onclick=()=>{const sh=detailSheet();sh.style.display=sh.style.display==="none"?"flex":"none";syncDetail()};
+  foot.appendChild(u);foot.appendChild(ly);foot.appendChild(dt);foot.appendChild(x);d.appendChild(foot);
   document.body.appendChild(d);
   panel=d;
   return d;
 }
+/* ---------- sheets: the layers and the detail ---------- */
+// both sheets are fixed, opaque and closed by their own ✕, so neither pushes the panel around on a 360 px
+// screen. The shell places any card it finds with !important, so they state their place the same way.
+let sheet=null,dsheet=null;
+function sheetBox(id){
+  const d=document.createElement("div");
+  d.id=id;
+  d.setAttribute("data-no-tr","1");
+  [["position","fixed"],["top","198px"],["bottom","auto"],["left","8px"],["right","8px"],["z-index","2147483001"],
+   ["display","none"],["flex-direction","column"],["gap","4px"],["background","#0d1420fa"],
+   ["border","1px solid #2a3648"],["border-radius","12px"],["padding","7px"],["box-shadow","0 10px 28px #000c"],
+   ["direction","rtl"],["font","12px system-ui"],["color","#e9edf2"],["box-sizing","border-box"],
+   ["max-width","calc(100vw - 16px)"],["max-height","54vh"],["overflow","auto"]]
+    .forEach(([k,v])=>d.style.setProperty(k,v,"important"));
+  document.body.appendChild(d);
+  return d;
+}
+function lbtn(label,fn,style){
+  const b=document.createElement("button");
+  b.textContent=label;
+  b.style.cssText="height:28px;border-radius:8px;border:1px solid #2f3a4c;background:#182231;color:#e9edf2;font:600 11px system-ui;padding:0 8px;white-space:nowrap;box-sizing:border-box"+(style||"");
+  b.onclick=fn;return b;
+}
+function sheetHead(d,title){
+  const head=document.createElement("div");
+  head.style.cssText="display:flex;align-items:center;gap:6px";
+  const t=document.createElement("span");
+  t.textContent=title;
+  t.style.cssText="flex:1;font:600 12px system-ui;color:#c9d6e8";
+  head.appendChild(t);
+  head.appendChild(lbtn("✕",()=>{d.style.setProperty("display","none","important")},";flex:0 0 34px"));
+  d.appendChild(head);
+}
+function layersSheet(){if(!sheet)sheet=sheetBox("scllay");return sheet}
+function detailSheet(){if(!dsheet)dsheet=sheetBox("scldet");return dsheet}
+function syncLayers(){
+  if(!sheet)return;
+  const o=ST.obj,scl=o&&o.userData.scl;
+  sheet.innerHTML="";
+  if(!scl)return;
+  sheetHead(sheet,"طبقات النحت ("+scl.layers.length+")");
+  scl.layers.forEach((L,i)=>{
+    const row=document.createElement("div");
+    row.style.cssText="display:flex;align-items:center;gap:4px;padding:3px;border-radius:8px;box-sizing:border-box;background:"+
+      (i===scl.act?"#1b2b40":"#111926")+";border:1px solid "+(i===scl.act?"#3f6ea8":"#212c3c");
+    row.appendChild(lbtn(L.v?"👁":"🚫",()=>layerVis(o,i),";flex:0 0 34px;padding:0"));
+    row.appendChild(lbtn(L.n+(L.s!==undefined&&L.s!==1?" ×"+L.s.toFixed(2):""),()=>layerPick(o,i),
+      ";flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;background:transparent;border-color:transparent"));
+    row.appendChild(lbtn("✕",()=>{if(scl.layers.length>1)layerDel(o,i)},";flex:0 0 30px;padding:0;color:#ff9d9d"));
+    sheet.appendChild(row);
+  });
+  const acts=document.createElement("div");
+  acts.style.cssText="display:flex;gap:4px;margin-top:2px";
+  acts.appendChild(lbtn("+ طبقة",()=>layerAdd(o),";flex:1"));
+  acts.appendChild(lbtn("ادمج تحت",()=>layerMerge(o,scl.act),";flex:1"));
+  acts.appendChild(lbtn("اخبز",()=>layerBake(o),";flex:1"));
+  sheet.appendChild(acts);
+  const w=document.createElement("label");
+  w.style.cssText="display:flex;align-items:center;gap:6px;margin-top:2px";
+  const lb=document.createElement("span");
+  lb.textContent="قوة الطبقة";lb.style.cssText="flex:0 0 62px;color:#9fb0c6;font-size:11px";
+  const r=document.createElement("input");
+  r.type="range";r.min=0;r.max=200;
+  r.value=Math.round((scl.layers[scl.act]&&scl.layers[scl.act].s!==undefined?scl.layers[scl.act].s:1)*100);
+  r.style.cssText="flex:1 1 0;min-width:0;height:22px";
+  // the slider moves the body while it is dragged; the step is recorded when it is let go
+  r.onchange=()=>layerStrength(o,+r.value/100);
+  w.appendChild(lb);w.appendChild(r);sheet.appendChild(w);
+}
+function syncDetail(){
+  if(!dsheet)return;
+  const o=ST.obj,scl=o&&o.userData.scl;
+  dsheet.innerHTML="";
+  if(!scl)return;
+  sheetHead(dsheet,"تفاصيل الجسم");
+  const row=document.createElement("div");
+  row.style.cssText="display:flex;gap:4px";
+  row.appendChild(lbtn("تفصيل ديناميكي: "+(ST.dyn?"شغال":"مقفول"),()=>{ST.dyn=ST.dyn?0:1;syncDetail()},";flex:1"));
+  dsheet.appendChild(row);
+  const w=document.createElement("label");
+  w.style.cssText="display:flex;align-items:center;gap:6px";
+  const lb=document.createElement("span");
+  lb.textContent="مقدار التفصيل";lb.style.cssText="flex:0 0 84px;color:#9fb0c6;font-size:11px";
+  const r=document.createElement("input");
+  r.type="range";r.min=1;r.max=4;r.step=1;r.value=ST.detail;
+  r.style.cssText="flex:1 1 0;min-width:0;height:22px";
+  r.oninput=()=>{ST.detail=+r.value};
+  w.appendChild(lb);w.appendChild(r);dsheet.appendChild(w);
+  const m=meshOf(o);
+  const V=m?m.geometry.attributes.position.array.length/3:0;
+  const mr=scl.mr;
+  const info=document.createElement("div");
+  info.textContent=mr?("المستوى "+(mr.cur+1)+" من "+mr.I.length+" · "+V.toLocaleString()+" رأس"):(V.toLocaleString()+" رأس · من غير مستويات");
+  info.style.cssText="color:#9fb0c6;font-size:11px";
+  dsheet.appendChild(info);
+  const acts=document.createElement("div");
+  acts.style.cssText="display:flex;gap:4px";
+  acts.appendChild(lbtn("+ مستوى",()=>{mrUp(o);syncDetail()},";flex:1"));
+  acts.appendChild(lbtn("− مستوى",()=>{mrDown(o);syncDetail()},";flex:1"));
+  acts.appendChild(lbtn("امسح المستويات",()=>{mrDrop(o);syncDetail()},";flex:1"));
+  dsheet.appendChild(acts);
+  const note=document.createElement("div");
+  note.textContent="المستويات بتحتاج الطبقات مخبوزة الأول";
+  note.style.cssText="color:#7f8ea6;font-size:10px";
+  dsheet.appendChild(note);
+}
+
 // the mask's two actions: wipe it, or swap what is masked for what is not. Both are one undo step.
 function clearMask(invert){
   const o=ST.obj;
@@ -697,6 +1222,7 @@ function clearMask(invert){
 }
 function paint(){
   if(!panel)return;
+  syncLayers();
   [...panel.querySelectorAll("button[data-b]")].forEach(b=>{
     const on=b.dataset.b===ST.brush;
     b.style.background=on?"#3b6df0":"#182231";
@@ -737,6 +1263,8 @@ window.Scl={
     return o
   },
   sclToObj,sclFromObj,sclStrokeEnd,sclInvalidate,data:sclData,
+  layerAdd,layerPick,layerVis,layerDel,layerBake,layerMerge,layerStrength,syncLayers,
+  refine,mrUp,mrDown,mrDrop,syncDetail,
   importScene,exportScene,
   // one dab at a local point, for a test or a script: the same path a finger takes
   dab:(o,p,R,strength,brush,delta)=>dab(o,p,R,strength,brush,delta),

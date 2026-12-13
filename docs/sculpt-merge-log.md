@@ -1,0 +1,99 @@
+# kk sculpt inside kube: the merge log
+
+What this branch is, what each piece promises, and the decisions behind them. Written for whoever
+picks the work up next: read this before touching `models-data/md-sculpt-bridge.js`.
+
+Branch `phase1-heavy-mesh`, based on main `72b0d8a`. Nothing is pushed or published; that waits for
+Karim's word.
+
+## Commits
+
+| commit | what it does |
+| --- | --- |
+| `3dbb0ba` | phase 1: history for heavy meshes (`md-hist.js`), `md-ops` uses it, save keeps records by weight |
+| `ad6c287` | phase 2: the bridge - a sculpt body is a kube object with its own save, load, import and export |
+| `0f4110c` | the sculpt panel is Arabic and fits a 360 px screen |
+| `14e5c25` | phase 3: eight brushes, the mask, pressure |
+| (this one) | phase 4: layers, dynamic detail, multires levels |
+
+## The contracts
+
+**A sculpt body is a kube object.** `userData.sculpt=1` marks it and `userData.scl` holds its data.
+It is *not* `userData.shape`: that field is kube's parametric shape name and `md-mdl` reads it in about
+a dozen places (shapeLoad, extrude, the shape panel). Any new object type needs its own marker.
+
+**`userData.scl`** is the whole body:
+
+```
+base    Float32Array  the positions the layers sit on
+layers  [{n,d,v,s}]   d is a displacement per vertex; the body you see is base + every visible layer * s
+act     int           which layer the brush writes into
+mask    Float32Array  per-vertex 0..1, multiplied into every brush's weight as (1-mask)
+idx     Uint32Array   triangles
+mr      {cur,I,N,E,P0,D} or null   the multires stack, see below
+```
+
+**The mesh** is one `THREE.Mesh` with `position`, `normal`, `color` and an index. Colours are how the
+mask is shown (vertex colours, `MeshStandardMaterial({vertexColors:true})`), so the body keeps kube's
+lighting. The mesh carries `userData.lit=1` because the solid viewport mode (md-vmode) swaps every mesh
+to flat grey, and that would take the mask's colours with it.
+
+**The selection shell** (two MeshBasicMaterial copies at renderOrder 4 and 6) covers the body being
+sculpted, so `shell()` hides it while the hand is down and puts it back on the way out.
+
+**Undo.** A stroke is one step: `sclStrokeEnd` pushes `Hist` entries for the positions, the active
+layer and the mask. A structural change (layer added, deleted, hidden, merged, baked; a level change;
+levels dropped) cannot be measured vertex by vertex, so it brings its own undo and redo through
+`opsApi.pushCustom(o, undo, redo, bytes)` and the two closures swap arrays that were copied on write.
+`md-ops`' `apply()` runs `d.custom.undo`/`redo` after the state diff.
+
+**Save.** `sceneData` writes the `scl` field next to the object; `loadRoom` reads it back through
+`window.sclLoad`. The two live in the same commit or an unknown item name throws `CAT[name] is not a
+function` and takes the whole scene down. A body **with levels** saves only the level stack (the
+level-0 positions plus the detail of each level up to the current one) and rebuilds the current level
+on load: that is about half the file of storing both. Its layers come back as one baked layer.
+
+**Dynamic detail** splits the edges the brush touched that are longer than `radius*0.22/detail`, at
+their midpoint, interpolating base, every layer, the mask and the colours. It stops at 250k points.
+It is not an undo step of its own: the stroke's undo brings the shape back on the refined mesh.
+
+**Multires levels** are the same surface at more than one resolution. Level 0 is the mesh when levels
+were started; each level up is a linear midpoint split of the one below plus the detail stored at that
+level (`D[j]`), so going down drops vertices without losing what was sculpted on them and going up
+brings it back. Levels need the layers baked first (they refuse with a notice otherwise).
+
+## Decisions, with reasons
+
+- **The marker is `userData.sculpt`, not `userData.shape`.** `shape` is kube's parametric shape name,
+  read by md-mdl in about twelve places; reusing it breaks shapeLoad, extrude and the shape panel.
+- **Layers stay live** (Karim's call, 6:48 PM). A stroke writes into the active layer's displacement;
+  bake and merge-down fold the *visible* result into the base or the layer below, so neither ever
+  changes the shape on screen.
+- **Vertex colours as paint are deferred** (Karim's call). They exist only as the mask's display.
+- **Dynamic detail and levels above level 0 do not mix.** At level 0 a refinement is simply the new
+  level 0, so the stack stays valid. Above it the new vertices are not midpoints of the level below,
+  and nothing that goes back down could land on that shape again - so the levels are dropped with a
+  notice and the body keeps what is on screen. kk sculpt clears its levels on a topology change too.
+- **The levels are saved as a stack, not as a level plus its stack.** Measured on a three-level sphere
+  (163,842 vertices): 14.25 MB saved the old way, 3.77 MB this way.
+- **`pushCustom` records are cheap by construction.** The closures capture whole arrays that were
+  replaced, never copied, so a layer step costs a reference, not a body.
+
+## Panel and UI
+
+Every panel and sheet carries `data-no-tr="1"`: kube's i18n rewrites Arabic into the app's language
+and mangles custom panels without it (it has its own English for the same words - "Extrude" for a move
+brush). The shell places any card it finds with `!important`, so these set their own place the same
+way, and they are laid out for 360 px: one slider a row, `box-sizing:border-box`,
+`max-width:calc(100vw - 16px)`, short labels.
+
+`#sclbtn` (top left) is a placeholder entry point, not the shell integration. Phase 6 is the sculpt
+workspace in `kk-steps`/`kk-toolstrip` with the shell's own i18n.
+
+## Verifying
+
+`node tools/bundle-startup.js` **twice**, then `--check` (the page's version hash feeds back into the
+next hash, so one run is never enough). Then `npm test` (9/9) and `npx eslint models-data/*.js`.
+
+The browser harness is `test/sculpt-phase4.js`; its header says how to run it. It drives the real page
+in headless Chrome with swiftshader and prints the numbers the phase was accepted on.

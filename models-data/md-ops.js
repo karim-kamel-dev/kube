@@ -58,6 +58,7 @@ function diff(a,b){const added=[...b.keys()].filter(o=>!a.has(o)),removed=[...a.
 // cannot both be 80 records, so the oldest steps go when the bytes pass it.
 function recBytes(d){
  if(d.__b!==undefined)return d.__b;
+ if(d.custom){const n=d.custom.bytes||0;try{Object.defineProperty(d,'__b',{value:n,enumerable:false})}catch(e){d.__b=n}return n}
  let n=0;const seen=new Set();
  (d.ch||[]).forEach(c=>{[c.b,c.a].forEach(s=>{if(!s||!s.gs)return;
   s.gs.forEach(x=>{if(!x||!x.ent||seen.has(x.ent))return;seen.add(x.ent);n+=H.bytes(x.ent)})})});
@@ -71,6 +72,16 @@ function trimBytes(){
  const cap=(window.__undoBudgetMB||96)*1048576;
  let n=histStats().bytes,guard=0;
  while(n>cap&&U.length>1&&guard++<500){const d=U.shift();n-=recBytes(d)}
+}
+// a change that is not a stroke and cannot be measured vertex by vertex - a layer added, baked or merged -
+// brings its own undo and redo, and the two closures swap whole arrays that were copied on write, so the
+// step costs a reference and not a copy of the body
+function pushCustom(o,undo,redo,bytes){
+ if(!o||typeof undo!=='function')return false;
+ U.push({added:[],removed:[],ch:[],custom:{o,undo,redo,bytes:bytes||0}});
+ if(U.length>(window.__undoMax||80))U.shift();
+ trimBytes();R=[];ui();
+ return true;
 }
 // one sculpt stroke is one step. The body's vertices are the step, so the stroke hands its own entry in
 // and the object's other properties are recorded as they stand; gsnap never looks at a sculpt body.
@@ -106,8 +117,9 @@ function apply(d,rev){busy=1;try{
  rem.forEach(o=>{furn.remove(o);const i=items.indexOf(o);if(i>=0)items.splice(i,1);MS.delete(o);if(sel===o)select(null)});paint();
  add.forEach(o=>{if(!furn.children.includes(o))furn.add(o);if(!items.includes(o))items.push(o)});
  d.ch.forEach(c=>{if(items.includes(c.o))setSt(c.o,rev?c.b:c.a,rev?-1:1,(c.a&&c.a.gs)||(c.b&&c.b.gs))});
+ if(d.custom){try{(rev?d.custom.undo:d.custom.redo||d.custom.undo)()}catch(e){window.__kkErr&&window.__kkErr('undo:custom',e)}}
  }finally{busy=0}resync();ui()}
-window.opsApi={commit:()=>flush(),undo,redo,depth:()=>U.length,resync:()=>resync(),pushSculpt,hist:()=>histStats(),array:arrApply,arrayClear:()=>arrClear(),arrayState:()=>arrS&&{n:arrS.n,d:arrS.d,axis:arrS.axis,fit:arrS.fit,copies:arrS.copies.length}};
+window.opsApi={commit:()=>flush(),undo,redo,depth:()=>U.length,resync:()=>resync(),pushSculpt,pushCustom,hist:()=>histStats(),array:arrApply,arrayClear:()=>arrClear(),arrayState:()=>arrS&&{n:arrS.n,d:arrS.d,axis:arrS.axis,fit:arrS.fit,copies:arrS.copies.length}};
 function undo(){tick();const d=U.pop();if(!d){msg('مفيش حاجة للتراجع');return}apply(d,true);R.push(d);msg('تراجع ↶')}
 function redo(){const d=R.pop();if(!d){msg('مفيش إعادة');return}apply(d,false);U.push(d);msg('إعادة ↷')}
 // ---------- اختيار متعدد ----------
