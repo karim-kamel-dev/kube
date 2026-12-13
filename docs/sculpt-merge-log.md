@@ -478,3 +478,31 @@ The «⤒ Restore from a file» button was verified as wired, not merely present
 click) and then the hidden `#lf` file input (1 click). Chrome's native picker itself does not surface to the
 automation, so the OS dialog is unverified here; the load path behind it was verified separately by handing a
 real `room.json` to `#lf`, which brought the sculpt body back with its layer and its 1,148 masked vertices.
+
+## Phase 6, eighth slice: the save strip says what it means
+
+Two labels on kube's save strip were wrong in different ways: they were Arabic left to kube's translator, which
+rendered them "Not saved yet" and "Versions (0)" even in the Arabic build, and neither was ever updated after
+boot - the count was whatever the store held when the page loaded, and the note only ever changed when a save
+failed. Measured before this slice: a strip reading "Versions (0)" over a store holding ten versions.
+
+They are now written by the save module itself in the app's language (scoped strings, no shared dictionary
+change) and repainted when the language changes:
+
+- note: «💾 لسه» / "💾 not saved yet" before this session has saved; «💾 اتحفظ 21:10» / "💾 saved 21:10" after
+  a successful save; the failure text stays as it was;
+- count: «🕘 النسخ (n)» / "🕘 Versions (n)" with `n` read from the store at boot and refreshed after every
+  successful save.
+
+Measured at 360x800 with real input:
+
+- before any save, a fresh profile: "💾 not saved yet" and "🕘 Versions (0)", store holds 0 - the label and the
+  store agree;
+- after the first autosave (one mask stroke, nine seconds, no manual call): "💾 saved 21:10" and
+  "🕘 Versions (3)", store holds 3;
+- after a reload with four stored versions, in Arabic: «💾 لسه» and «🕘 النسخ (4)», store holds 4 - the count is
+  the real one and the note honestly says this session has not saved yet.
+
+Seen while checking the Arabic shot, outside this slice's scope: the boot restore toast keeps the English text
+it was given at boot ("Autosaved work from 21:10 — restore it?") after switching the app to Arabic, while its
+two buttons switch to «رجّع»/«جديد». That is kube's toast machinery, not the strip.

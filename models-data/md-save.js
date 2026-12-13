@@ -132,6 +132,22 @@ function kb(n){return n<2048?(n+' بايت'):(Math.round(n/1024)+' كيلو')}
 
 /* ---------- الواجهة ---------- */
 let bar=null,note=null,cnt=null;
+/* The strip's own two labels are written here in the app's language. They used to be Arabic left to kube's
+   translator, which turned them English and never updated them: «Versions (0)» and «Not saved yet» stayed on
+   screen while ten versions sat in the store. Scoped labels, not the shared dictionary. */
+let lastSaveAt=0,savedCount=null;
+function Ls(ar,en){try{return window.kuT&&kuT.cur&&kuT.cur()==='en'?en:ar}catch(e){return ar}}
+function stripLabels(){
+  if(note){
+    note.textContent='💾 '+(fails?Ls('الحفظ فشل','save failed')
+      :lastSaveAt?Ls('اتحفظ '+hhmm(lastSaveAt),'saved '+hhmm(lastSaveAt))
+      :Ls('لسه','not saved yet'));
+  }
+  if(cnt)cnt.textContent='🕘 '+Ls('النسخ','Versions')+(savedCount==null?'':' ('+savedCount+')');
+}
+function refreshCount(){
+  try{all().then(a=>{savedCount=a.length;stripLabels()}).catch(()=>{})}catch(e){}
+}
 function ui(){
   if(bar)return;
   bar=document.createElement('div');bar.id='kksvbar';bar.className='ku-card';
@@ -143,6 +159,8 @@ function ui(){
    '<button id="kksvsh" style="border:1px solid #2a3648;background:#141a24;color:#c7d6ea;border-radius:7px;padding:3px 7px;font-size:11px">🔗 شارك</button>';
   document.body.appendChild(bar);
   note=$('kksvnote');cnt=$('kksvls');
+  [note,cnt].forEach(el=>{if(el)el.setAttribute('data-no-tr','1')});
+  stripLabels();
   $('kksvdl').onclick=()=>{try{if($('bs'))$('bs').click()}catch(e){}};
   $('kksvup').onclick=()=>{try{if($('bl'))$('bl').click()}catch(e){}};
   $('kksvls').onclick=()=>list();
@@ -289,7 +307,8 @@ async function save(){
   }
   const ms=Math.round(performance.now()-t0);
   saving=false;
-  if(done&&fails){fails=0;if(note)note.textContent='💾 الحفظ رجع شغال '+hhmm(Date.now())}
+  if(done&&fails){fails=0}
+  if(done){lastSaveAt=Date.now();refreshCount();stripLabels()}
   if(ms>400&&gap<12000){gap=Math.min(12000,gap*2);restart()}
 }
 function paintLost(){
@@ -304,12 +323,13 @@ function answerPrompt(){answered=true;all().then(a=>prune(a)).catch(()=>{})}
 function restart(){if(iv)clearInterval(iv);iv=setInterval(save,gap)}
 async function boot(){
   const okdb=await open();
-  ui();wrapSceneData();watchImports();wrapLoadRoom();wrapFileInput();
+  ui();wrapSceneData();
+  try{window.addEventListener('kk-lang',stripLabels)}catch(e){}watchImports();wrapLoadRoom();wrapFileInput();
   if(!okdb){if(note)note.textContent='⚠️ الحفظ التلقائي مقفول في المتصفح ده';return}
   const fromLink=await fromHash();
   const a=fromLink?[]:await all();
   answered=!a.length;
-  if(cnt)cnt.textContent='🕘 النسخ ('+a.length+')';
+  savedCount=a.length;stripLabels();
   if(a.length){
     const r=a[0];
     setTimeout(()=>toast('💾 فيه شغل محفوظ تلقائياً من '+hhmm(r.t)+' — ترجعه؟',0,[['رجّع',()=>restore(r)],['جديد',()=>{answerPrompt();seedLast();if(note)note.textContent='✨ مشهد جديد فاضي'}]]),2200);
