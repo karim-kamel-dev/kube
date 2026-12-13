@@ -328,3 +328,28 @@ in sculpt mode. Measured at 360x800 and 412x915 with real taps: the bar shows «
 (panel 507-726 above a bar at 744; 622-841 above a bar at 859), a second tap leaves it, and the button's `on`
 state follows both. While sculpt mode is on, the shell's step row is hidden: behind the panel it showed as a
 row of half-cut chips in the 18 px gap above the bar.
+
+## Phase 6, second slice: the sculpt surfaces follow the app's language, and leaving sculpt mode puts the app back
+
+kube's translator rewrites Arabic into the app's language, and on these words it picks its own English (it
+reads a move brush as "Extrude"), so the sculpt surfaces had opted out of it with `data-no-tr` and stayed
+Arabic inside an English shell. They now carry both languages themselves: Arabic is the authored text, English
+comes from a table in the bridge (94 strings), and every other language falls back to kube's translator. The
+panel, the layers sheet and the details sheet re-read the language on kube's own `kk-lang` event and on a
+400 ms poll, and their direction follows it (`rtl` for Arabic, `ltr` otherwise).
+
+Measured at 360x800 with the app in English (`kuT.cur()==='en'`): the panel reads "Raise | Clay | Inflate |
+Flatten | Smooth | Pinch | Crease | Move | Clear mask | Invert mask | Size | Strength | Layers | Details |
+Done" and the details sheet reads "Body details | Dynamic detail: on | Detail amount | 10,242 verts · no
+levels | + Level | - Level | Drop levels | Mesh: 20,480 tris · 10,242 verts | Remesh resolution | Remesh |
+Decimate to 50% | Decimate" plus the three-line warning. After `kuT.set('ar')` the same two surfaces read
+Arabic again, direction `rtl`, and the shell reads «إضافة | الشخصيات | الطبقات | قياس».
+
+Leaving sculpt mode restores what the app was on: with a cube selected, entering sculpt mode selects the
+sculpt body (the sphere, 10,242 verts) and leaving selects the cube again - same tab, step row back, `scl-on`
+cleared. Entering used to leave the sculpt body selected.
+
+Still open in this phase: the brush, size and strength controls are drawn once, in the panel; the compact
+step row is the next slice and will take them over so exactly one place owns them. Note for that slice: the
+brush list has nine entries and the panel only ever rendered the first eight, so «ماسك» as a brush has no
+button at all - only the clear and invert mask actions exist.

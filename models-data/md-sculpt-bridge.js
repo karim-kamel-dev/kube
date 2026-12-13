@@ -1061,6 +1061,37 @@ function mrDrop(o){
   return true;
 }
 
+
+/* ---------- language ----------
+   kube's own translator rewrites Arabic into the app's language, and for these words it picks its own
+   English ("Extrude" for a move brush), so the sculpt surfaces opt out of it and carry both languages
+   themselves. Arabic is the authored text; English comes from the table below; every other language
+   falls back to kube's translator, which is right far more often than it is wrong. */
+const EN={"هيتلغى — الإسقاط متخزن لكل رأس، والشبكة الجديدة رؤوسها مختلفة": "goes away - the projection is stored per vertex and the new mesh has different vertices", "بتتشال خالص — مفيش مستويات تقسيم بعد كده، وتبدأ من جديد": "removed for good - no subdivision levels after this and you start over", "الريميش والتخفيف والقطع بيغيّروا الشبكة، فبيحصل الآتي:": "Remesh, decimate and cut change the mesh, so:", "بتتخبز في الشكل — تفضل طبقة واحدة فيها كل النحت": "baked into the shape - one layer keeps all the sculpting", "المستويات اتلغت: التفصيل الديناميكي غيّر الشبكة": "levels dropped: dynamic detail changed the mesh", "القطع رجع فاضي — اتأكد إن الجسمين مقفولين": "the cut came back empty - check both bodies are closed", "بيتفضى — الرؤوس الجديدة مش هي نفس الرؤوس": "emptied - the new vertices are not the same vertices", "المستويات بتحتاج الطبقات مخبوزة الأول": "levels need the layers baked first", "الشبكة ما اتقفلتش، جرّب دقة أعلى": "the mesh did not close, try a higher resolution", "التخفيف وصّل لأقل من شبكة صالحة": "decimate went below a valid mesh", "الـUV اتلغى: الشبكة اتغيّرت": "UVs dropped: the mesh changed", "اخبز الطبقات قبل المستويات": "bake the layers before levels", " رأس زيادة على الوصلة · ": " extra verts on the seam · ", "مفيش جسم تاني في الغرفة": "no other body in the room", " رأس · من غير مستويات": " verts · no levels", "مكتبة القطع مش محمّلة": "the cut library is not loaded", "مفيش شبكة كاملة للقطع": "no full-resolution mesh to cut", "اختار جسم تاني للقطع": "pick another body to cut with", "مفيش جسم تاني للقطع": "no other body to cut with", "مفيش جسم نحت مختار": "no sculpt body selected", "تفصيل ديناميكي: ": "Dynamic detail: ", "مفيش شبكة للجسم": "no mesh for the body", "المستوى هيعدي ": "level will go to ", " وش عند الوصلة": " faces at the seam", "حد المستويات ٦": "levels cap 6", "امسح المستويات": "Drop levels", "اعمل UV الأول": "do the UV first", "مقدار التفصيل": "Detail amount", "طبقات النحت (": "Sculpt layers (", "مفيش جسم نحت": "No sculpt body", "تفاصيل الجسم": "Body details", "UV: مش متعمل": "UV: not done", " مثلث · حجم ": " tris · size ", "امسح الماسك": "Clear mask", "UV: متعمل (": "UV: done (", "اعكس الماسك": "Invert mask", "القطع فشل: ": "cut failed: ", "دقة الريميش": "Remesh resolution", "قوة الطبقة": "Layer strength", "تخفيف لـ ": "Decimate to ", "مفيش شبكة": "No mesh", "المستويات": "Levels", " مثلث · ": " tris · ", "المستوى ": "level ", "ادمج تحت": "Merge down", "الشبكة: ": "Mesh: ", "شبكة UV": "UV mesh", "تخفيف: ": "decimate: ", "ريميش: ": "remesh: ", "الطبقات": "Layers", "اعمل UV": "Make UV", "+ مستوى": "+ Level", "− مستوى": "- Level", " رأس · ": " verts · ", "طبقة ١": "Layer 1", "الماسك": "Mask", "+ طبقة": "+ Layer", "تفاصيل": "Details", "قطع: ": "cut: ", "تسوية": "Flatten", "تقاطع": "Intersect", "ريميش": "Remesh", " مثلث": " tris", "منحوت": "sculpt", "طبقات": "Layers", "مقفول": "closed", " رأس)": " verts)", "طبقة ": "layer ", "تجعيد": "Crease", "تنعيم": "Smooth", "الـUV": "UV", "ماسك": "Mask", " من ": " of ", "اخبز": "Bake", "مخفي": "hidden", "خفّف": "Decimate", "شغال": "on", "خلصت": "Done", "ظاهر": "visible", " رأس": " verts", "أساس": "base", "اطرح": "Subtract", "سحب": "Move", "كرة": "sphere", "نفخ": "Inflate", "قوة": "Strength", "طين": "Clay", "ضغط": "Pinch", "جسم": "body", "رفع": "Raise", "حجم": "Size", "نحت": "sculpt", "ضم": "Union", "٪": "%"};
+let rxEn=null;
+function enOf(s){
+  if(!rxEn){const ks=Object.keys(EN).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+    rxEn=new RegExp("(?:"+ks.join("|")+")","g")}
+  return s.replace(rxEn,m=>EN[m]!=null?EN[m]:m)
+}
+function curLang(){try{return (window.kuT&&kuT.cur&&kuT.cur())||"ar"}catch(e){return "ar"}}
+const ORG=new WeakMap();
+function locNode(n){
+  if(!ORG.has(n)&&/[\u0600-\u06FF]/.test(n.data))ORG.set(n,n.data);
+  const o=ORG.get(n);if(o==null)return;
+  const l=curLang(),want=l==="ar"?o:(l==="en"?enOf(o):(window.kuT?kuT.tr(o):o));
+  if(n.data!==want)n.data=want
+}
+function localize(root){
+  if(!root)return;
+  root.style.setProperty("direction",curLang()==="ar"?"rtl":"ltr","important");
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+  while((n=w.nextNode()))locNode(n)
+}
+function localizeAll(){[panel,sheet,dsheet].forEach(localize)}
+window.addEventListener("kk-lang",()=>{try{localizeAll()}catch(e){}});
+setInterval(()=>{try{localizeAll()}catch(e){}},400);
+
 /* ---------- the panel ---------- */
 const BR=[["draw","رفع"],["clay","طين"],["inflate","نفخ"],["flatten","تسوية"],
           ["smooth","تنعيم"],["pinch","ضغط"],["crease","تجعيد"],["move","سحب"],["mask","ماسك"]];
@@ -2175,6 +2206,8 @@ function setSculpt(on){
   if(on){
     let o=null;
     try{o=window.kkSel&&window.kkSel()}catch(e){}
+    // what the hand was on before sculpt mode, so leaving puts the app back on it
+    ST.prev=o||null;
     if(!o||!o.userData||!o.userData.scl){
       const list=items().filter(x=>x.userData&&x.userData.scl);
       o=list[0]||null;
@@ -2193,6 +2226,9 @@ function setSculpt(on){
   if(ST.obj)shell(ST.obj,0);
   ST.on=0;ST.obj=null;ST.stroke=null;ST.pointers=0;
   if(d)d.style.display="none";
+  // the app is left exactly where it was: the body that was selected before sculpt mode is selected again
+  const pv=ST.prev;ST.prev=null;
+  if(pv&&pv.parent){try{select(pv)}catch(e){}}
   document.documentElement.classList.remove("scl-on");
   return null;
 }
