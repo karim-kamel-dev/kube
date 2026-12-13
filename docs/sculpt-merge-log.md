@@ -100,6 +100,34 @@ A second capture lesson: a screenshot taken a few hundred milliseconds after a p
 its rows before shooting, and the saved PNG is checked by its pixels (bright content inside the sheet's
 rectangle, and the two shots must differ) before it is sent anywhere.
 
+## Phase 5, first slice: voxel remesh
+
+`remesh(o,res)` ports kk sculpt's retopology: the body is voxelised by crossing parity along X, one vertex
+goes in every cell that straddles the surface, a quad per grid edge whose two ends differ, then every new
+vertex is pulled onto the source surface and two light smoothing passes follow, each re-projected. Faces
+are wound consistently across shared edges and the global sign comes from the signed volume. It lives in
+the detail sheet: a resolution slider (16-96, default 48) and a "ريميش" button that shows the current
+triangle and vertex counts above it.
+
+Measured on the 10,242-vertex sphere with one sculpted ridge:
+
+| | before | after (res 48) | after (res 80) |
+| --- | --- | --- | --- |
+| vertices | 10,390 | 10,806 | 30,082 |
+| triangles | 20,776 | 21,608 | 60,160 |
+| boundary edges | 0 | 0 | 0 |
+| non-manifold edges | 0 | 0 | 0 |
+| pieces | 1 | 1 | 1 |
+| time | | 589 ms | 1,612 ms |
+
+Shape kept: mean radius 1.0005 before, 1.0001 after; max 1.0689 before, 1.0676 after; the projection
+moved the new vertices 0.0476 at most and 0.005 on average; volume 4.182 against a sphere's 4.18879
+(-0.16%). A remesh is one undo step (undo brings back 10,390 / 20,776, redo the new mesh), and the saved
+scene reloads with the remeshed positions exactly (max delta 0).
+
+A remesh has nothing to do with the old topology, so it bakes: the layers collapse into the new base, the
+levels go, and the mask starts empty. The sheet says so before the hand presses it.
+
 ## Performance, measured in this harness
 
 Headless Chrome with `--use-gl=swiftshader`, so these are software-rendering numbers and not a phone's:

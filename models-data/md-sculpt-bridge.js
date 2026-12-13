@@ -472,7 +472,7 @@ function exportScene(){
 // kk sculpt's own (its dab() in index.html), kept because the two apps have to feel the same under the
 // same hand.
 const B={draw:1,clay:1,pinch:1,crease:1,inflate:1,flatten:1,smooth:1,move:1,mask:1};
-const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0,dyn:1,detail:1};
+const ST={on:0,brush:"draw",radius:46,strength:1,obj:null,mesh:null,stroke:null,pid:null,pointers:0,dyn:1,detail:1,remeshRes:48};
 let CELL=.16,spatial=null;
 
 function falloff(t){
@@ -1133,6 +1133,290 @@ function ui(){
   panel=d;
   return d;
 }
+/* ---------- voxel remesh: the same surface, a new and even mesh ---------- */
+// Ported from kk sculpt's retopology, the behaviour the plan was written against. The body is voxelised by
+// crossing parity along X, one vertex goes in every cell that straddles the surface, a quad per grid edge
+// whose two ends differ, then every new vertex is pulled onto the source surface and two light smoothing
+// passes follow, each re-projected, so the shape comes back without the voxel steps. The result has nothing
+// to do with the old topology: layers, levels and the mask belong to the old mesh, so a remesh bakes the
+// sculpt into the new base and starts the stack again. One step, undone as a whole.
+const _cp=new Float64Array(3);
+function closestOnTri(px,py,pz,ax,ay,az,bx,by,bz,cx,cy,cz){
+  const abx=bx-ax,aby=by-ay,abz=bz-az,acx=cx-ax,acy=cy-ay,acz=cz-az,apx=px-ax,apy=py-ay,apz=pz-az;
+  const d1=abx*apx+aby*apy+abz*apz,d2=acx*apx+acy*apy+acz*apz;
+  if(d1<=0&&d2<=0){_cp[0]=ax;_cp[1]=ay;_cp[2]=az;return apx*apx+apy*apy+apz*apz}
+  const bpx=px-bx,bpy=py-by,bpz=pz-bz;
+  const d3=abx*bpx+aby*bpy+abz*bpz,d4=acx*bpx+acy*bpy+acz*bpz;
+  if(d3>=0&&d4<=d3){_cp[0]=bx;_cp[1]=by;_cp[2]=bz;return bpx*bpx+bpy*bpy+bpz*bpz}
+  const vc=d1*d4-d3*d2;
+  if(vc<=0&&d1>=0&&d3<=0){const t=d1/(d1-d3);_cp[0]=ax+abx*t;_cp[1]=ay+aby*t;_cp[2]=az+abz*t;
+    const ux=apx-abx*t,uy=apy-aby*t,uz=apz-abz*t;return ux*ux+uy*uy+uz*uz}
+  const cpx=px-cx,cpy=py-cy,cpz=pz-cz;
+  const d5=abx*cpx+aby*cpy+abz*cpz,d6=acx*cpx+acy*cpy+acz*cpz;
+  if(d6>=0&&d5<=d6){_cp[0]=cx;_cp[1]=cy;_cp[2]=cz;return cpx*cpx+cpy*cpy+cpz*cpz}
+  const vb=d5*d2-d1*d6;
+  if(vb<=0&&d2>=0&&d6<=0){const t=d2/(d2-d6);_cp[0]=ax+acx*t;_cp[1]=ay+acy*t;_cp[2]=az+acz*t;
+    const ux=apx-acx*t,uy=apy-acy*t,uz=apz-acz*t;return ux*ux+uy*uy+uz*uz}
+  const va=d3*d6-d5*d4;
+  if(va<=0&&(d4-d3)>=0&&(d5-d6)>=0){const t=(d4-d3)/((d4-d3)+(d5-d6));
+    _cp[0]=bx+(cx-bx)*t;_cp[1]=by+(cy-by)*t;_cp[2]=bz+(cz-bz)*t;
+    const ux=bpx-(cx-bx)*t,uy=bpy-(cy-by)*t,uz=bpz-(cz-bz)*t;return ux*ux+uy*uy+uz*uz}
+  const den=1/(va+vb+vc),v=vb*den,w=vc*den;
+  _cp[0]=ax+abx*v+acx*w;_cp[1]=ay+aby*v+acy*w;_cp[2]=az+abz*v+acz*w;
+  const ex=apx-abx*v-acx*w,ey=apy-aby*v-acy*w,ez=apz-abz*v-acz*w;
+  return ex*ex+ey*ey+ez*ez;
+}
+// a voxel rebuild emits its quads in crossing order, so part of them come out wound backwards: walk the
+// faces across shared edges, make every face agree with its neighbour, then fix the sign with the volume
+function orientFaces(P,arr){
+  const Fc=arr.length/3,em=new Map();
+  for(let f=0;f<Fc;f++)for(let e=0;e<3;e++){
+    const a=arr[f*3+e],b=arr[f*3+(e+1)%3];
+    const k=a<b?a+'_'+b:b+'_'+a;
+    let l=em.get(k);if(!l){l=[];em.set(k,l)}l.push(f);
+  }
+  const seen=new Uint8Array(Fc),flip=new Uint8Array(Fc);
+  for(let s=0;s<Fc;s++){
+    if(seen[s])continue;
+    seen[s]=1;const q=[s];
+    while(q.length){
+      const f=q.pop();
+      for(let e=0;e<3;e++){
+        const a=arr[f*3+e],b=arr[f*3+(e+1)%3];
+        const k=a<b?a+'_'+b:b+'_'+a;
+        const l=em.get(k)||[];
+        for(const g of l){
+          if(g===f||seen[g])continue;
+          const dirF=flip[f]?b:a;
+          let gs=-1;
+          for(let ee=0;ee<3;ee++){const x=arr[g*3+ee],y=arr[g*3+(ee+1)%3];if((x===a&&y===b)||(x===b&&y===a)){gs=x;break}}
+          flip[g]=(gs===dirF)?1:0;
+          seen[g]=1;q.push(g);
+        }
+      }
+    }
+  }
+  for(let f=0;f<Fc;f++)if(flip[f]){const t=arr[f*3+1];arr[f*3+1]=arr[f*3+2];arr[f*3+2]=t}
+  let vol=0;
+  for(let f=0;f<Fc;f++){
+    const a=arr[f*3]*3,b=arr[f*3+1]*3,c=arr[f*3+2]*3;
+    vol+=(P[a]*(P[b+1]*P[c+2]-P[b+2]*P[c+1])-P[a+1]*(P[b]*P[c+2]-P[b+2]*P[c])+P[a+2]*(P[b]*P[c+1]-P[b+1]*P[c]))/6;
+  }
+  if(vol<0)for(let f=0;f<Fc;f++){const t=arr[f*3+1];arr[f*3+1]=arr[f*3+2];arr[f*3+2]=t}
+  return +vol.toFixed(3);
+}
+// pull every new vertex onto the closest point of the source surface, then two light Laplacian passes, each
+// re-projected, so the voxel steps go and the shape stays
+function refineToSource(P,tri,srcP,srcI){
+  const Fs=srcI.length/3;
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  for(let i=0;i<srcP.length;i+=3)for(let d=0;d<3;d++){const v=srcP[i+d];if(v<lo[d])lo[d]=v;if(v>hi[d])hi[d]=v}
+  const span=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])||1;
+  const cs=span/48;
+  const ci=(v,d)=>Math.floor((v-lo[d])/cs);
+  const key=(x,y,z)=>x+'_'+y+'_'+z;
+  const grid=new Map();
+  const put=(k,t)=>{let l=grid.get(k);if(!l){l=[];grid.set(k,l)}l.push(t)};
+  for(let f=0;f<Fs;f++){
+    const a=srcI[f*3]*3,b=srcI[f*3+1]*3,c=srcI[f*3+2]*3;
+    const x0=Math.min(srcP[a],srcP[b],srcP[c]),x1=Math.max(srcP[a],srcP[b],srcP[c]);
+    const y0=Math.min(srcP[a+1],srcP[b+1],srcP[c+1]),y1=Math.max(srcP[a+1],srcP[b+1],srcP[c+1]);
+    const z0=Math.min(srcP[a+2],srcP[b+2],srcP[c+2]),z1=Math.max(srcP[a+2],srcP[b+2],srcP[c+2]);
+    for(let x=ci(x0,0);x<=ci(x1,0);x++)for(let y=ci(y0,1);y<=ci(y1,1);y++)for(let z=ci(z0,2);z<=ci(z1,2);z++)put(key(x,y,z),f);
+  }
+  const project=(px,py,pz)=>{
+    let best=1e18,bx=px,by=py,bz=pz;
+    const cx=ci(px,0),cy=ci(py,1),cz=ci(pz,2);
+    for(let r=0;r<=4;r++){
+      let hit=false;
+      for(let x=cx-r;x<=cx+r;x++)for(let y=cy-r;y<=cy+r;y++)for(let z=cz-r;z<=cz+r;z++){
+        const l=grid.get(key(x,y,z));if(!l)continue;hit=true;
+        for(let ii=0;ii<l.length;ii++){
+          const f=l[ii],a=srcI[f*3]*3,b=srcI[f*3+1]*3,c=srcI[f*3+2]*3;
+          const d2=closestOnTri(px,py,pz,srcP[a],srcP[a+1],srcP[a+2],srcP[b],srcP[b+1],srcP[b+2],srcP[c],srcP[c+1],srcP[c+2]);
+          if(d2<best){best=d2;bx=_cp[0];by=_cp[1];bz=_cp[2]}
+        }
+      }
+      if(hit)break;
+    }
+    return [bx,by,bz,best];
+  };
+  const nv=P.length/3;
+  let maxD=0,sumD=0;
+  for(let i=0;i<nv;i++){
+    const q=project(P[i*3],P[i*3+1],P[i*3+2]);
+    const d=Math.sqrt(Math.max(0,q[3]));
+    P[i*3]=q[0];P[i*3+1]=q[1];P[i*3+2]=q[2];
+    if(d>maxD)maxD=d;sumD+=d;
+  }
+  const adj=new Array(nv);
+  for(let f=0;f<tri.length/3;f++){
+    const a=tri[f*3],b=tri[f*3+1],c=tri[f*3+2];
+    (adj[a]||(adj[a]=[])).push(b,c);(adj[b]||(adj[b]=[])).push(a,c);(adj[c]||(adj[c]=[])).push(a,b);
+  }
+  const tmp=new Float32Array(P.length);
+  for(let pass=0;pass<2;pass++){
+    for(let i=0;i<nv;i++){
+      const l=adj[i];
+      if(!l||!l.length){tmp[i*3]=P[i*3];tmp[i*3+1]=P[i*3+1];tmp[i*3+2]=P[i*3+2];continue}
+      let ax=0,ay=0,az=0;
+      for(let k=0;k<l.length;k++){const j=l[k]*3;ax+=P[j];ay+=P[j+1];az+=P[j+2]}
+      ax/=l.length;ay/=l.length;az/=l.length;
+      tmp[i*3]=P[i*3]+(ax-P[i*3])*0.5;
+      tmp[i*3+1]=P[i*3+1]+(ay-P[i*3+1])*0.5;
+      tmp[i*3+2]=P[i*3+2]+(az-P[i*3+2])*0.5;
+    }
+    for(let i=0;i<nv;i++){
+      const q=project(tmp[i*3],tmp[i*3+1],tmp[i*3+2]);
+      P[i*3]=q[0];P[i*3+1]=q[1];P[i*3+2]=q[2];
+    }
+  }
+  return {maxD:+maxD.toFixed(4),meanD:+(sumD/nv).toFixed(4)};
+}
+function voxelQuads(pos,idx,res){
+  const V=pos.length/3,F=idx.length/3;
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  for(let i=0;i<V;i++)for(let d=0;d<3;d++){const v=pos[i*3+d];if(v<lo[d])lo[d]=v;if(v>hi[d])hi[d]=v}
+  const dim=[hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]];
+  const maxD=Math.max(dim[0],dim[1],dim[2])||1;
+  const h=maxD/(res||48);
+  const nx=Math.ceil(dim[0]/h)+3,ny=Math.ceil(dim[1]/h)+3,nz=Math.ceil(dim[2]/h)+3;
+  const ox=lo[0]-h*1.0137,oy=lo[1]-h*1.0219,oz=lo[2]-h*1.0373;
+  const key=(x,y,z)=>((x*ny)+y)*nz+z;
+  const cols=new Map();
+  for(let f=0;f<F;f++){
+    const a=idx[f*3],b=idx[f*3+1],c=idx[f*3+2];
+    const p=[[pos[a*3],pos[a*3+1],pos[a*3+2]],[pos[b*3],pos[b*3+1],pos[b*3+2]],[pos[c*3],pos[c*3+1],pos[c*3+2]]]
+      .map(q=>[(q[0]-ox)/h,(q[1]-oy)/h,(q[2]-oz)/h]);
+    const y0=Math.floor(Math.min(p[0][1],p[1][1],p[2][1])),y1=Math.ceil(Math.max(p[0][1],p[1][1],p[2][1]));
+    const z0=Math.floor(Math.min(p[0][2],p[1][2],p[2][2])),z1=Math.ceil(Math.max(p[0][2],p[1][2],p[2][2]));
+    if(y1<0||z1<0||y0>=ny||z0>=nz)continue;
+    const det=(p[1][1]-p[0][1])*(p[2][2]-p[0][2])-(p[2][1]-p[0][1])*(p[1][2]-p[0][2]);
+    if(Math.abs(det)<1e-12)continue;
+    for(let y=Math.max(0,y0);y<=Math.min(ny-1,y1);y++)for(let z=Math.max(0,z0);z<=Math.min(nz-1,z1);z++){
+      const cy=y+0.5,cz=z+0.5;
+      const u=((cy-p[0][1])*(p[2][2]-p[0][2])-(cz-p[0][2])*(p[2][1]-p[0][1]))/det;
+      const w=((p[1][1]-p[0][1])*(cz-p[0][2])-(p[1][2]-p[0][2])*(cy-p[0][1]))/det;
+      if(u<0||w<0||u+w>1)continue;
+      const x=p[0][0]+u*(p[1][0]-p[0][0])+w*(p[2][0]-p[0][0]);
+      if(x<0||x>=nx)continue;
+      const k=key(0,y,z);let arr=cols.get(k);if(!arr){arr=[];cols.set(k,arr)}
+      arr.push(x);
+    }
+  }
+  if(!cols.size)return null;
+  const inside=new Uint8Array(nx*ny*nz);
+  cols.forEach((arr,k)=>{
+    arr.sort((p,q)=>p-q);
+    let pi=0;
+    for(let x=0;x<nx;x++){
+      while(pi<arr.length&&arr[pi]<x+0.5)pi++;
+      if(((arr.length-pi)&1)===1)inside[k+x*ny*nz]=1;
+    }
+  });
+  const cellIdx=new Int32Array(nx*ny*nz).fill(-1);
+  const qv=[],quads=[];
+  const CORN=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]];
+  const EDG=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+  const cval=(x,y,z)=>inside[key(x,y,z)];
+  for(let x=0;x<nx-1;x++)for(let y=0;y<ny-1;y++)for(let z=0;z<nz-1;z++){
+    let mask=0,count=0;
+    for(let c=0;c<8;c++){const v=cval(x+CORN[c][0],y+CORN[c][1],z+CORN[c][2]);if(v){mask|=1<<c;count++}}
+    if(count===0||count===8)continue;
+    let sx=0,sy=0,sz=0,n=0;
+    for(const e of EDG){
+      const a=(mask>>e[0])&1,b=(mask>>e[1])&1;
+      if(a===b)continue;
+      const A=CORN[e[0]],B=CORN[e[1]];
+      sx+=(A[0]+B[0])/2;sy+=(A[1]+B[1])/2;sz+=(A[2]+B[2])/2;n++;
+    }
+    if(!n)continue;
+    cellIdx[key(x,y,z)]=qv.length/3;
+    qv.push(ox+(x+sx/n+0.5)*h,oy+(y+sy/n+0.5)*h,oz+(z+sz/n+0.5)*h);
+  }
+  if(qv.length<9)return null;
+  for(let x=0;x<nx-1;x++)for(let y=0;y<ny-1;y++)for(let z=0;z<nz-1;z++){
+    const v000=cval(x,y,z);
+    if(x<nx-2&&y>0&&z>0&&v000!==cval(x+1,y,z)){
+      const q=[cellIdx[key(x,y,z)],cellIdx[key(x,y-1,z)],cellIdx[key(x,y-1,z-1)],cellIdx[key(x,y,z-1)]];
+      if(q.every(v=>v>=0))quads.push(q);
+    }
+    if(y<ny-2&&x>0&&z>0&&v000!==cval(x,y+1,z)){
+      const q=[cellIdx[key(x,y,z)],cellIdx[key(x,y,z-1)],cellIdx[key(x-1,y,z-1)],cellIdx[key(x-1,y,z)]];
+      if(q.every(v=>v>=0))quads.push(q);
+    }
+    if(z<nz-2&&x>0&&y>0&&v000!==cval(x,y,z+1)){
+      const q=[cellIdx[key(x,y,z)],cellIdx[key(x-1,y,z)],cellIdx[key(x-1,y-1,z)],cellIdx[key(x,y-1,z)]];
+      if(q.every(v=>v>=0))quads.push(q);
+    }
+  }
+  if(!quads.length)return null;
+  const clean=quads.filter(q=>q[0]!==q[1]&&q[1]!==q[2]&&q[2]!==q[3]&&q[3]!==q[0]);
+  const ecount=new Map(),ekey=(a,b)=>a<b?a*4194304+b:b*4194304+a;
+  for(const q of clean)for(let i=0;i<4;i++){const k=ekey(q[i],q[(i+1)%4]);ecount.set(k,(ecount.get(k)||0)+1)}
+  const kept=clean.filter(q=>{
+    for(let i=0;i<4;i++)if((ecount.get(ekey(q[i],q[(i+1)%4]))||0)>2)return false;
+    return true;
+  });
+  const tris=[];
+  for(const q of kept)tris.push(q[0],q[1],q[2],q[0],q[2],q[3]);
+  const P=new Float32Array(qv),I=new Uint32Array(tris);
+  const vol=orientFaces(P,I);
+  return {pos:P,idx:I,quads:kept.length,dropped:clean.length-kept.length,vol:vol};
+}
+// what a mesh is, for the numbers a report quotes: boundary edges, non-manifold edges, separate pieces
+function meshDiagnose(pos,idx){
+  const F=idx.length/3,ec=new Map();
+  const ekey=(a,b)=>a<b?a*4194304+b:b*4194304+a;
+  for(let f=0;f<F;f++)for(let e=0;e<3;e++){
+    const k=ekey(idx[f*3+e],idx[f*3+(e+1)%3]);
+    ec.set(k,(ec.get(k)||0)+1);
+  }
+  let boundary=0,nonmanifold=0;
+  ec.forEach(c=>{if(c===1)boundary++;else if(c>2)nonmanifold++});
+  const V=pos.length/3,parent=new Int32Array(V).fill(-1);
+  const find=x=>{while(parent[x]>=0)x=parent[x];return x};
+  for(let f=0;f<F;f++){
+    const a=find(idx[f*3]),b=find(idx[f*3+1]),c=find(idx[f*3+2]);
+    if(a!==b)parent[b]=a;
+    const ra=find(a),rc=find(c);
+    if(ra!==rc)parent[rc]=ra;
+  }
+  const roots=new Set();
+  for(let i=0;i<V;i++)roots.add(find(i));
+  return {tris:F,verts:V,boundaryEdges:boundary,nonManifoldEdges:nonmanifold,components:roots.size};
+}
+function remesh(o,res){
+  const scl=o&&o.userData&&o.userData.scl;
+  if(!scl||!window.opsApi||!opsApi.pushCustom)return null;
+  const m=meshOf(o);
+  if(!m)return null;
+  const srcPos=new Float32Array(m.geometry.attributes.position.array);
+  const srcIdx=new Uint32Array(scl.idx);
+  const t0=performance.now();
+  const r=voxelQuads(srcPos,srcIdx,res);
+  if(!r)return {error:"الشبكة ما اتقفلتش، جرّب دقة أعلى"};
+  const refine=refineToSource(r.pos,r.idx,srcPos,srcIdx);
+  const diag=meshDiagnose(r.pos,r.idx);
+  const nV=r.pos.length/3;
+  const before={base:scl.base,idx:scl.idx,mask:scl.mask,layers:scl.layers,mr:scl.mr,act:scl.act};
+  const after={base:r.pos,idx:r.idx,mask:new Float32Array(nV),
+    layers:[{n:"طبقة ١",d:new Float32Array(r.pos.length),v:1,s:1}],mr:null,act:0};
+  const put=st=>{
+    scl.base=st.base;scl.idx=st.idx;scl.mask=st.mask;scl.layers=st.layers;scl.mr=st.mr||null;scl.act=st.act||0;
+    scl.__layG=null;
+    if(window.Hist){Hist.entry(posG(scl));scl.layers.forEach((L,i)=>Hist.entry(layG(scl,i)))}
+    rebuild(o);
+  };
+  put(after);
+  opsApi.pushCustom(o,()=>put(before),()=>put(after),r.pos.byteLength);
+  syncDetail();
+  return {verts:nV,quads:r.quads,dropped:r.dropped,vol:r.vol,tris:diag.tris,
+    boundary:diag.boundaryEdges,nonManifold:diag.nonManifoldEdges,components:diag.components,
+    refine:refine,ms:Math.round(performance.now()-t0),res:res,
+    beforeVerts:srcPos.length/3,beforeTris:srcIdx.length/3};
+}
+
 /* ---------- sheets: the layers and the detail ---------- */
 // both sheets are fixed, opaque and closed by their own ✕, so neither pushes the panel around on a 360 px
 // screen. The shell places any card it finds with !important, so they state their place the same way.
@@ -1250,8 +1534,33 @@ function syncDetail(){
   acts.appendChild(lbtn("− مستوى",()=>{mrDown(o);syncDetail()},";flex:1"));
   acts.appendChild(lbtn("امسح المستويات",()=>{mrDrop(o);syncDetail()},";flex:1"));
   dsheet.appendChild(acts);
+  // remesh: the body comes back as an even mesh. Layers, levels and the mask belong to the old mesh, so the
+  // sculpt is baked into the new one - the sheet says that before the hand presses it
+  const diagInfo=document.createElement("div");
+  const dm=meshDiagnose(m?m.geometry.attributes.position.array:new Float32Array(0),scl.idx);
+  diagInfo.textContent="الشبكة: "+dm.tris.toLocaleString()+" مثلث · "+dm.verts.toLocaleString()+" رأس";
+  diagInfo.style.cssText="color:#9fb0c6;font-size:11px";
+  dsheet.appendChild(diagInfo);
+  const rw=document.createElement("label");
+  rw.style.cssText="display:flex;align-items:center;gap:6px";
+  const rl=document.createElement("span");
+  rl.textContent="دقة الريميش";rl.style.cssText="flex:0 0 84px;color:#9fb0c6;font-size:11px";
+  const rr=document.createElement("input");
+  rr.type="range";rr.min=16;rr.max=96;rr.step=8;rr.value=ST.remeshRes||48;
+  rr.style.cssText="flex:1 1 0;min-width:0;height:22px";
+  rr.oninput=()=>{ST.remeshRes=+rr.value};
+  rw.appendChild(rl);rw.appendChild(rr);dsheet.appendChild(rw);
+  const acts2=document.createElement("div");
+  acts2.style.cssText="display:flex;gap:4px";
+  acts2.appendChild(lbtn("ريميش",()=>{
+    const r=remesh(o,ST.remeshRes||48);
+    if(r&&r.error){if(typeof toast==="function")toast(r.error)}
+    else if(r&&typeof toast==="function")toast("ريميش: "+r.verts.toLocaleString()+" رأس · "+r.tris.toLocaleString()+" مثلث");
+    syncDetail();
+  },";flex:1"));
+  dsheet.appendChild(acts2);
   const note=document.createElement("div");
-  note.textContent="المستويات بتحتاج الطبقات مخبوزة الأول";
+  note.textContent="الريميش بيخبز الطبقات والمستويات والماسك في الشبكة الجديدة";
   note.style.cssText="color:#7f8ea6;font-size:10px";
   dsheet.appendChild(note);
 }
@@ -1312,7 +1621,7 @@ window.Scl={
   },
   sclToObj,sclFromObj,sclStrokeEnd,sclInvalidate,data:sclData,
   layerAdd,layerPick,layerVis,layerDel,layerBake,layerMerge,layerStrength,syncLayers,
-  refine,mrUp,mrDown,mrDrop,syncDetail,
+  refine,mrUp,mrDown,mrDrop,syncDetail,remesh,voxelQuads,meshDiagnose,
   importScene,exportScene,
   // one dab at a local point, for a test or a script: the same path a finger takes
   dab:(o,p,R,strength,brush,delta)=>dab(o,p,R,strength,brush,delta),
