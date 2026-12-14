@@ -5,6 +5,8 @@ account, nothing uploaded: every file it loads is served from this repository.
 
 Live: https://karim-kamel-dev.github.io/kube/
 
+![kube open on a phone: the 3D viewport with its toolbars](screenshot.png)
+
 **Status: experimental, incomplete.** This is a working prototype of a small Blender for a phone,
 not a finished app. Many tools work, several do not, and the gaps are measured and listed in
 [OPEN-ISSUES.md](OPEN-ISSUES.md) instead of being hidden here.
