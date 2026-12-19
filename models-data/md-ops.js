@@ -83,19 +83,6 @@ function pushCustom(o,undo,redo,bytes){
  trimBytes();R=[];ui();
  return true;
 }
-// one sculpt stroke is one step. The body's vertices are the step, so the stroke hands its own entry in
-// and the object's other properties are recorded as they stand; gsnap never looks at a sculpt body.
-function pushSculpt(o,ents){
- if(!o||!ents)return false;
- const list=(Array.isArray(ents)?ents:[ents]).filter(e=>e&&e.geo);
- if(!list.length)return false;
- const s=st(o)||{},t=Object.assign({},s);
- t.gs=list.map(e=>({m:null,geo:e.geo,ent:e}));
- U.push({added:[],removed:[],ch:[{o,b:t,a:t,scl:1}]});
- if(U.length>(window.__undoMax||80))U.shift();
- trimBytes();R=[];ui();
- return true;
-}
 // A step's geometry side lives on the state AFTER the step (the entry holds before and after values), so
 // undo applies that same entry backwards instead of applying the previous state forwards: the previous
 // state's entry is the baseline one, which recorded nothing because nothing had moved yet.
@@ -119,7 +106,7 @@ function apply(d,rev){busy=1;try{
  d.ch.forEach(c=>{if(items.includes(c.o))setSt(c.o,rev?c.b:c.a,rev?-1:1,(c.a&&c.a.gs)||(c.b&&c.b.gs))});
  if(d.custom){try{(rev?d.custom.undo:d.custom.redo||d.custom.undo)()}catch(e){window.__kkErr&&window.__kkErr('undo:custom',e)}}
  }finally{busy=0}resync();ui()}
-window.opsApi={commit:()=>flush(),undo,redo,depth:()=>U.length,resync:()=>resync(),pushSculpt,pushCustom,hist:()=>histStats(),array:arrApply,arrayClear:()=>arrClear(),arrayState:()=>arrS&&{n:arrS.n,d:arrS.d,axis:arrS.axis,fit:arrS.fit,copies:arrS.copies.length}};
+window.opsApi={commit:()=>flush(),undo,redo,depth:()=>U.length,resync:()=>resync(),pushCustom,hist:()=>histStats(),array:arrApply,arrayClear:()=>arrClear(),arrayState:()=>arrS&&{n:arrS.n,d:arrS.d,axis:arrS.axis,fit:arrS.fit,copies:arrS.copies.length}};
 function undo(){tick();const d=U.pop();if(!d){msg('مفيش حاجة للتراجع');return}apply(d,true);R.push(d);msg('تراجع ↶')}
 function redo(){const d=R.pop();if(!d){msg('مفيش إعادة');return}apply(d,false);U.push(d);msg('إعادة ↷')}
 // ---------- اختيار متعدد ----------
@@ -354,9 +341,10 @@ ob.onclick=()=>{if(pd.style.display==='flex'){pd.style.display='none';return}
  // taller than the gap above the two bottom rows
  pd.style.maxHeight='none';pd.style.setProperty('height',sheetH()+'px','important');pd.style.overflowY='auto';
  pd.style.display='flex';ui()};
-window.opsTools=()=>ob.onclick();
+window.opsTools=()=>ob.click();   // a real click, not the handler with no event: onclick is typed as (ev)=>…
 // a tap on the canvas closes the panel without touching what is selected
 try{document.addEventListener('pointerdown',function(ev){try{if(pd.style.display!=='flex')return;
+ if(!(ev.target instanceof Node))return;
  if(ev.target===pd||pd.contains(ev.target))return;
  if(!ev.target||ev.target.id!=='c')return;
  pd.style.display='none'}catch(e){}},true)}catch(e){}

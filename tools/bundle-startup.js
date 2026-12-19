@@ -25,7 +25,7 @@ const ORDER = [
   // md-hist is the undo history for geometry: it has to exist before md-ops asks it for a step
   "md-hist", "md-ops", "md-qx", "md-fm", "md-lim", "md-ak", "md-gi", "md-sv", "md-savegeo",
   "md-glb", "md-st", "md-pm", "md-fx", "md-cam", "md-tl", "md-pa",
-  "md-sp", "md-car", "md-seat", "md-ui", "md-i18n-d1", "md-shell", "md-shell3", "md-perf",
+  "md-sp", "md-car", "md-seat", "md-ui", "md-i18n-d1", "md-shell", "md-perf",
   // libraries that were in the repo and in nobody's chain: md-mods is the modifier stack engine
   // (window.Mods) and md-ccsurf is the Catmull-Clark evaluator (window.CC) that feeds it. Both are
   // plain functions with no DOM and no THREE, so inlining them costs one parse and nothing else.
@@ -33,8 +33,6 @@ const ORDER = [
   // LOD: a heavy body drawn far away is drawn coarser. The chain is built on idle; the simplifier
   // (vendor/meshopt_simplifier.js) is fetched only when a body is heavy enough to be worth one.
   "md-lod",
-  // the sculpt bridge: it reads Hist, opsApi, kkFurn, kkF32 and kkCam, so it comes after all of them
-  "md-sculpt-bridge",
 ];
 const MEMBERS = new Set(ORDER.map((n) => n + ".js"));
 
@@ -63,7 +61,7 @@ const LAZY = new Set([
 // Fetched by md-glb.js the first time a file is exported. Not in the runtime log because nothing exported.
 const ON_DEMAND = new Set(["md-fflate.js", "md-glbex.js", "md-objex.js", "md-plyex.js", "md-stlex.js", "md-usdzex.js"]);
 // Page tooling and the bundles themselves: entry points, not modules in the chain.
-const ENTRY = new Set(["kk-diag.js", "kk-shell2.js", "kk-steps.js", "kk-toolstrip.js", "kk-start-1.js", "kk-start-2.js", "kk-start-3.js"]);
+const ENTRY = new Set(["kk-diag.js", "kk-steps.js", "kk-toolstrip.js", "kk-start-1.js", "kk-start-2.js", "kk-start-3.js"]);
 const DELIBERATE = {
   "md-kw.js": "not loaded on purpose: it calls loadGz(), which is defined nowhere in the repo",
   "kk-wire.js": "loaded by ready-room-v2.html as its own <script> tag (the hidden-panel buttons), not a module in the chain",

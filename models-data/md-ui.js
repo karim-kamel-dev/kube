@@ -1,6 +1,8 @@
 (function(){
 if(window.kuApi)return;
-const LS='kk_ui',SW=/** @type {Array<[string,number,number]>} */([['أزرق',220,100],['سماوي',187,90],['أخضر',145,70],['أصفر',45,95],['برتقالي',22,95],['أحمر',355,85],['وردي',322,80],['بنفسجي',268,80]]);
+// أول لون في اللستة هو الافتراضي، فدرجته مضبوطة على نفس السماوي اللي التطبيق كان مثبّته
+// (#38BDF8 = hsl(198,93%,60%)): تغيير اللون من الإعدادات بقى هو اللي بيحرّك التمييز، والافتراضي شكله ما اتغيرش.
+const LS='kk_ui',SW=/** @type {Array<[string,number,number]>} */([['أزرق',198,93],['سماوي',187,90],['أخضر',145,70],['أصفر',45,95],['برتقالي',22,95],['أحمر',355,85],['وردي',322,80],['بنفسجي',268,80]]);
 let st={mode:'A',sw:0,L:60,grad:false,selbar:true,icons:false,small:false,rec:[]};
 try{Object.assign(st,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){window.__kkErr&&window.__kkErr('md-ui:5',e)}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){window.__kkErr&&window.__kkErr('md-ui:6',e)}};
@@ -124,7 +126,7 @@ const OT=b=>window.kuT?kuT.orig(b):b.textContent;
 function find(k){if(k[0]==='~'){k=k.slice(1);return[...document.querySelectorAll('button')].find(b=>!b.closest('#ku')&&OT(b).includes(k)&&OT(b).length<20)}if(k[0]==='#')return document.getElementById(k.slice(1));const pre=k.endsWith('*');if(pre)k=k.slice(0,-1);return[...document.querySelectorAll('button')].find(b=>!b.closest('#ku')&&(pre?OT(b).trim().startsWith(k):OT(b).trim()===k))}
 const css=$('style',0,document.head);
 function paint(){const[,h,s]=SW[st.sw],L=st.L,a=`hsl(${h},${s}%,${L}%)`,a2=`hsl(${h+42},${s}%,${Math.max(25,L-10)}%)`;
-document.documentElement.style.cssText=`--ac:${a};--ac2:${a2};--acbg:${st.grad?`linear-gradient(135deg,${a},${a2})`:a};--kh:${st.small?'35vh':'50vh'}`;
+document.documentElement.style.cssText=`--ac:${SET.accent||a};--acbg:${st.grad?`linear-gradient(135deg,${a},${a2})`:a};--kh:${st.small?'35vh':'50vh'}`;
 document.body.className=document.body.className.replace(/ku-m\w|ku-icons/g,'')+' ku-m'+st.mode+(st.icons?' ku-icons':'');
 document.body.style.setProperty('--kb',{A:'74px',B:'64px',C:'6px'}[st.mode]);const rt=document.documentElement.dir==='rtl',w=st.mode==='C'?'62px':'6px';document.body.style.setProperty('--kl',rt?'6px':w);document.body.style.setProperty('--kr',rt?w:'6px')}
 css.textContent=`#top,#bot{display:none!important}#tlbar{bottom:var(--kb)!important;max-height:40vh;overflow:auto}

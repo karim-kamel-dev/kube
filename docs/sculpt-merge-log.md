@@ -1,5 +1,10 @@
 # kk sculpt inside kube: the merge log
 
+> **Removed on 2026-12-20.** Karim asked for the sculpt workspace to be taken out on 13 Dec and the
+> removal never reached the repo; it is out now: `models-data/md-sculpt-bridge.js`, its entry in the
+> tool bar, its panel and its row are gone, and a saved scene that carries sculpt bodies loads with a
+> notice instead of dropping them silently. This file stays as the record of how the merge worked.
+
 What this branch is, what each piece promises, and the decisions behind them. Written for whoever
 picks the work up next: read this before touching `models-data/md-sculpt-bridge.js`.
 

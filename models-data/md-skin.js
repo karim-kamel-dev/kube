@@ -13,7 +13,7 @@ const ICON={
 const st=document.createElement('style');st.id='kk-skin';
 st.textContent=`
 :root{--bg:#12151A;--card:#1B2028;--raised:#242B36;--glass:rgba(18,21,26,.82);--line:rgba(255,255,255,.08);--tx:#F1F5F9;--tx2:#94A3B8;--accent:#38BDF8;--amber:#F59E0B;--play:#22C55E;--danger:#EF4444;
- --ac:#38BDF8!important;--ac2:#0EA5E9!important;--acbg:#38BDF8!important;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+ --ac:#38BDF8;--ac2:color-mix(in srgb,var(--ac) 18%,transparent);--acbg:#38BDF8;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 body{background:var(--bg);color:var(--tx);font-variant-numeric:tabular-nums}
 input,select,textarea,.panel,#ku{font-variant-numeric:tabular-nums}
 button,select,input{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:10px}

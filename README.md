@@ -17,7 +17,6 @@ not a finished app. Many tools work, several do not, and the gaps are measured a
 - Place objects, lights and cameras in the scene, then look through the camera.
 - Edit-mode modelling with Blender-style tools: point, edge, face and object selection, bevel,
   loop, subdivide, dissolve, merge, bridge, crease, mirror, knife, cut plane.
-- Sculpt mode with a brush set, masks, and a dedicated sculpt light rig.
 - An outliner, an object list, a save strip with versions, and GLB, OBJ and PLY export.
 - Arabic and English interface.
 
@@ -52,7 +51,7 @@ Development checks, Node 22 or newer, `npm install` first: `npm test`, `npm run 
 | `ready-room-v2.html` | the app page |
 | `index.html` | redirect to the app page |
 | `face.html` | face capture page (needs a network connection the first time) |
-| `models-data/` | the app's modules, model data and the sculpt bridge |
+| `models-data/` | the app's modules and model data |
 | `vendor/` | three.js r160 and the mesh BVH library, vendored so nothing is fetched at run time |
 | `android/` | the WebView wrapper project and its APK build |
 | `docs/` | notes kept while a branch is in progress |
