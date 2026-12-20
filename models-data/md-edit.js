@@ -4349,6 +4349,35 @@ function insetRegion(fct){
  cen.multiplyScalar(1/Math.max(1,adj.size));
  bEdges.forEach(e=>{len+=core.V[e.a].p.distanceTo(core.V[e.b].p);nl++});
  const avg=len/Math.max(1,nl);
+ // the ring stops being a ring before the number says so: past half the face's own width the inner
+ // border crosses itself and the face folds, which is the area that grows instead of staying put
+ // (measured on a 1 m face: 6.22 at 0.55, 6.48 at 0.6, 7.92 at 0.8, and a silent refusal at exactly
+ // 0.5). The widest inset that still leaves a ring is the distance from the middle of the selection
+ // to its nearest boundary edge, so that is where the number is cut - and it says so, because a
+ // number that quietly becomes another number is the thing that made the tool feel broken.
+ let MTc=MT;
+ try{
+  let lim=1e9;
+  bEdges.forEach(e=>{
+   const A=core.V[e.a].p,B=core.V[e.b].p;
+   const ab=B.clone().sub(A);const L=ab.length();
+   if(L<1e-9)return;
+   const d=ab.clone().cross(cen.clone().sub(A)).length()/L;
+   if(d<lim)lim=d;
+  });
+  if(lim<1e8&&MTc>lim*0.999){
+   const cut=Math.max(1e-4,lim*0.999);
+   try{
+    let t=document.getElementById('ed-innote');
+    if(!t){t=document.createElement('div');t.id='ed-innote';
+     t.style.cssText='position:fixed;left:50%;top:104px;transform:translateX(-50%);background:#161b24ee;color:#ffd9a0;border:1px solid #4a3a1c;border-radius:8px;padding:8px 14px;font-size:14px;line-height:1.5;z-index:40;max-width:88vw;text-align:center;pointer-events:none';
+     document.body.appendChild(t)}
+    t.textContent='عرض الإنسِت اتقص من '+(Math.floor(MTc*100)/100).toFixed(2)+' لـ'+(Math.floor(cut*100)/100).toFixed(2)+' — أوسع من نص عرض الوش';
+    t.style.display='block';clearTimeout(t.__t);t.__t=setTimeout(function(){t.style.display='none'},9000);
+   }catch(e){}
+   MTc=cut;
+  }
+ }catch(e){}
  const inner=new Map();
  adj.forEach((ns,v)=>{
   const p=core.V[v].p.clone(),dir=new THREE.Vector3();
@@ -4372,8 +4401,8 @@ function insetRegion(fct){
   dir.normalize();
   // even offset: the move runs along the bisector, so the border it makes is sin(half angle) of
   // the move - scale it back up so the number typed is the border width
-  const kEven=(MT!==null&&pFlag('insetEven',1))?2/Math.max(0.7,m0):1;
-  const pIn=p.add(dir.multiplyScalar(Math.max(1e-4,MT*kEven)));
+  const kEven=(MTc!==null&&pFlag('insetEven',1))?2/Math.max(0.7,m0):1;
+  const pIn=p.add(dir.multiplyScalar(Math.max(1e-4,MTc*kEven)));
   const DEPR=pGet('insdepth');
   if(DEPR!==null&&n0)pIn.addScaledVector(n0,DEPR);   // depth: raise or lower the inset face
   inner.set(v,pIn);
