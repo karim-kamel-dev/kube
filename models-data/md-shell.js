@@ -60,7 +60,7 @@ body>.panel:not(#rs),body>.ku-card{opacity:0!important;pointer-events:none!impor
 #rs button:active{background:rgba(255,255,255,.1)}
 #rs svg{width:22px;height:22px;display:block}
 #rs-top{position:fixed;top:0;left:0;right:0;height:48px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top));display:flex;align-items:center;gap:6px;z-index:80;background:linear-gradient(#050506e6,#050506a0);border-bottom:1px solid rgba(255,255,255,.08);height:calc(48px + env(safe-area-inset-top))}
-#rs-top button.i{width:40px;padding:0;display:flex;align-items:center;justify-content:center;border-color:transparent}
+#rs-top button.i{width:44px;height:44px;min-height:44px;flex:0 0 44px;padding:0;display:flex;align-items:center;justify-content:center;border-color:transparent}
 #rs-name{flex:1;text-align:center;font-size:14px;letter-spacing:.2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#d8d8dc}
 #rs-top button.ex{border-color:#e9e9ec;min-height:34px;font-size:12px;padding:0 12px}
 .rs-pop{position:fixed;top:calc(52px + env(safe-area-inset-top));z-index:90;background:#0d0d0f;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px;display:none;flex-direction:column;gap:4px;min-width:170px;max-width:92vw;max-height:70vh;overflow:auto}
@@ -118,14 +118,22 @@ body>.panel:not(#rs),body>.ku-card{opacity:0!important;pointer-events:none!impor
 #ku-set{z-index:95!important}
 /* ===== v2.1 visual language ===== */
 html,body{background:#0B0C0E!important}
-#rs{--ac:#4cc9f0;--ac2:rgba(76,201,240,.14);--ln:rgba(255,255,255,.08);--s1:#0B0C0E;--s2:#141518;--s3:#1b1c21;--tx:#e8e9ec;--mu:#8b8d96}
+/* The neutral palette sits on :root, not on #rs. md-ui moves #rs-modes out of #rs into #ui-scale
+   (UI_CHROME), and everything that left #rs lost the palette with it: the active tab fell back to the
+   accent pair on :root and drew accent text on an accent fill, and the "all tools" button drew on
+   nothing at all. One palette on :root reaches every node wherever the shell puts it.
+   The accent is deliberately NOT declared here: :root owns --ac and derives --ac2 from it as a tint
+   (md-skin), so an on-state is always a wash of the same colour as its text, never a solid block of it. */
+:root{--ln:rgba(255,255,255,.08);--s1:#0B0C0E;--s2:#141518;--s3:#1b1c21;--tx:#e8e9ec;--mu:#8b8d96}
 #rs button{border-radius:16px;border:1px solid var(--ln);background:var(--s3);color:var(--tx);min-height:44px;font-size:12.5px;font-weight:400;transition:background .15s,transform .12s,border-color .15s,color .15s;-webkit-tap-highlight-color:transparent}
 #rs button:hover{background:#23242a}
 #rs button:active{transform:scale(.96);background:#2a2b32}
 #rs-top{background:rgba(11,12,14,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
-#rs-top button.i{background:transparent;border-color:transparent;width:38px;border-radius:14px;color:var(--mu)}
+#rs-top button.i{background:transparent;border-color:transparent;width:44px;height:44px;min-height:44px;flex:0 0 44px;border-radius:14px;color:var(--mu)}
 #rs-top button.i:active{background:var(--s3);color:var(--tx)}
-#rs-top button.ex{background:var(--ac2)!important;border:1px solid rgba(76,201,240,.45)!important;color:var(--ac)!important;border-radius:16px;min-height:36px;padding:0 12px;font-weight:600}
+#rs-top button.ex{position:relative;flex:0 0 auto;background:var(--ac2)!important;border:1px solid color-mix(in srgb,var(--ac) 45%,transparent)!important;color:var(--ac)!important;border-radius:16px;min-height:36px;padding:0 12px;font-weight:600}
+/* the export pill keeps its 36 px look but not its 36 px finger: the hit area is a 44 px box around it */
+#rs-top button.ex:after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
 #rs-name{color:var(--tx);font-weight:500;font-size:14px}
 #rs-modes{background:rgba(11,12,14,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--ln);padding:4px 8px;gap:4px;height:calc(52px)}
 #rs-modes button{border-radius:14px!important;min-height:44px;background:transparent!important;color:var(--mu)!important;box-shadow:none!important;border:0!important;font-size:11.5px}
@@ -155,7 +163,7 @@ html,body{background:#0B0C0E!important}
 #rs-grid button{min-height:68px;flex-direction:column;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 6px;border-radius:18px;font-size:11.5px;color:#c9cad0;background:var(--s3)}
 #rs-grid button svg{width:22px;height:22px;color:var(--mu);transition:color .15s}
 #rs-grid button:active svg{color:var(--ac)}
-#rs-grid button.on{background:var(--ac2)!important;color:var(--ac)!important;border-color:rgba(76,201,240,.45)}
+#rs-grid button.on{background:var(--ac2)!important;color:var(--ac)!important;border-color:color-mix(in srgb,var(--ac) 45%,transparent)}
 #rs-tabs{background:rgba(11,12,14,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding:6px 6px 0;gap:4px}
 #rs-tabs button{border-radius:16px!important;background:transparent!important;border:0!important;color:var(--mu)!important;font-size:10.5px;min-height:50px;box-shadow:none!important}
 #rs-tabs button.on{background:var(--ac2)!important;color:var(--ac)!important;box-shadow:none!important}
@@ -164,13 +172,13 @@ html,body{background:#0B0C0E!important}
 #rs-live>*{background:var(--s3)!important;border:1px solid var(--ln)!important;border-radius:20px!important;padding:14px!important}
 #rs-live button,#rs-live select,#rs-view button,#rs-extra button{background:#202127!important;border:1px solid var(--ln)!important;border-radius:14px!important;min-height:44px;color:var(--tx)!important}
 #rs-live button:active,#rs-view button:active{background:#2b2c34!important}
-#rs-live button.on,#rs-view button.on,#rs-live button.ac{background:var(--ac2)!important;color:var(--ac)!important;border-color:rgba(76,201,240,.45)!important}
+#rs-live button.on,#rs-view button.on,#rs-live button.ac{background:var(--ac2)!important;color:var(--ac)!important;border-color:color-mix(in srgb,var(--ac) 45%,transparent)!important}
 #rs-live select,#rs-live input:not([type=range]):not([type=checkbox]),#rs-extra input,#rs-extra select{background:var(--s1)!important;border:1px solid var(--ln)!important;border-radius:14px!important;min-height:44px}
 #rs-live input[type=range],#rs-extra input[type=range]{accent-color:var(--ac)}
 .rs-pop{background:var(--s2);border:1px solid var(--ln);border-radius:20px;padding:8px;box-shadow:0 14px 40px rgba(0,0,0,.6);animation:rsfade .2s ease both}
 .rs-pop>button{background:transparent!important;border-radius:14px!important}
 #rs-sug{background:var(--s2);border:1px solid rgba(76,201,240,.35);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.55);padding:8px 12px}
-#rs-sug button{border-radius:14px;min-height:36px!important;background:var(--ac2)!important;color:var(--ac)!important;border-color:rgba(76,201,240,.35)!important}
+#rs-sug button{border-radius:14px;min-height:36px!important;background:var(--ac2)!important;color:var(--ac)!important;border-color:color-mix(in srgb,var(--ac) 35%,transparent)!important}
 #rs-extra label{border-bottom:1px solid var(--ln);color:#a6a8b0}
 
 `;

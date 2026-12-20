@@ -78,15 +78,6 @@
   '  height:'+STEP+'px;padding:0 6px;display:flex;align-items:center;gap:6px;z-index:91;',
   '  background:rgba(11,12,14,.88);border-top:1px solid rgba(255,255,255,.07);box-sizing:border-box}',
   '#ks-step.hide{display:none!important}',
-  /* the sculpt workspace brings its own panel, which sits where this row sits */
-  'html.scl-on #ks-step{display:none!important}',
-  /* and its own step row: the brushes, compact, in the same place as every other tool's steps */
-  '#ks-sclrow{position:fixed;left:0;right:0;bottom:calc('+(BAR+GAP)+'px + env(safe-area-inset-bottom));height:'+STEP+'px;',
-  '  display:none;align-items:center;gap:5px;padding:0 8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;',
-  '  background:rgba(11,12,14,.94);border-top:1px solid rgba(255,255,255,.10);box-sizing:border-box;z-index:92}',
-  'html.scl-on #ks-sclrow{display:flex}',
-  '#ks-sclrow button{flex:0 0 auto;height:38px;min-height:0;padding:0 11px;border-radius:10px;border:1px solid #2f3a4c;',
-  '  background:#182231;color:#e9edf2;font:600 12px system-ui;margin:0}',
   /* the material step adds a second line above the nav row instead of replacing it */
   '#ks-step.mat2{height:calc('+(STEP*2+GAP)+'px + env(safe-area-inset-bottom));align-items:flex-start;padding-top:3px}',
   /* snap + axis lock sit on their own line above the size fields (item 7) */
@@ -231,8 +222,7 @@
   undo:'<path d="M8 6 3.5 10.5 8 15"/><path d="M3.5 10.5H14a5.5 5.5 0 0 1 0 11h-3"/>',
   redo:'<path d="M16 6 20.5 10.5 16 15"/><path d="M20.5 10.5H10a5.5 5.5 0 0 0 0 11h3"/>',
   layers:'<path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/>',
-  back:'<path d="M9.5 6 15.5 12l-6 6"/>',
-  brush:'<path d="M15.5 4.5 19.5 8.5 11 17H7v-4z"/><path d="M5 19h14"/>'
+  back:'<path d="M9.5 6 15.5 12l-6 6"/>'
  };
 
  /* The إضاءة chip pointed at #bli, a button the old floating panel used to carry; that button is not
@@ -294,28 +284,6 @@
   var sw=mk('div','ks-sw',bar);     // the swatch list takes the selector's place in materials
   var sep2=mk('div','',bar,'ks-sep');
   var bLayers=fx(IC.layers,'الطبقات',function(){act('#lyopen')});
-  /* the sculpt workspace gets a real entry in the bar instead of a button floating over the viewport.
-     The bridge (md-sculpt-bridge) owns the brushes and the panel; this is only the way in, and the 'on'
-     class says whether the hand is in sculpt mode right now. */
-  (function(){
-   var bScl=null,tries=0;
-   function add(){
-    if(!(window.Scl&&window.Scl.set))return ++tries<60?setTimeout(add,200):0;
-    if(bScl)return;
-    bScl=fx(IC.brush,'نحت',function(){try{window.Scl.toggle()}catch(e){}});
-    // the title follows the app's language like the rest of the bar; kube's translator walks the document
-    // once at boot and this button is made after that, so it asks for the word itself
-    var titleNow=function(){try{bScl.title=window.kuT&&kuT.tr?kuT.tr('نحت'):'نحت'}catch(e){}};
-    titleNow();window.addEventListener('kk-lang',titleNow);
-    var ph=document.getElementById('sclbtn');if(ph)ph.style.display='none';  // one way in, not two
-    setInterval(function(){
-     var on=!!(window.Scl&&window.Scl.on&&window.Scl.on());
-     if(on!==bScl.classList.contains('on'))bScl.classList.toggle('on',on);
-    },350);
-   }
-   add();
-  })();
-
   /* the report sheet (kk-diag) is fixed at bottom:58 with z-index 89, so its bottom buttons sit
      under these rows and stop taking taps. Watching its display moves the rows out of its way
      without touching that file. */
@@ -338,7 +306,6 @@
 
   /* ---------- row 2: the next step ---------- */
   var step=mk('div','ks-step',R);
-  var sclrow=mk('div','',R);sclrow.id='ks-sclrow';   // filled by the sculpt bridge, which owns the brushes
   var back=mk('button','ks-back',step);back.type='button';back.innerHTML=svg(IC.back)+'<span>أدوات النمذجة</span>';
   var cats=mk('div','ks-cats',step);
   var matRow=null; // the swatch line, created on the first material step: it sits on its own line inside the step row
@@ -574,7 +541,7 @@
    var box=mk('div','',meshRow,'ks-num');
    var lab=mk('span','',box);lab.textContent=pair[0];
    var inp=document.createElement('input');inp.type='number';inp.inputMode='decimal';inp.step='0.05';
-   inp.dataset.ns='1';inp.dataset.ax=String(pair[1]);inp.title=pair[0];
+   inp.dataset.ns='1';inp.dataset.ax=String(pair[1]);inp.title=String(pair[0]);
    box.appendChild(inp);
    inp.addEventListener('pointerdown',function(e){e.stopPropagation()});
    // Enter takes the value straight away instead of waiting for the field to lose focus, and the field

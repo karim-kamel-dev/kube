@@ -34,6 +34,13 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);        // the page remembers tool values in localStorage
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
+        // The page runs from file:// inside the APK, and it fetches its own HDR environment files
+        // (models-data/hdri/*.hdr) the way it does on the web. Android blocks that by default - a
+        // file:// page may not read another file:// URL - so the environment backgrounds failed
+        // silently in the APK while everything else worked. Only local files are opened up:
+        // setAllowUniversalAccessFromFileURLs stays off, so a file:// page still cannot reach the
+        // network or any other origin.
+        s.setAllowFileAccessFromFileURLs(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
