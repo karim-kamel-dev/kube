@@ -1264,7 +1264,7 @@ const XS={en:{
  "مجسم":"Object","أدوات التحديد":"Selection tools",
  "سحب":"Extrude","إنسِت":"Inset","شطف":"Bevel","حلقة":"Loop cut","تقسيم":"Subdivide",
  "دمج":"Merge","طيّة":"Crease","تناظر":"Symmetrize",
- "جسر":"Bridge","قفل":"Fill hole","قص":"Knife","لف":"Spin","محاذاة":"Snap",
+ "جسر":"Bridge","سدّ الثقب":"Fill hole","جمع العناصر":"Join objects","قص":"Knife","لف":"Spin","محاذاة":"Snap",
  "مستطيل":"Rectangle","دائرة":"Circle","اعكس":"Invert","الاتجاهات":"Normals","اقلب":"Flip","خياط":"Seam",
  "طرح":"Subtract","شبكة":"Grid","ضم":"Add","بحث":"Search","مقياس":"Measure","دوران":"Rotate",
  "متصل":"Link","تحديد":"Select",

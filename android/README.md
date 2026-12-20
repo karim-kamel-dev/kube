@@ -10,11 +10,16 @@ the APK, so it runs the same with the phone offline.
 
 Nothing in this folder changes the web app. `node tools/apk-assets.js` builds the copy:
 
-- copies `ready-room-v2.html` into `app/src/main/assets/www/`
-- copies `models-data/` and `fonts/` next to it
-- downloads three.js 0.160.1 into `models-data/three.min.js` and points the copy at it
-- fails loudly if the page stops loading three.js from the expected CDN URL, or if the copy
-  still mentions the CDN
+- copies `ready-room-v2.html`, `credits.html` and `face.html` into `app/src/main/assets/www/`
+- copies `models-data/`, `fonts/` and `vendor/` next to them - vendor/ is where three.js lives now,
+  so nothing is downloaded and the copy needs no rewriting
+- reads every local script, stylesheet and font the baked page asks for and fails while one of them
+  is not in `assets/www`, and fails if any script is loaded over the network
+
+The WebView opens the page as `file://`, and the page fetches its own HDR environment files the way
+it does on the web. `MainActivity` therefore sets `setAllowFileAccessFromFileURLs(true)`: without it
+those fetches are refused and the environment backgrounds fail silently. Universal access stays off,
+so a file:// page cannot reach the network through that setting.
 
 `node tools/apk-assets.js --check` verifies an existing copy without rebuilding it.
 

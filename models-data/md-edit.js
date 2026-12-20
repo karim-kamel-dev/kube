@@ -2474,8 +2474,8 @@ function bar_(){
   bg.title='Bridge: وصّل حلقتين مقفولتين مختارتين بصف وشوش';
   bg.onclick=()=>{const n=bridgeSel();if(!n&&window.alert)alert('اختار حلقتين مقفولتين من الأضلاع')};r2.appendChild(bg)}
  // fill: Blender's edgeloop_fill / holes_fill. The rim has to be selected in edge mode first.
- {const fl=document.createElement('button');fl.id='ed-fl';fl.textContent='قفل';
-  fl.title='اقفل الخرم: حلقة حدود مقفولة بتتحول لوش واحد (Fill / holes_fill)';
+ {const fl=document.createElement('button');fl.id='ed-fl';fl.textContent='سدّ الثقب';
+  fl.title='سدّ الخرم: حلقة حدود مقفولة بتتحول لوش واحد (Fill / holes_fill)';
   fl.onclick=()=>{const n=fillSel();if(!n&&window.alert)alert('اختار حلقة الحدود كلها (وضع الضلع) وبعدين اقفل')};r2.appendChild(fl)}
  const mg=document.createElement('button');mg.id='ed-mg';mg.textContent='دمج';mg.onclick=()=>{const n=mergeByDistance();if(!n&&window.alert)alert('مفيش نقط قريبة تندمج')};r2.appendChild(mg);
  const dl=document.createElement('button');dl.id='ed-dl';dl.textContent='مسح';dl.onclick=()=>deleteSel(mode==='v'?'v':mode==='e'?'e':'f');r2.appendChild(dl);
@@ -8681,7 +8681,7 @@ window.edApi={pickAt,topo:topoAudit,
  try{GLOB.symmetrizeSel=wrap(symmetrizeSel,'تماثل')}catch(e){}
  try{GLOB.shadeSel=wrap(shadeSel,'سلّح')}catch(e){}
  try{GLOB.creaseSel=wrap(creaseSel,'طية')}catch(e){}
- try{GLOB.joinObjects=wrap(joinObjects,'ضم')}catch(e){}
+ try{GLOB.joinObjects=wrap(joinObjects,'جمع العناصر')}catch(e){}
  // ---- refuse instead of destroying: an op that leaves the topology layer empty, or leaves vertices
  // that no face owns, has wrecked the mesh. Measured on a flat plane: inset on a region with a hole
  // in it turned 12 quads into 3 faces (16, 16 and 8 sides) with 48 orphan vertices, and bevelling the
