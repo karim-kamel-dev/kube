@@ -8213,6 +8213,16 @@ function spinSel(angleDeg,steps,axis,cent,dvec){
   }
  });
  perMesh.forEach((rec,m)=>{if(!rec.polys||!rec.polys.length)return;const tops=[];writeBack(rec,m,tops)});
+ // the mesh is rewritten but the core is still the one built before the sweep, so every tool after a
+ // spin ran on the topology from before it (measured: mesh 24V/44T while edApi.state() still said
+ // 8V/6F/12T). Rebuild it, the way every other op here does, and clear the selection it consumed.
+ if(did){
+  core=buildCore(core.meshes);
+  selV.clear();selE.clear();selF.clear();
+  try{paintBase()}catch(e){}
+  try{paintSel()}catch(e){}try{hud()}catch(e){}
+  if(obj)obj.userData.edited=true;
+ }
  return did;
 }
 
