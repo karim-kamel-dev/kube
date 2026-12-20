@@ -4372,7 +4372,9 @@ function insetRegion(fct){
     if(!t){t=document.createElement('div');t.id='ed-innote';
      t.style.cssText='position:fixed;left:50%;top:104px;transform:translateX(-50%);background:#161b24ee;color:#ffd9a0;border:1px solid #4a3a1c;border-radius:8px;padding:8px 14px;font-size:14px;line-height:1.5;z-index:40;max-width:88vw;text-align:center;pointer-events:none';
      document.body.appendChild(t)}
-    t.textContent='عرض الإنسِت اتقص من '+(Math.floor(MTc*100)/100).toFixed(2)+' لـ'+(Math.floor(cut*100)/100).toFixed(2)+' — أوسع من نص عرض الوش';
+    // the same sentence the bevel's note uses, so the app's own dictionary translates the whole line
+    // instead of half of it: a new sentence comes out as mixed Arabic and English on an English page
+    t.textContent='العرض اتقص من '+(Math.floor(MTc*100)/100).toFixed(2)+' لـ'+(Math.floor(cut*100)/100).toFixed(2)+' — أقصى عرض الوش بيسمح بيه';
     t.style.display='block';clearTimeout(t.__t);t.__t=setTimeout(function(){t.style.display='none'},9000);
    }catch(e){}
    MTc=cut;
