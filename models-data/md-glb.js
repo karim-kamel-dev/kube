@@ -24,7 +24,15 @@ window.glbExport=async function(opts={}){
  try{solid=(window.edApi&&window.edApi.solid)?await window.edApi.solid():null}catch(e){solid=null}
  const ex=new E();
  const anims=[];list.forEach(o=>{const c=o.userData.ch;if(c&&c.clips){const cl=c.clips[c.clip];if(cl)anims.push(cl)}});
- return new Promise((res,rej)=>ex.parse(list,r=>{const bl=new Blob([r],{type:'model/gltf-binary'});res({blob:bl,n:list.length,skipped,anims:anims.length,solid})},e=>{rej(e)},{binary:true,onlyVisible:true,animations:anims,maxTextureSize:1024}))};
+ // the shadow blob and the bounding plate are children of the object, and exportRoot() drops them for
+ // OBJ/STL/PLY/USDZ. GLB handed the object straight to GLTFExporter, so every GLB carried the shadow
+ // as a second mesh: a flat quad, 2 m2 on a 1 m body, which reads downstream as a stray sheet (and as
+ // a hole to anything that fills holes). Hidden for the length of the parse instead of cloned, so the
+ // animations keep the nodes they were bound to.
+ const hid=[];
+ list.forEach(o=>{o.traverse(x=>{if(x!==o&&x.isMesh&&x.userData&&(x.userData.shadow||x.userData.bb)&&x.visible!==false){hid.push([x,x.visible]);x.visible=false}})});
+ const show=()=>{hid.forEach(h=>{h[0].visible=h[1]});hid.length=0};
+ return new Promise((res,rej)=>ex.parse(list,r=>{show();const bl=new Blob([r],{type:'model/gltf-binary'});res({blob:bl,n:list.length,skipped,anims:anims.length,solid})},e=>{show();rej(e)},{binary:true,onlyVisible:true,animations:anims,maxTextureSize:1024}))};
 
 // ---------- مشترك بين الصيغ التانية ----------
 const LOADED={};

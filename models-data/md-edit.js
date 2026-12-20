@@ -4810,10 +4810,15 @@ function topoAudit(){
   flippedFaces:(function(){const f=new Set();flipT.forEach(ti=>{const fi=core.fOf?core.fOf[ti]:-1;if(fi>=0)f.add(fi)});return f.size})(),
   ngons,dupTris,zeroTris,orphanVerts,dupVerts,looseVerts};
 }
-function weldTJunctions(tol){
- if(!core)return 0;
+function weldTJunctions(tol,PASS){
+ PASS=PASS|0;
+ if(!core||window.__tjOff)return 0;
  const th=(tol===undefined||tol===null)?0.0015:tol;
  const BK=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+ // a point only earns a split when the other side already owns the piece it would create: the edge
+ // (a,p) or (p,b) has to exist. Without that test a stray vertex that happens to sit on a rim edge
+ // turns one boundary edge into two, which is why the first attempt measured open 32 -> 51.
+ const edgeSet=new Set(core.E.map(e=>BK(e.a,e.b)));
  const splits=new Map();
  let count=0;
  const ab=new THREE.Vector3(),ap=new THREE.Vector3();
@@ -4827,7 +4832,9 @@ function weldTJunctions(tol){
    const t=ap.subVectors(v.p,A).dot(ab)/L2;
    if(t<=0.02||t>=0.98)return;
    const q=A.clone().addScaledVector(ab,t);
-   if(q.distanceTo(v.p)<=th)list.push({t,j});
+   if(q.distanceTo(v.p)>th)return;
+   if(!edgeSet.has(BK(e.a,j))&&!edgeSet.has(BK(j,e.b)))return;
+   list.push({t,j});
   });
   if(list.length){
    // skip a flat/collinear edge: splitting there would only make zero-area triangles
@@ -4836,7 +4843,7 @@ function weldTJunctions(tol){
     t.v.forEach(w=>{if(w===e.a||w===e.b)return;
      const d=core.V[w].p.clone().sub(A);const cr=new THREE.Vector3().crossVectors(ab,d).length()/Math.sqrt(L2);
      if(cr>th*4)flat=false})});
-   if(!flat){list.sort((p,q)=>p.t-q.t);splits.set(BK(e.a,e.b),list);count+=list.length}
+   if(!flat){splits.set(BK(e.a,e.b),{a:e.a,b:e.b,list});count+=list.length}
   }
  });
  if(!count)return 0;
@@ -4848,6 +4855,7 @@ function weldTJunctions(tol){
     for(let k=0;k<3;k++){const a2=ks[k],b2=ks[(k+1)%3],kk=a2<b2?a2+'|'+b2:b2+'|'+a2;em.set(kk,(em.get(kk)||0)+1)}}});
   let open=0,split=0;em.forEach(c=>{if(c===1)open++;else if(c>2)split++});return {open,split}};
  const before=score();
+ window.__tjDbg={count,before,after:null,touched:0,rolled:false,tol:th,edges:[...splits.keys()].slice(0,20)};
  const backup=core.meshes.map(m=>m.geometry.clone());
  const perMesh=new Map();
  core.meshes.forEach(m=>perMesh.set(m,{verts:[],tris:[],vmap:new Map(),inv:new THREE.Matrix4().copy(m.matrixWorld).invert(),skip:new Set()}));
@@ -4865,31 +4873,47 @@ function weldTJunctions(tol){
   return -1-ni;
  };
  let touched=0;
+ // the split, per triangle, fanning from the vertex OPPOSITE the edge that carries the points. The old
+ // fan started at v0 whatever edge the points sat on: on a triangle (a,b,c) with a point p on edge a-b
+ // it wrote (a,p,b) - a zero-area sliver - and (a,b,c) again, so the long edge a-b survived, the
+ // surface stayed open and the op only added faces. Measured on the torn car: 18 points found, 0
+ // edges closed, F 50 -> 61. The points are ordered by their distance from the triangle's own a, so a
+ // chain of them splits the edge into the same segments the other side already has.
+ const splitTri=(tri,mat,depth,out)=>{
+  if(depth>8){out.push({tri,mat});return}
+  for(let k=0;k<3;k++){
+   const a2=tri[k],b2=tri[(k+1)%3];
+   const sp=splits.get(BK(a2,b2));
+   if(!sp||!sp.list||!sp.list.length)continue;
+   const c2=tri[(k+2)%3];
+   const ord=sp.list.map(p=>({j:p.j,d:(sp.a===a2?p.t:1-p.t)})).sort((x,y)=>x.d-y.d);
+   let prev=a2;
+   ord.forEach(p=>{splitTri([prev,p.j,c2],mat,depth+1,out);prev=p.j});
+   splitTri([prev,b2,c2],mat,depth+1,out);
+   return;
+  }
+  out.push({tri,mat});
+ };
  core.T.forEach(t=>{
   const rec=perMesh.get(t.m);if(!rec)return;
-  const poly=[t.v[0]];
-  let hit=false;
-  for(let k=0;k<3;k++){
-   const a2=t.v[k],b2=t.v[(k+1)%3];
-   const sp=splits.get(BK(a2,b2));
-   if(sp){sp.forEach(o=>poly.push(o.j));hit=true}
-   poly.push(b2);
-  }
-  if(!hit)return;
+  const out=[];
+  splitTri([t.v[0],t.v[1],t.v[2]],matOf(t.m,t.g),0,out);
+  if(out.length===1&&out[0].tri[0]===t.v[0]&&out[0].tri[1]===t.v[1]&&out[0].tri[2]===t.v[2])return;
   touched++;
-  const mat=matOf(t.m,t.g);
   rec.skip.add(t.g);
-  for(let q=1;q+1<poly.length;q++){
-   const A=giOf(t.m,poly[0]),B=giOf(t.m,poly[q]),C=giOf(t.m,poly[q+1]);
-   if(A===B||B===C||A===C)continue;
-   rec.tris.push({a:A,b:B,c:C,mat});
-  }
+  out.forEach(o=>{
+   const A=giOf(t.m,o.tri[0]),B=giOf(t.m,o.tri[1]),C=giOf(t.m,o.tri[2]);
+   if(A===B||B===C||A===C)return;
+   rec.tris.push({a:A,b:B,c:C,mat:o.mat});
+  });
  });
  if(!touched)return 0;
  perMesh.forEach((rec,m)=>{if(rec.skip.size)commitMesh(m,rec.verts,rec.tris,rec.skip)});
  core=buildCore(core.meshes);
  const after=score();
+ window.__tjDbg.after=after;window.__tjDbg.touched=touched;
  if(after.open>before.open||after.split>before.split){
+  window.__tjDbg.rolled=true;
   core.meshes.forEach((m,i)=>{try{m.geometry.dispose()}catch(e){}m.geometry=backup[i].clone()});
   core=buildCore(core.meshes);paintBase();
   return 0;
@@ -4897,6 +4921,9 @@ function weldTJunctions(tol){
  backup.forEach(b=>{try{b.dispose()}catch(e){}});
  paintBase();clearSel();hud();
  if(obj)obj.userData.edited=true;
+ // one pass closes the pairs it can see; a chain of three or more points can leave a second pair that
+ // only exists after the first split, so pass again while the count is still coming down
+ if(PASS<3&&after.open>0&&after.open<before.open){const more=weldTJunctions(th,PASS+1);return count+more}
  return count;
 }
 
