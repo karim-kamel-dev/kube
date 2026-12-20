@@ -4568,7 +4568,61 @@ function dissolveFaces(tolDot){
  selV.clear();selE.clear();selF.clear();
  core=buildCore(core.meshes);paintBase();hud();
  if(obj)obj.userData.edited=true;
+ // a merge leaves the points that sat between two merged cells: on a subdivided cube dissolved back to
+ // six faces, 12 vertices and 24 triangles that carry no shape at all (measured: 20V/36T where the cube
+ // is 8V/12T). They are referenced, so nothing looks broken, but the export carries them for ever.
+ try{pruneCollinear()}catch(e){}
  return true;
+}
+
+/* Drop the points a merge left standing in the middle of a straight edge.
+   A point goes only when it is collinear with its neighbours in EVERY face that uses it - one face
+   keeping it while another drops it would leave a T-junction - and never when it is a rim point
+   (fewer than two faces). The faces are rebuilt from the polygon layer, which is what the ops write. */
+function pruneCollinear(){
+ const o=core&&core.osh;if(!o||!o.F||!o.F.length||!o.V)return 0;
+ const vf=new Map();
+ o.F.forEach((f,fi)=>{const r=f.v;for(const v of r){const a=vf.get(v);if(a)a.push(fi);else vf.set(v,[fi])}});
+ const rem=new Set();
+ vf.forEach((fs,v)=>{
+  if(fs.length<2)return;
+  const p=core.V[o.V[v].v].p;
+  for(const fi of fs){
+   const r=o.F[fi].v;const i=r.indexOf(v);if(i<0)return;
+   const a=core.V[o.V[r[(i-1+r.length)%r.length]].v].p;
+   const b=core.V[o.V[r[(i+1)%r.length]].v].p;
+   const u=p.clone().sub(a),w=b.clone().sub(p);
+   const lu=u.length(),lw=w.length();
+   if(lu<1e-9||lw<1e-9)return;
+   if(u.dot(w)<=0)return;                                  // a spike, not a straight run
+   if(u.clone().cross(w).length()/(lu*lw)>1e-6)return;      // not straight
+  }
+  rem.add(v);
+ });
+ if(!rem.size)return 0;
+ const recs=new Map();
+ core.meshes.forEach(m=>recs.set(m,{verts:[],tris:[],polys:[],vmap:new Map(),inv:new THREE.Matrix4().copy(m.matrixWorld).invert(),skip:new Set()}));
+ const giOf=(vi,m)=>{const rf=core.V[vi].refs||[];for(const r of rf){if(r.m===m)return r.gi}return -1};
+ let wrote=0;
+ o.F.forEach((f,fi)=>{
+  const ring=f.v.filter(v=>!rem.has(v));
+  if(ring.length<3)return;
+  const mesh=(core.V[o.V[f.v[0]].v].refs||[])[0]&&(core.V[o.V[f.v[0]].v].refs||[])[0].m;
+  const rec=recs.get(mesh);
+  if(!rec)return;
+  const ids=ring.map(v=>giOf(o.V[v].v,mesh));
+  if(ids.some(x=>x<0))return;
+  const g=mesh.geometry;
+  const n=(g.index?g.index.array.length:g.attributes.position.count)/3;
+  for(let i=0;i<n;i++)rec.skip.add(i);
+  rec.polys.push({v:ids,mat:0,top:0});
+  wrote++;
+ });
+ if(!wrote)return 0;
+ recs.forEach((rec,m)=>{if(rec.polys.length){const tops=[];writeBack(rec,m,tops)}});
+ core=buildCore(core.meshes);
+ paintBase();try{paintSel()}catch(e){}try{hud()}catch(e){}
+ return rem.size;
 }
 
 // Triangulate a merged region that may be concave and may have holes. A fan from the first vertex
@@ -8078,11 +8132,18 @@ function spinSel(angleDeg,steps,axis,cent,dvec){
  // ring 0 is the geometry that is already there; each step adds a rotated copy of the whole region
  const rings=[new Map()];
  vmesh.forEach((m,vi)=>{const gi=localIdx(m,vi);rings[0].set(vi,gi)});
- for(let a=1;a<=NS;a++){
+ // a full turn lands the last ring exactly on the first. Building it as new points left the band
+ // closing onto a duplicate copy of itself: 52 vertices where the sweep needs 24, 4 non-manifold
+ // edges, and manifold-3d refusing the result. Blender merges that ring (use_merge) and adds no cap,
+ // because the surface is already closed there; do the same by pointing the last ring at ring 0.
+ const FULL=Math.abs(Math.abs(ang)-Math.PI*2)<1e-6;
+ const lastRing=FULL?NS-1:NS;
+ for(let a=1;a<=lastRing;a++){
   const r=new Map();
   vmesh.forEach((m,vi)=>{const wp=rot(core.V[vi].p,a);r.set(vi,addV(m,wp,localIdx(m,vi)))});
   rings.push(r);
  }
+ if(FULL)rings.push(rings[0]);
  let did=false;
  selF.forEach(fi=>{const F=core.F[fi];if(!F||!F.t.length)return;
   const loop=core.loopOf(fi);if(!loop||loop.length<3)return;
@@ -8092,6 +8153,8 @@ function spinSel(angleDeg,steps,axis,cent,dvec){
   // no face is left at the intermediate rings, only at the last one. A copy at every ring puts
   // three faces on each ring edge (the two walls and the copy), which is non-manifold.
   for(let a=NS;a<=NS;a++){
+   // a full turn needs no cap: the band is already closed on itself
+   if(FULL)break;
    // ring 0 is geometry that is already there, so its corners are used by their geometry index;
    // only the added rings are rec points, and those are encoded -1-id
    if(loop.some(vi=>rings[a].get(vi)===undefined))return;
@@ -8111,10 +8174,30 @@ function spinSel(angleDeg,steps,axis,cent,dvec){
   const m=vmesh.get(e.u);if(!m)return;
   const rec=perMesh.get(m);if(!rec)return;
   const t0=core.T[F.t[0]];const mat=matOf(m,t0.g);
+  // the wall replaces the selected face, so it has to run the shared boundary edge the opposite way
+  // from the face that keeps it. The sign used to come from a cross product against the sweep
+  // direction, and on a cube face it was wrong on every quad: measured 16 of 16 band quads wound
+  // against the body, which is why manifold-3d refused a quarter turn that had no open and no
+  // non-manifold edge at all. Read the direction off the neighbour's own loop instead.
+  let flip=false,decided=false;
+  try{
+   const E0=core.E.find(x=>(x.a===e.u&&x.b===e.v)||(x.a===e.v&&x.b===e.u));
+   if(E0&&E0.t)for(const ti of E0.t){
+    const f2=core.fOf[ti];
+    if(f2===undefined||f2<0||selF.has(f2))continue;
+    const l2=core.loopOf(f2);if(!l2)continue;
+    for(let q=0;q<l2.length;q++){
+     const x1=l2[q],x2=l2[(q+1)%l2.length];
+     if(x1===e.u&&x2===e.v){flip=true;decided=true}
+     else if(x1===e.v&&x2===e.u){flip=false;decided=true}
+    }
+    if(decided)break;
+   }
+  }catch(err){}
   for(let a=1;a<=NS;a++){
    if([e.u,e.v].some(vi=>rings[a-1].get(vi)===undefined||rings[a].get(vi)===undefined))continue;
    // ring 0 corners are geometry indices, the added rings are rec points encoded -1-id
-   const enc=(k,vi)=>k===0?rings[0].get(vi):-1-rings[k].get(vi);
+   const enc=(k,vi)=>(k===0||(FULL&&k===NS))?rings[0].get(vi):-1-rings[k].get(vi);
    const wpos=(k,vi)=>k===0?core.V[vi].p:rot(core.V[vi].p,k);
    const pu0=wpos(a-1,e.u),pv0=wpos(a-1,e.v),pu1=wpos(a,e.u);
    const nRef=new THREE.Vector3().subVectors(pv0,pu0).cross(new THREE.Vector3().subVectors(pu1,pu0));
@@ -8124,7 +8207,7 @@ function spinSel(angleDeg,steps,axis,cent,dvec){
    for(let i=0;i<4;i++){const A=P4[i],B=P4[(i+1)%4];
     nx+=(A.y-B.y)*(A.z+B.z);ny+=(A.z-B.z)*(A.x+B.x);nz+=(A.x-B.x)*(A.y+B.y)}
    const nn=new THREE.Vector3(nx,ny,nz);
-   const out=nn.dot(nRef)<0?quad.slice().reverse():quad;
+   const out=(decided?flip:(nn.dot(nRef)<0))?quad.slice().reverse():quad;
    (rec.polys=rec.polys||[]).push({v:out,mat});
    did=true;
   }
@@ -8251,6 +8334,18 @@ function joinObjects(tol,list,target){
 // typed fields come on top of these numbers, not instead of them.
 function holeSel(){
  if(!core||!selF.size)return false;
+ // A closed body has nothing for the rim to open onto: the cut leaves the hole with no wall behind
+ // it, and the solid comes out as an open surface with no message (measured on a unit cube: 4
+ // boundary edges, volume 1 -> 0.9167, manifold-3d NotManifold). Opening a solid is a subtraction,
+ // which the app already has; this tool cuts an opening in a surface, which is what a room wall is.
+ // So it refuses a closed body and says why, instead of quietly handing back a broken one.
+ let closedBody=false;
+ try{closedBody=core.E.length>0&&core.E.every(e=>e.t&&e.t.length===2)}catch(e){closedBody=false}
+ if(closedBody){
+  const msg='الفتحة دي بتفتح سطح (حيطة أو بلوك). الجسم ده مقفول، والثقب في جسم مقفول محتاج طرح — استخدم الطرح (Boolean) من شريط التحديد';
+  try{if(window.toast)toast(msg);else if(window.alert)alert(msg)}catch(e){}
+  return false;
+ }
  const vs=new Set();
  selF.forEach(fi=>{const F=core.F[fi];if(F)F.t.forEach(ti=>core.T[ti].v.forEach(vi=>vs.add(vi)))});
  if(!vs.size)return false;
