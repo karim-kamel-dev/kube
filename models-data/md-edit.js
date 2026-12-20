@@ -5689,11 +5689,16 @@ function bevelSel(){
  // corner is measured from the same width. Clamping per point instead let a corner keep one point
  // at the asked width and another at the clamped one, 0.005 apart, and the patch folded over that
  // sliver - the rim tear at widths past 42% of the rim edge.
- if(CLAMP) D=Math.min(D,Math.max(1e-4,minAll*0.5));
+ // half the shortest edge is where a chamfer stops being a chamfer: on a 1 m cube at exactly 0.5 the
+ // six faces shrink to points, their corner points and the corner triangles weld together, and the
+ // shape the rebuild hands back is not the body any more - measured, volume 1.1667 and area 7.7321 on
+ // a cube that holds 1 and 6, from 20 triangles instead of 44. The limit is one step inside that
+ // point, so the clamped result is still a bevel of the body.
+ if(CLAMP) D=Math.min(D,Math.max(1e-4,minAll*0.5*(1-1e-3)));
  // and no corner may cut more than 42% of the edge it runs along (capFor below), so that is the
  // width that really lands. Say so when the typed number did not survive, instead of quietly
  // applying a different one.
- const land=CLAMP?Math.min(D,minAll*0.5):D;
+ const land=CLAMP?Math.min(D,minAll*0.5*(1-1e-3)):D;
  // A width the geometry will not take is the one message a person has to read before the next thing they
  // do, and the bar's toast is the wrong place for it: it is replaced by the next toast and it clears itself
  // after 2.6 s (md-shell.js:218). Measured on the dense cabin rim, where every typed width above 0.03 lands
