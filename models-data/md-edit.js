@@ -3972,7 +3972,11 @@ function doLoopCut(t){
  // direction has to come from the ring itself: the first edge sets it, and any edge stored the
  // other way round is flipped. Without this t is measured from a different end on different edges
  // and a 0.25 cut lands twice, at +-0.25.
- const ref=ring.length?new THREE.Vector3().subVectors(core.V[ring[0].a].p,core.V[ring[0].b].p):null;
+ // t is measured from the selected edge's own first vertex, the way a person reads "a quarter of
+ // the way along this edge": with the reference pointing b-a, every ring edge is flipped to run
+ // from its a, so t=0.25 lands a quarter along from the edge the cut was started on. It was a-b,
+ // which measured t from the far end and put a 0.25 cut at 0.75 along the edge that was selected.
+ const ref=ring.length?new THREE.Vector3().subVectors(core.V[ring[0].b].p,core.V[ring[0].a].p):null;
  const dirRing=ring.map(e=>{
   if(!ref)return [e.a,e.b];
   const d=new THREE.Vector3().subVectors(core.V[e.b].p,core.V[e.a].p);
