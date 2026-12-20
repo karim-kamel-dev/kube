@@ -401,3 +401,41 @@ Persistence of a cut is not a problem: after a save the record carries `ext` wit
 seam` (12 seam segments for one cut), and «رجّع» after a real page reload brings back 13V/28E/17F/22T
 with its seams. A plain reload shows the default scene by design, which is what looked like a loss
 until the restore was pressed.
+
+## 18. weldTJunctions never split the edge it found the point on (2026-12-20)
+
+The tool found the right points and then rebuilt the wrong triangle. Its fan started at `v0` whatever
+edge the point sat on: on a triangle `(a,b,c)` with a point `p` on edge `a-b` it wrote `(a,p,b)` - a
+zero-area sliver - plus `(a,b,c)` again, so the long edge `a-b` survived, the surface stayed open and
+the op only added faces. Measured on the car body below: 18 points found, `F` 50 -> 61, open 32 -> 32,
+and the rollback then threw the whole pass away and answered 0, which read as "no points found".
+
+Fixed: the fan starts at the vertex opposite the edge that carries the points, and the points are
+ordered by their distance from the triangle's own `a`, so a chain of them splits the edge into the same
+segments the other side already has.
+
+The second fix is a guard the op did not have. A vertex lying exactly on a boundary edge is only a
+T-junction when the other side already owns the piece the split would create - edge `(a,p)` or `(p,b)`.
+Without that test a stray vertex on a rim edge turns one boundary edge into two: measured, open
+32 -> 51 and non-manifold 0 -> 39, which is what the rollback was hiding.
+
+What is left, and it is the real answer for this scene: **on this build the bevel tear is not a
+T-junction.** Car body 1.6 x 0.5 x 1.05, every face subdivided twice (98V/192E/96F/192T, 0 open), every
+edge bevelled at 0.12 with the clamp off, gives 162V/256E/98F/296T with 32 open edges in 2 loops. Of
+those 32 boundary edges, 12 carry a vertex exactly on them (distance 0, t = 0.30 to 0.70) and in every
+case neither `(a,p)` nor `(p,b)` exists as an edge: the surface on the other side does not run along
+that line at all. The loops are planar gaps, not slits - the first two walk as 3-edge loops with areas
+0.033 m2 and 0.105 m2 at x = -1.79. Welding cannot close a gap that has nothing to weld to; that needs
+a cap (a fill), and capping is a decision, not a repair: a room's open side is a boundary loop too.
+
+The op now answers the number of points it welded, and 0 means what it says. `window.__tjOff=1` turns
+the automatic pass off for a measurement (the bevel calls it at the end, as the fill does).
+
+## 19. The GLB export carried the shadow quad (fixed 2026-12-20)
+
+`glbExport` handed the object straight to `GLTFExporter`, so the object's shadow child went into the
+file as a second mesh: a flat 4-vertex quad, 1 x 1 on a unit body, at y = 0. The other formats drop it
+in `exportRoot()`; GLB did not. Anything that reads the GLB sees a stray sheet - and anything that
+fills holes fills it: measured downstream, a hole-filler added 2 m2 of cap to a cube because of it.
+Fixed by hiding the `shadow` and `bb` children for the length of the parse instead of cloning the
+object, so an animation keeps the nodes it was bound to.
