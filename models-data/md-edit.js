@@ -3211,12 +3211,22 @@ function uvCarrySetup(g){
   return c;
  };
 }
-function commitMesh(m,verts,tris,skip,harden){
+function commitMesh(m,verts,tris,skip,harden,skipKeys){
  const g=m.geometry,pos=g.attributes.position,uvA=g.attributes.uv,norA=g.attributes.normal;
  // the geometry is about to be rewritten, so any tree over the old positions is stale
  try{g.boundsTree=null}catch(e){}geomStamp++;pickWarmLater();
  const idx=g.index?g.index.array:[...Array(pos.count).keys()];
  const gs=(g.groups&&g.groups.length)?g.groups:[{start:0,count:idx.length,materialIndex:0}];
+ // The skip set a bevel hands over is built from core.T[ti].g, which is a triangle ordinal in the
+ // geometry core was built from. commitMesh rewrites the index array (it merges corners that share a
+ // position and uv, and drops slivers), so those ordinals stop naming the same triangles as soon as
+ // any earlier op has committed. The count still matches, so nothing looks wrong, but the bevel then
+ // drops the cells it meant to keep and keeps the ones it meant to rebuild - and the seams it should
+ // have closed stay open (32 of them on the subdivided car, all one cell long, on the cell lattice).
+ // When the caller can name its triangles by position instead, that is what is used.
+ const _kpos=skipKeys?(ix=>{const p=new THREE.Vector3().fromBufferAttribute(pos,ix).applyMatrix4(m.matrixWorld);
+  return Math.round(p.x*1e4)+','+Math.round(p.y*1e4)+','+Math.round(p.z*1e4)}):null;
+ const _k3=skipKeys?((a,b,c)=>[_kpos(a),_kpos(b),_kpos(c)].sort().join('|')):null;
  const R=i=>i>=0?i:(-i-1);
  // every triangle becomes three corners with their own uv and normal, so a vertex shared by a
  // top face and a side wall can hold both mappings instead of smearing one of them
@@ -3226,7 +3236,10 @@ function commitMesh(m,verts,tris,skip,harden){
  const carry=uvCarrySetup(g);
  const byMat=new Map();
  gs.forEach(gr=>{const arr=byMat.get(gr.materialIndex)||[];
-  for(let i=gr.start;i<gr.start+gr.count;i+=3){if(skip&&skip.has(i/3))continue;arr.push({c:corners(idx[i],idx[i+1],idx[i+2])})}
+  for(let i=gr.start;i<gr.start+gr.count;i+=3){
+   if(skipKeys){if(_k3(idx[i],idx[i+1],idx[i+2])&&skipKeys.has(_k3(idx[i],idx[i+1],idx[i+2])))continue}
+   else if(skip&&skip.has(i/3))continue;
+   arr.push({c:corners(idx[i],idx[i+1],idx[i+2])})}
   byMat.set(gr.materialIndex,arr)});
  const tops=[];
  tris.forEach(t=>{const arr=byMat.get(t.mat)||[];
@@ -5175,7 +5188,7 @@ function writeBack(rec,m,tops,harden){
   });
  }
  if(!rec.tris.length&&!rec.skip.size)return;
- commitMesh(m,rec.verts,rec.tris,rec.skip,harden).forEach(t=>{if(tops)tops.push(t)});
+ commitMesh(m,rec.verts,rec.tris,rec.skip,harden,rec.skipKeys||null).forEach(t=>{if(tops)tops.push(t)});
 }
 function doInset(fct){
  if(!selF.size){if(window.alert)alert('اختار وش الأول (وضع الوش) وبعدين إنسِت');return false}
@@ -5800,6 +5813,12 @@ function bevelSel(){
   };
   const cell=(ei,fi,vi)=>stripCorner(fi,vi,ei);
   const facePts=new Map(),faceRings=new Map(),rebuilt=new Set();
+  // the same skip set, keyed by the triangle's own corner positions, so a commit that rewrites the
+  // index array cannot make it name a different triangle
+  const skipKeyOf=ti=>{const t=core.T[ti];if(!t||!t.v)return null;
+   return t.v.map(vi=>{const p=core.V[vi].p;return Math.round(p.x*1e4)+','+Math.round(p.y*1e4)+','+Math.round(p.z*1e4)}).sort().join('|')};
+  const skipAdd=(r2,ti)=>{if(!r2)return;r2.skip.add(core.T[ti].g);
+   const k=skipKeyOf(ti);if(k)(r2.skipKeys=r2.skipKeys||new Set()).add(k)};
   const DBG=window.__vmdbg={F:core.F.length,loops:loops.size,noLoop:[],miss:[],rings:[],strips:0,skipT:0,rebuiltT:0,faceOut:[]};
   core.F.forEach((f,fi)=>{
    const rings=loops.get(fi);if(!rings||!rings.length){DBG.noLoop.push(fi);return;}
@@ -5880,7 +5899,7 @@ function bevelSel(){
       const ord=dot<0?q.slice().reverse():q;
       (rec.polys=rec.polys||[]).push({v:ord.map(i=>-1-i),mat,top:1});
      });
-     core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){r2.skip.add(core.T[ti].g);DBG.skipT++}});
+     core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){skipAdd(r2,ti);DBG.skipT++}});
      DBG.bridged=(DBG.bridged||0)+1;
      return;
     }
@@ -5919,7 +5938,7 @@ function bevelSel(){
       const ord=dot<0?q.slice().reverse():q;
       (rec.polys=rec.polys||[]).push({v:ord.map(i=>-1-i),mat,top:1});
      });
-     core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){r2.skip.add(core.T[ti].g);DBG.skipT++}});
+     core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){skipAdd(r2,ti);DBG.skipT++}});
      DBG.bridged=(DBG.bridged||0)+1;
      return;
     }
@@ -5929,7 +5948,7 @@ function bevelSel(){
     const holes=ord.slice(1).map(o=>{const k=ids.indexOf(o.ix);
      return sArea(ringsX[k])>0?o.ix.slice().reverse():o.ix});
     (rec.polys=rec.polys||[]).push({v:outer.map(i=>-1-i),holes:holes.map(h=>h.map(i=>-1-i)),mat,top:1});
-    core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){r2.skip.add(core.T[ti].g);DBG.skipT++}});
+    core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){skipAdd(r2,ti);DBG.skipT++}});
     return;
    }
    // the face is rebuilt from its own boundary, not a fan from a centre point: the loop keeps the
@@ -5960,7 +5979,7 @@ function bevelSel(){
     if(a2===b2||b2===c2||a2===c2)return;
     tri(rec,a2,b2,c2,mat,N,0,'face',fring,fpid);
    });
-   core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){r2.skip.add(core.T[ti].g);DBG.skipT++}});
+   core.F[fi].t.forEach(ti=>{const r2=perMesh.get(core.T[ti].m);if(r2){skipAdd(r2,ti);DBG.skipT++}});
   });
   // one chamfer strip per beveled edge, a grid over the profile (seg 1 is the plain chamfer)
   // The profile of a rounded chamfer is an arc of radius D round a centre inside the edge, not round
@@ -6656,7 +6675,7 @@ function bevelSel(){
   for(let i=0;i<ring.length;i++)tri(rec,ci,ring[i],ring[(i+1)%ring.length],mat,n,1,'cap');
  });
  const tops=[];
- perMesh.forEach((rec,m)=>{if(!rec.tris.length)return;commitMesh(m,rec.verts,rec.tris,rec.skip,window.BEVEL_HARDEN!==0).forEach(t=>tops.push(t))});
+ perMesh.forEach((rec,m)=>{if(!rec.tris.length)return;commitMesh(m,rec.verts,rec.tris,rec.skip,window.BEVEL_HARDEN!==0,rec.skipKeys||null).forEach(t=>tops.push(t))});
  if(!tops.length)return false;
  core=buildCore(core.meshes);
  paintBase();
