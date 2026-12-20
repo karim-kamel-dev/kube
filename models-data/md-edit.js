@@ -9300,7 +9300,18 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
        for(let i=0;i<l.length;i++){const kk=ekk3(l[i],l[(i+1)%l.length]);(owner3.get(kk)||[]).forEach(fj=>touched.add(fj))}});
       touched.forEach(fi=>{const l=L3[fi];if(!l||l.length!==4)allQuad=false});
      }catch(e){allQuad=false}
-     if(allQuad)pre={F:st.F,sel,cuts,neigh,exp:st.F-sel+sel*Math.pow(cuts+1,2)+neigh*gain};
+     if(faceDriven&&allQuad)pre={F:st.F,sel,cuts,neigh,exp:st.F-sel+sel*Math.pow(cuts+1,2)+neigh*gain};
+     else if((st.e|0)>0){
+      // an edge selection is not covered by the count rule. How many faces a cut face turns into depends
+      // on how many of its own edges are cut - one cut edge of a quad gives numcuts+2 faces when the count
+      // is odd, all four give (numcuts+1)^2 - and the rule was only ever measured on a face selection, so
+      // it expected the mesh to keep every face it had. That refused every edge cut: one edge on a cube
+      // came out 10 faces where the rule wanted 6, all twelve came out 24, and the user was told the cut
+      // did not match Blender's rule while the mesh went back exactly as it was. What is checked here is
+      // what a cut must never do: lose a face, open a closed surface, or change euler.
+      let ob=null;try{ob=window.edApi.oshCheck()}catch(e){ob=null}
+      pre={edge:true,F:st.F,boundary:(ob&&ob.boundary!==undefined)?ob.boundary:null,euler:(ob&&ob.euler!==undefined)?ob.euler:null};
+     }
     }catch(e){pre=null}
    }
    let r=false;
@@ -9314,7 +9325,13 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
      // not "every face is a quad": Blender's own pattern leaves triangles when the cut count is odd
      // ("if it's odd, the middle face is a quad, otherwise it's a triangle"), so that test refused
      // correct results on any odd count.
-     const bad=(st.F!==pre.exp)||(o&&o.orphan&&o.orphan.length);
+     let bad;
+     if(pre.edge){
+      const nb=(o&&o.boundary!==undefined)?o.boundary:null;
+      bad=(st.F<=pre.F)||(pre.boundary===0&&nb!==null&&nb>0)||
+          (pre.euler!==null&&o&&o.euler!==undefined&&o.euler!==pre.euler)||
+          !!(o&&o.orphan&&o.orphan.length);
+     }else bad=(st.F!==pre.exp)||(o&&o.orphan&&o.orphan.length);
      if(bad){
       // undo() needs a snapshot newer than the one it restores, and the op has not committed one yet,
       // so this branch used to say "اترجع زي ما كان" while the mesh stayed exactly as the op left it.
@@ -9322,7 +9339,9 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
       // than this op: it took the cut away with it. pre0 is the state the op actually found.
       try{window.__guardLog=(window.__guardLog||[]).concat([{k:k,exp:pre.exp,F:st.F,orph:(o&&o.orphan?o.orphan.length:0),pre0:!!pre0}])}catch(e){}
       try{if(pre0&&window.edApi.put)window.edApi.put(pre0);else if(window.edApi.restore)window.edApi.restore();else window.edApi.undo()}catch(e){}
-      try{if(window.toast)window.toast('التقسيم مش مطابق لقاعدة البلندر ('+pre.exp+' وش متوقع، '+st.F+' طلع)، اترجع زي ما كان')}catch(e){}
+      try{if(window.toast)window.toast(pre.edge
+        ?'التقسيم خرج بشكل مش سليم ('+st.F+' وش، حدود '+((o&&o.boundary!==undefined)?o.boundary:'?')+'، قبل '+pre.F+' وش وحدود '+pre.boundary+')، اترجع زي ما كان'
+        :'التقسيم مش مطابق لقاعدة البلندر ('+pre.exp+' وش متوقع، '+st.F+' طلع)، اترجع زي ما كان')}catch(e){}
       return false;
      }
     }catch(e){}
