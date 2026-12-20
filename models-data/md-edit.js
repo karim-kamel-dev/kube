@@ -1801,7 +1801,21 @@ function kpSnap(p){
  if(best)return best.A.clone().lerp(best.B,best.t);
  return p;
 }
-function kpTap(x,y){const p=kpHit(x,y);if(!p)return false;kpPts.push(kpSnap(p).toArray());kpPaint();return true}
+// Two silences made the knife feel dead: a tap that lands past the surface was dropped without a word,
+// and the knife button threw a one-point path away the same way. Both now say what happened, in the
+// app's own dictionary so the line is translated whole instead of half.
+const KP_I18N={"ar":{"الضغطة دي مش على المجسم — دوس على الوش نفسه":"الضغطة دي مش على المجسم — دوس على الوش نفسه","القص محتاج نقطتين على الأقل — النقط اللي كانت متحددة اتلغت":"القص محتاج نقطتين على الأقل — النقط اللي كانت متحددة اتلغت"},
+ "en":{"الضغطة دي مش على المجسم — دوس على الوش نفسه":"That tap missed the mesh — tap the face itself","القص محتاج نقطتين على الأقل — النقط اللي كانت متحددة اتلغت":"A cut needs at least two points — the ones you placed were cleared"}};
+const knifeI18n=()=>{try{if(window.kuT&&kuT.add)kuT.add(KP_I18N)}catch(e){}};
+knifeI18n();
+function kpSay(m){
+ try{if(window.rsToast)window.rsToast(m)}catch(e){}
+ try{if(window.toast)window.toast(m)}catch(e){}
+}
+function kpTap(x,y){
+ const p=kpHit(x,y);
+ if(!p){kpSay('الضغطة دي مش على المجسم — دوس على الوش نفسه');return false}
+ kpPts.push(kpSnap(p).toArray());kpPaint();return true}
 function kpOff(){kpArm=false;kpPts=[];kpPaint()}
 function kpApply(){
  const pts=kpPts.slice();
@@ -2109,6 +2123,7 @@ function hud(){
 function bar_(){
  if(bar)return bar;
  creaseI18n();
+ knifeI18n();
  const st=document.createElement('style');st.textContent=`#ed-bar{position:fixed;left:8px;right:8px;bottom:calc(var(--rsH,122px) + env(safe-area-inset-bottom));z-index:79;display:none;flex-direction:column;gap:5px;direction:rtl;padding:5px;max-height:calc(100dvh - var(--rsH,122px) - 14px);overflow-y:auto;overscroll-behavior:contain;border-radius:14px;background:rgba(10,11,13,.93);border:1px solid rgba(255,255,255,.13);box-shadow:0 6px 22px rgba(0,0,0,.45)}
 #ed-bar .row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #ed-bar .row::-webkit-scrollbar{display:none}
@@ -2258,7 +2273,7 @@ function bar_(){
   kn.title='سكينة: دوس عليها تفعّل، دوس نقط على السطح، ودوس عليها تاني عشان تقص';
   kn.onclick=()=>{if(!kpArm){kpArm=true;kpPts=[];kpPaint()}
    else if(kpPts.length>=2)kpApply();
-   else kpOff()};
+   else{kpSay('القص محتاج نقطتين على الأقل — النقط اللي كانت متحددة اتلغت');kpOff()}};
   r2.appendChild(kn)}
  // the width handle: press شطف once, then pull the knob. A finger on a button cannot be trusted to
  // drag - the page takes it for a selection or a zoom - so the drag lives on its own element that
