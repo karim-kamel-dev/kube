@@ -4579,7 +4579,7 @@ function dissolveFaces(tolDot){
    A point goes only when it is collinear with its neighbours in EVERY face that uses it - one face
    keeping it while another drops it would leave a T-junction - and never when it is a rim point
    (fewer than two faces). The faces are rebuilt from the polygon layer, which is what the ops write. */
-function pruneCollinear(){
+function pruneCollinear(force){
  const o=core&&core.osh;if(!o||!o.F||!o.F.length||!o.V)return 0;
  const vf=new Map();
  o.F.forEach((f,fi)=>{const r=f.v;for(const v of r){const a=vf.get(v);if(a)a.push(fi);else vf.set(v,[fi])}});
@@ -4599,7 +4599,7 @@ function pruneCollinear(){
   }
   rem.add(v);
  });
- if(!rem.size)return 0;
+ if(!rem.size&&!force)return 0;
  const recs=new Map();
  core.meshes.forEach(m=>recs.set(m,{verts:[],tris:[],polys:[],vmap:new Map(),inv:new THREE.Matrix4().copy(m.matrixWorld).invert(),skip:new Set()}));
  const giOf=(vi,m)=>{const rf=core.V[vi].refs||[];for(const r of rf){if(r.m===m)return r.gi}return -1};
@@ -7471,7 +7471,20 @@ function symmetrizeSel(){
  });
  if(!did){if(window.alert)alert('مفيش حاجة على الجهة المختارة');return false}
  perMesh.forEach((rec,m)=>{if(rec.tris.length)commitMesh(m,rec.verts,rec.tris,rec.skip)});
- core=buildCore(core.meshes);paintBase();
+ core=buildCore(core.meshes);
+ // the core reads its faces from the rings commitMesh wrote, and the clip leaves triangles in the
+ // buffer that those rings do not describe: on the Z axis the mesh held 24 positions and 44 triangles
+ // where the core said 16 and 28. Rewrite the buffer from the core's own faces, so the two agree -
+ // the core is what every other tool reads, so the mesh is the one that has to move.
+ try{
+  let meshTris=0;
+  core.meshes.forEach(m=>{const g=m.geometry;if(!g||!g.attributes||!g.attributes.position)return;
+   meshTris+=(g.index?g.index.count:g.attributes.position.count)/3});
+  // only when the two really disagree: a mesh whose triangles the rings already describe keeps its
+  // exact buffers, so a symmetrize that was already consistent is not touched at all
+  if(Math.round(meshTris)!==core.T.length)pruneCollinear(true);
+ }catch(e){}
+ paintBase();
  selV.clear();selE.clear();selF.clear();
  setMode('f');paintSel();hud();
  if(obj)obj.userData.edited=true;
@@ -8213,6 +8226,16 @@ function spinSel(angleDeg,steps,axis,cent,dvec){
   }
  });
  perMesh.forEach((rec,m)=>{if(!rec.polys||!rec.polys.length)return;const tops=[];writeBack(rec,m,tops)});
+ // the mesh is rewritten but the core is still the one built before the sweep, so every tool after a
+ // spin ran on the topology from before it (measured: mesh 24V/44T while edApi.state() still said
+ // 8V/6F/12T). Rebuild it, the way every other op here does, and clear the selection it consumed.
+ if(did){
+  core=buildCore(core.meshes);
+  selV.clear();selE.clear();selF.clear();
+  try{paintBase()}catch(e){}
+  try{paintSel()}catch(e){}try{hud()}catch(e){}
+  if(obj)obj.userData.edited=true;
+ }
  return did;
 }
 
