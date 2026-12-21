@@ -1801,7 +1801,21 @@ function kpSnap(p){
  if(best)return best.A.clone().lerp(best.B,best.t);
  return p;
 }
-function kpTap(x,y){const p=kpHit(x,y);if(!p)return false;kpPts.push(kpSnap(p).toArray());kpPaint();return true}
+// Two silences made the knife feel dead: a tap that lands past the surface was dropped without a word,
+// and the knife button threw a one-point path away the same way. Both now say what happened, in the
+// app's own dictionary so the line is translated whole instead of half.
+const KP_I18N={"ar":{"الضغطة دي مش على المجسم — دوس على الوش نفسه":"الضغطة دي مش على المجسم — دوس على الوش نفسه","القص محتاج نقطتين على الأقل — النقط اللي كانت متحددة اتلغت":"القص محتاج نقطتين على الأقل — النقط اللي كانت متحددة اتلغت"},
+ "en":{"الضغطة دي مش على المجسم — دوس على الوش نفسه":"That tap missed the mesh — tap the face itself","القص محتاج نقطتين على الأقل — النقط اللي كانت متحددة اتلغت":"A cut needs at least two points — the ones you placed were cleared"}};
+const knifeI18n=()=>{try{if(window.kuT&&kuT.add)kuT.add(KP_I18N)}catch(e){}};
+knifeI18n();
+function kpSay(m){
+ try{if(window.rsToast)window.rsToast(m)}catch(e){}
+ try{if(window.toast)window.toast(m)}catch(e){}
+}
+function kpTap(x,y){
+ const p=kpHit(x,y);
+ if(!p){kpSay('الضغطة دي مش على المجسم — دوس على الوش نفسه');return false}
+ kpPts.push(kpSnap(p).toArray());kpPaint();return true}
 function kpOff(){kpArm=false;kpPts=[];kpPaint()}
 function kpApply(){
  const pts=kpPts.slice();
@@ -2109,6 +2123,7 @@ function hud(){
 function bar_(){
  if(bar)return bar;
  creaseI18n();
+ knifeI18n();
  const st=document.createElement('style');st.textContent=`#ed-bar{position:fixed;left:8px;right:8px;bottom:calc(var(--rsH,122px) + env(safe-area-inset-bottom));z-index:79;display:none;flex-direction:column;gap:5px;direction:rtl;padding:5px;max-height:calc(100dvh - var(--rsH,122px) - 14px);overflow-y:auto;overscroll-behavior:contain;border-radius:14px;background:rgba(10,11,13,.93);border:1px solid rgba(255,255,255,.13);box-shadow:0 6px 22px rgba(0,0,0,.45)}
 #ed-bar .row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #ed-bar .row::-webkit-scrollbar{display:none}
@@ -2258,7 +2273,7 @@ function bar_(){
   kn.title='سكينة: دوس عليها تفعّل، دوس نقط على السطح، ودوس عليها تاني عشان تقص';
   kn.onclick=()=>{if(!kpArm){kpArm=true;kpPts=[];kpPaint()}
    else if(kpPts.length>=2)kpApply();
-   else kpOff()};
+   else{kpSay('القص محتاج نقطتين على الأقل — النقط اللي كانت متحددة اتلغت');kpOff()}};
   r2.appendChild(kn)}
  // the width handle: press شطف once, then pull the knob. A finger on a button cannot be trusted to
  // drag - the page takes it for a selection or a zoom - so the drag lives on its own element that
@@ -4386,6 +4401,37 @@ function insetRegion(fct){
  cen.multiplyScalar(1/Math.max(1,adj.size));
  bEdges.forEach(e=>{len+=core.V[e.a].p.distanceTo(core.V[e.b].p);nl++});
  const avg=len/Math.max(1,nl);
+ // the ring stops being a ring before the number says so: past half the face's own width the inner
+ // border crosses itself and the face folds, which is the area that grows instead of staying put
+ // (measured on a 1 m face: 6.22 at 0.55, 6.48 at 0.6, 7.92 at 0.8, and a silent refusal at exactly
+ // 0.5). The widest inset that still leaves a ring is the distance from the middle of the selection
+ // to its nearest boundary edge, so that is where the number is cut - and it says so, because a
+ // number that quietly becomes another number is the thing that made the tool feel broken.
+ let MTc=MT;
+ try{
+  let lim=1e9;
+  bEdges.forEach(e=>{
+   const A=core.V[e.a].p,B=core.V[e.b].p;
+   const ab=B.clone().sub(A);const L=ab.length();
+   if(L<1e-9)return;
+   const d=ab.clone().cross(cen.clone().sub(A)).length()/L;
+   if(d<lim)lim=d;
+  });
+  if(lim<1e8&&MTc>lim*0.999){
+   const cut=Math.max(1e-4,lim*0.999);
+   try{
+    let t=document.getElementById('ed-innote');
+    if(!t){t=document.createElement('div');t.id='ed-innote';
+     t.style.cssText='position:fixed;left:50%;top:104px;transform:translateX(-50%);background:#161b24ee;color:#ffd9a0;border:1px solid #4a3a1c;border-radius:8px;padding:8px 14px;font-size:14px;line-height:1.5;z-index:40;max-width:88vw;text-align:center;pointer-events:none';
+     document.body.appendChild(t)}
+    // the same sentence the bevel's note uses, so the app's own dictionary translates the whole line
+    // instead of half of it: a new sentence comes out as mixed Arabic and English on an English page
+    t.textContent='العرض اتقص من '+(Math.floor(MTc*100)/100).toFixed(2)+' لـ'+(Math.floor(cut*100)/100).toFixed(2)+' — أقصى عرض الوش بيسمح بيه';
+    t.style.display='block';clearTimeout(t.__t);t.__t=setTimeout(function(){t.style.display='none'},9000);
+   }catch(e){}
+   MTc=cut;
+  }
+ }catch(e){}
  const inner=new Map();
  adj.forEach((ns,v)=>{
   const p=core.V[v].p.clone(),dir=new THREE.Vector3();
@@ -4409,8 +4455,8 @@ function insetRegion(fct){
   dir.normalize();
   // even offset: the move runs along the bisector, so the border it makes is sin(half angle) of
   // the move - scale it back up so the number typed is the border width
-  const kEven=(MT!==null&&pFlag('insetEven',1))?2/Math.max(0.7,m0):1;
-  const pIn=p.add(dir.multiplyScalar(Math.max(1e-4,MT*kEven)));
+  const kEven=(MTc!==null&&pFlag('insetEven',1))?2/Math.max(0.7,m0):1;
+  const pIn=p.add(dir.multiplyScalar(Math.max(1e-4,MTc*kEven)));
   const DEPR=pGet('insdepth');
   if(DEPR!==null&&n0)pIn.addScaledVector(n0,DEPR);   // depth: raise or lower the inset face
   inner.set(v,pIn);
@@ -5757,11 +5803,16 @@ function bevelSel(){
  // corner is measured from the same width. Clamping per point instead let a corner keep one point
  // at the asked width and another at the clamped one, 0.005 apart, and the patch folded over that
  // sliver - the rim tear at widths past 42% of the rim edge.
- if(CLAMP) D=Math.min(D,Math.max(1e-4,minAll*0.5));
+ // half the shortest edge is where a chamfer stops being a chamfer: on a 1 m cube at exactly 0.5 the
+ // six faces shrink to points, their corner points and the corner triangles weld together, and the
+ // shape the rebuild hands back is not the body any more - measured, volume 1.1667 and area 7.7321 on
+ // a cube that holds 1 and 6, from 20 triangles instead of 44. The limit is one step inside that
+ // point, so the clamped result is still a bevel of the body.
+ if(CLAMP) D=Math.min(D,Math.max(1e-4,minAll*0.5*(1-1e-3)));
  // and no corner may cut more than 42% of the edge it runs along (capFor below), so that is the
  // width that really lands. Say so when the typed number did not survive, instead of quietly
  // applying a different one.
- const land=CLAMP?Math.min(D,minAll*0.5):D;
+ const land=CLAMP?Math.min(D,minAll*0.5*(1-1e-3)):D;
  // A width the geometry will not take is the one message a person has to read before the next thing they
  // do, and the bar's toast is the wrong place for it: it is replaced by the next toast and it clears itself
  // after 2.6 s (md-shell.js:218). Measured on the dense cabin rim, where every typed width above 0.03 lands
@@ -9368,7 +9419,18 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
        for(let i=0;i<l.length;i++){const kk=ekk3(l[i],l[(i+1)%l.length]);(owner3.get(kk)||[]).forEach(fj=>touched.add(fj))}});
       touched.forEach(fi=>{const l=L3[fi];if(!l||l.length!==4)allQuad=false});
      }catch(e){allQuad=false}
-     if(allQuad)pre={F:st.F,sel,cuts,neigh,exp:st.F-sel+sel*Math.pow(cuts+1,2)+neigh*gain};
+     if(faceDriven&&allQuad)pre={F:st.F,sel,cuts,neigh,exp:st.F-sel+sel*Math.pow(cuts+1,2)+neigh*gain};
+     else if((st.e|0)>0){
+      // an edge selection is not covered by the count rule. How many faces a cut face turns into depends
+      // on how many of its own edges are cut - one cut edge of a quad gives numcuts+2 faces when the count
+      // is odd, all four give (numcuts+1)^2 - and the rule was only ever measured on a face selection, so
+      // it expected the mesh to keep every face it had. That refused every edge cut: one edge on a cube
+      // came out 10 faces where the rule wanted 6, all twelve came out 24, and the user was told the cut
+      // did not match Blender's rule while the mesh went back exactly as it was. What is checked here is
+      // what a cut must never do: lose a face, open a closed surface, or change euler.
+      let ob=null;try{ob=window.edApi.oshCheck()}catch(e){ob=null}
+      pre={edge:true,F:st.F,boundary:(ob&&ob.boundary!==undefined)?ob.boundary:null,euler:(ob&&ob.euler!==undefined)?ob.euler:null};
+     }
     }catch(e){pre=null}
    }
    let r=false;
@@ -9382,7 +9444,13 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
      // not "every face is a quad": Blender's own pattern leaves triangles when the cut count is odd
      // ("if it's odd, the middle face is a quad, otherwise it's a triangle"), so that test refused
      // correct results on any odd count.
-     const bad=(st.F!==pre.exp)||(o&&o.orphan&&o.orphan.length);
+     let bad;
+     if(pre.edge){
+      const nb=(o&&o.boundary!==undefined)?o.boundary:null;
+      bad=(st.F<=pre.F)||(pre.boundary===0&&nb!==null&&nb>0)||
+          (pre.euler!==null&&o&&o.euler!==undefined&&o.euler!==pre.euler)||
+          !!(o&&o.orphan&&o.orphan.length);
+     }else bad=(st.F!==pre.exp)||(o&&o.orphan&&o.orphan.length);
      if(bad){
       // undo() needs a snapshot newer than the one it restores, and the op has not committed one yet,
       // so this branch used to say "اترجع زي ما كان" while the mesh stayed exactly as the op left it.
@@ -9390,7 +9458,9 @@ edHook('shauto','تنعيم تلقائي',()=>edApi.shade('auto'));
       // than this op: it took the cut away with it. pre0 is the state the op actually found.
       try{window.__guardLog=(window.__guardLog||[]).concat([{k:k,exp:pre.exp,F:st.F,orph:(o&&o.orphan?o.orphan.length:0),pre0:!!pre0}])}catch(e){}
       try{if(pre0&&window.edApi.put)window.edApi.put(pre0);else if(window.edApi.restore)window.edApi.restore();else window.edApi.undo()}catch(e){}
-      try{if(window.toast)window.toast('التقسيم مش مطابق لقاعدة البلندر ('+pre.exp+' وش متوقع، '+st.F+' طلع)، اترجع زي ما كان')}catch(e){}
+      try{if(window.toast)window.toast(pre.edge
+        ?'التقسيم خرج بشكل مش سليم ('+st.F+' وش، حدود '+((o&&o.boundary!==undefined)?o.boundary:'?')+'، قبل '+pre.F+' وش وحدود '+pre.boundary+')، اترجع زي ما كان'
+        :'التقسيم مش مطابق لقاعدة البلندر ('+pre.exp+' وش متوقع، '+st.F+' طلع)، اترجع زي ما كان')}catch(e){}
       return false;
      }
     }catch(e){}
