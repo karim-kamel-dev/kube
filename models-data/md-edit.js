@@ -3933,6 +3933,30 @@ function loopRing(ei){
  return {edges:bwd.edges.slice().reverse().concat(ring,fwd.edges),closed:false};
 }
 let lcSnap=null,lcObj=null;
+// Pressing the cut line and dragging slides the loop, the way it does in Blender: the finger grabs the
+// line itself and the loop follows along its ring, with the same number the field shows. The hit test
+// is on the cut segments in screen space, at the same pixel tolerance the point picker uses, so it
+// works with a fingertip and not only a mouse.
+let lcDrag=null;
+function lcHit(x,y){
+ try{
+  if(!on||!obj||!lcSnap||lcObj!==obj)return false;
+  const segs=lcSnap.cutSegs;if(!segs||!segs.length)return false;
+  const r=document.getElementById('c').getBoundingClientRect();
+  const tol=Math.max(12,Math.min(26,r.width*0.05));
+  let best=1e9;
+  for(const pr of segs){
+   const A=scr(pr[0]),B=scr(pr[1]);
+   if(!isFinite(A.x)||!isFinite(B.x))continue;
+   const ax=B.x-A.x,ay=B.y-A.y,L2=ax*ax+ay*ay;
+   if(L2<1e-6)continue;
+   let t=((x-A.x)*ax+(y-A.y)*ay)/L2;t=Math.max(0,Math.min(1,t));
+   const d=Math.hypot(A.x+ax*t-x,A.y+ay*t-y);
+   if(d<best)best=d;
+  }
+  return best<=tol;
+ }catch(e){return false}
+}
 function loopCutSel(t){
  edNumShow('loopcut');
  if(!on||!obj)return false;
@@ -3940,7 +3964,13 @@ function loopCutSel(t){
   try{const e0=core.E[[...selE][0]];
    let pl=0;
    if(e0){try{const A=scr(core.V[e0.a].p),B=scr(core.V[e0.b].p);pl=Math.hypot(A.x-B.x,A.y-B.y)}catch(e){pl=0}}
-   lcSnap={g:core.meshes.map(m=>({m,g:m.geometry.clone()})),seams:[...seams],px:pl||140,
+   // the ring runs along the selected edge, so the edge's own direction on screen is what a finger
+   // dragging the cut line travels along. Without it a drag would have to guess an axis, and on a
+   // tilted face the guess sends the loop the wrong way while the number still moves.
+   let nx=1,ny=0;
+   if(e0){try{const A=scr(core.V[e0.a].p),B=scr(core.V[e0.b].p);const L=Math.hypot(B.x-A.x,B.y-A.y);
+    if(L>0.5){nx=(B.x-A.x)/L;ny=(B.y-A.y)/L}}catch(e){}}
+   lcSnap={g:core.meshes.map(m=>({m,g:m.geometry.clone()})),seams:[...seams],px:pl||140,nx,ny,
     nSeam:((obj&&obj.userData&&obj.userData.edSeams)||[]).length,
     edge:e0?[core.V[e0.a].p.clone(),core.V[e0.b].p.clone()]:null};
    lcObj=obj}catch(e){lcSnap=null}
@@ -3987,7 +4017,11 @@ function doLoopCut(t){
  // direction has to come from the ring itself: the first edge sets it, and any edge stored the
  // other way round is flipped. Without this t is measured from a different end on different edges
  // and a 0.25 cut lands twice, at +-0.25.
- const ref=ring.length?new THREE.Vector3().subVectors(core.V[ring[0].a].p,core.V[ring[0].b].p):null;
+ // t is measured from the selected edge's own first vertex, the way a person reads "a quarter of
+ // the way along this edge": with the reference pointing b-a, every ring edge is flipped to run
+ // from its a, so t=0.25 lands a quarter along from the edge the cut was started on. It was a-b,
+ // which measured t from the far end and put a 0.25 cut at 0.75 along the edge that was selected.
+ const ref=ring.length?new THREE.Vector3().subVectors(core.V[ring[0].b].p,core.V[ring[0].a].p):null;
  const dirRing=ring.map(e=>{
   if(!ref)return [e.a,e.b];
   const d=new THREE.Vector3().subVectors(core.V[e.b].p,core.V[e.a].p);
@@ -4158,6 +4192,9 @@ function doLoopCut(t){
     arr.push([a2.x,a2.y,a2.z,b2.x,b2.y,b2.z])});
   }}catch(e){}
  }
+ // the segments the cut laid down, in world space: the same pairs the seams carry. A press on one of
+ // them is a press on the loop, which is what lets the cut be dragged instead of only typed.
+ try{if(lcSnap&&lcObj===obj)lcSnap.cutSegs=newSeams.filter(pr=>pr&&pr[0]&&pr[1]).map(pr=>[pr[0].clone(),pr[1].clone()])}catch(e){}
  return true;
 }
 // ---- crease: a 0..1 weight on selected edges, read by the subdivision surface ----
@@ -5557,6 +5594,16 @@ window.addEventListener('pointerdown',e=>{
  // m27: a move is its own history entry. Whatever came before it - an op that committed, an op that
  // did not, a held gesture that never closed - the state the drag finds is recorded here first, so one
  // undo after a drag puts the geometry back where the drag found it and never skips over the op before.
+ // a press on the cut line belongs to the loop, not to the mesh under it: it has to come before the
+ // plain grab, or the finger drags the face the line sits on instead of the loop.
+ if(!hnd&&!fd&&lcHit(e.clientX,e.clientY)){
+  hist.hold=false;hndPend=null;try{histCommit()}catch(err){}
+  lcDrag={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
+  try{edSlideBegin('loopcut')}catch(err){}
+  d0={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
+  e.stopPropagation();
+  return;
+ }
  if(!hnd&&!fd){hist.hold=false;hndPend=null;try{histCommit()}catch(e){}}
  d0={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
  // m23: a drag on a face is the plain grab and nothing else. The press arms no second gesture: the
@@ -5586,6 +5633,17 @@ window.addEventListener('pointermove',e=>{
   e.stopPropagation();
   return;
  }
+ if(lcDrag){
+  if(d>2)lcDrag.moved=1;
+  if(lcDrag.moved){
+   const dx=e.clientX-lcDrag.x,dy=e.clientY-lcDrag.y;
+   // the travel is measured along the ring, so a finger that wanders sideways still slides the loop
+   // by how far it went along the line rather than by how far it went across it
+   const along=dx*((lcSnap&&lcSnap.nx)||1)+dy*((lcSnap&&lcSnap.ny)||0);
+   try{edSlideFromPixels('loopcut',along,0)}catch(err){}
+  }
+  e.stopPropagation();return;
+ }
  if(d0.mv&&d>2){applyMove(e.clientX,e.clientY);e.stopPropagation()}
 },true);
 window.addEventListener('pointercancel',e=>{
@@ -5593,6 +5651,16 @@ window.addEventListener('pointercancel',e=>{
 },true);
 window.addEventListener('pointerup',e=>{
  if(!on||!d0||e.pointerId!==d0.id)return;
+ if(lcDrag){
+  const moved=lcDrag.moved;lcDrag=null;d0=null;
+  if(moved){
+   try{coreNormalsRefresh()}catch(err){}
+   try{histCommit()}catch(err){}
+  }
+  // a press that never moved was a tap on the line, not a slide: nothing to commit and nothing to
+  // select, because the loop is already what the tool is showing
+  return;
+ }
  // the selection gesture ends here, before anything reads the release as a tap or a move
  if(selDrag){
   const sd=selDrag;selDrag=null;selDragEnd();
